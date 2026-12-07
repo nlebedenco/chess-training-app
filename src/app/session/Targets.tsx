@@ -1,5 +1,5 @@
-// Where the routine stands: for each row of the day's table that grows, its
-// level and how far its next gate is. Shown under the day's plan, and on the
+// Where the routine stands: for each row of the day's table that grows, the
+// mark it has to reach and how far it is. Shown under the day's plan, and on the
 // Progress screen.
 
 import { useEffect, useState } from 'react';
@@ -26,7 +26,7 @@ const gateText = (gate: Gate): string => `a day counts at ${percent(gate.correct
 
 const endingName = (name: string): string => themeName(name.replaceAll('-', ' '));
 
-export function Levels({ training }: { training: Training }) {
+export function Targets({ training }: { training: Training }) {
   const config = training.config!;
   const { routine } = config;
   const rules = training.replayRules!;
@@ -97,8 +97,8 @@ export function Levels({ training }: { training: Training }) {
   const later = endings?.slice(endingIndex + 1).filter((item) => !item.passed) ?? [];
 
   return (
-    <section className="panel levels">
-      <h2>Levels</h2>
+    <section className="panel targets">
+      <h2>Targets</h2>
       <dl>
         {visionRows.map(([name, text]) => (
           <Entry key={name} name={name}>

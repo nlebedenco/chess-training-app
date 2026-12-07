@@ -17,7 +17,7 @@ import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { useTick } from '../drills/shared.tsx';
 import { guardNotes } from '../session/GuardNotes.tsx';
-import { CALC_NAMES, Levels } from '../session/Levels.tsx';
+import { CALC_NAMES, Targets } from '../session/Targets.tsx';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { useTraining } from '../TrainingContext.tsx';
@@ -387,7 +387,7 @@ function Cards({ training }: { training: Training }) {
         </p>
       </Card>
 
-      <Levels training={training} />
+      <Targets training={training} />
     </div>
   );
 }

@@ -865,29 +865,29 @@ button.tiny {
 }
 
 /* Where the routine stands: one line per block that grows. */
-.levels dl {
+.targets dl {
   margin: 0;
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 6px 14px;
 }
 
-.levels dt {
+.targets dt {
   color: var(--muted);
   font-weight: 600;
 }
 
-.levels dd {
+.targets dd {
   margin: 0;
 }
 
 @media (max-width: 520px) {
-  .levels dl {
+  .targets dl {
     grid-template-columns: 1fr;
     gap: 2px;
   }
 
-  .levels dd {
+  .targets dd {
     margin-bottom: 8px;
   }
 }
