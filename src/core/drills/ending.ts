@@ -4,7 +4,7 @@
 import { Board } from 'chessops/board';
 import { makeFen, parseFen } from 'chessops/fen';
 import type { Piece, Square } from 'chessops/types';
-import { opposite } from 'chessops/util';
+import { opposite, parseUci } from 'chessops/util';
 import { positionFromFen } from '../chess/position.ts';
 import type { Routine } from '../config/schema.ts';
 import type { TableAnswer, TableMove, Tablebase } from './tablebase.ts';
@@ -38,6 +38,45 @@ export function bestDefense(answer: TableAnswer): TableMove | undefined {
   return best ?? answer.moves[0];
 }
 
+/** The winner's move that mates soonest: of the moves that keep the win, the one with the nearest mate. */
+export function bestAttack(answer: TableAnswer): TableMove | undefined {
+  let best: TableMove | undefined;
+  for (const move of answer.moves) {
+    if (move.checkmate) return move;
+    // After the winner's move the defender is to move and is mated: that distance is counted below zero.
+    if (move.dtm === null || move.dtm >= 0) continue;
+    if (!best || Math.abs(move.dtm) < Math.abs(best.dtm!)) best = move;
+  }
+  // Without mate distances the tablebase's own order is the best there is.
+  return best ?? answer.moves[0];
+}
+
+/**
+ * The shortest mate from a won position with the winner to move, as moves in
+ * UCI notation: the winner takes the nearest mate and the defender resists
+ * longest. This is the line par is counted on. It costs one question to the
+ * tablebase for each half-move. The tablebase's own main line will not do: it
+ * plays for the 50-move rule, and gives up a piece where that resets the count.
+ */
+export async function shortestMate(fen: string, tablebase: Tablebase, maxPlies = 80): Promise<string[]> {
+  const { pos } = positionFromFen(fen);
+  if (!pos) return [];
+  const line: string[] = [];
+  let winner = true;
+  while (line.length < maxPlies) {
+    const answer = await tablebase.probe(makeFen(pos.toSetup()));
+    if (answer.checkmate || answer.stalemate) break;
+    const chosen = winner ? bestAttack(answer) : bestDefense(answer);
+    const move = chosen ? parseUci(chosen.uci) : undefined;
+    if (!chosen || !move || !pos.isLegal(move)) break;
+    pos.play(move);
+    line.push(chosen.uci);
+    if (chosen.checkmate) break;
+    winner = !winner;
+  }
+  return line;
+}
+
 /** The longest mates with perfect play, in moves, for the elementary mates: facts of chess, not settings of the routine. */
 const LONGEST_MATE: Record<string, number> = { Q: 10, R: 16, RR: 7, BB: 19, BN: 33 };
 
@@ -54,6 +93,40 @@ export function materialOf(fen: string): { letters: string; pieces: Piece[]; win
     .sort((a, b) => 'QRBNP'.indexOf(a) - 'QRBNP'.indexOf(b))
     .join('');
   return { letters, pieces, winner };
+}
+
+const PIECE_WORDS: Record<string, string> = { queen: 'Q', rook: 'R', bishop: 'B', knight: 'N' };
+
+/**
+ * The pieces an ending's name spells, as the winner's letters: "two-rooks" is
+ * RR, "bishop-knight" is BN. Nothing for a name that is not made of piece
+ * names, such as "lucena".
+ */
+export function lettersOfName(name: string): string | undefined {
+  const letters: string[] = [];
+  let times = 1;
+  for (const word of name.toLowerCase().split('-')) {
+    if (word === 'two') {
+      times = 2;
+      continue;
+    }
+    const letter = PIECE_WORDS[word.replace(/s$/, '')];
+    if (letter === undefined) return undefined;
+    for (let count = 0; count < times; count++) letters.push(letter);
+    times = 1;
+  }
+  if (letters.length === 0 || letters.length > 8 || times !== 1) return undefined;
+  return letters.sort((a, b) => 'QRBNP'.indexOf(a) - 'QRBNP'.indexOf(b)).join('');
+}
+
+/**
+ * A position with the two kings and those pieces for the winner, who is to
+ * move. It only says what the material is: `randomPlacement` and `freshExtra`
+ * place the pieces themselves.
+ */
+export function exampleOf(letters: string, winner: 'white' | 'black'): string {
+  const row = `${letters}${letters.length < 8 ? 8 - letters.length : ''}`;
+  return winner === 'white' ? `4k3/8/8/8/8/8/${row}/4K3 w - - 0 1` : `4K3/8/8/8/8/8/${row.toLowerCase()}/4k3 b - - 0 1`;
 }
 
 /** A random legal placement of the same pieces as `example`, with the same side to move. Not yet known to be won. */

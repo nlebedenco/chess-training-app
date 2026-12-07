@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { positionFromFen } from '../../core/chess/position.ts';
 import type { Routine } from '../../core/config/schema.ts';
-import { bestDefense, parOf, verdictOf } from '../../core/drills/ending.ts';
+import { bestDefense, parOf, shortestMate, verdictOf } from '../../core/drills/ending.ts';
 import { ENDING_GRADES, endingLimits, gradeEnding } from '../../core/drills/grading.ts';
 import type { EndingResult } from '../../core/drills/grading.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
@@ -134,7 +134,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
 
   const showLine = () => {
     ask(
-      () => tablebase.mainline(item.fen),
+      () => shortestMate(item.fen, tablebase),
       (ucis) => {
         const at = start.clone();
         const positions: Position[] = [start];

@@ -1,12 +1,14 @@
 // Practice: a tile per drill. A tile opens the drill's own screen, which holds
 // its options (a duration, a count or no limit, the side, the collection or
-// theme) and Start; they give way to the drill once it runs. Positions come
-// only from those the routine has already shown; nothing is recorded; a
-// summary is shown at the end and then dropped.
+// theme) and Start; they give way to the drill once it runs. Set positions come
+// only from those the routine has already shown, and an ending is practiced
+// on fresh positions made from its pieces; nothing is recorded; a summary is
+// shown at the end and then dropped.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { randomRoute } from '../../core/drills/knight.ts';
+import { exampleOf, freshExtra } from '../../core/drills/ending.ts';
 import type { Route } from '../../core/drills/knight.ts';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
 import type { VisionRun as SquaresRun } from '../../core/drills/squares.ts';
@@ -121,7 +123,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
     return (
       <div className="page">
         <h1>Practice</h1>
-        <p className="muted">Extra work on any drill, with the positions the routine has already shown you. Nothing is recorded, and review dates do not move.</p>
+        <p className="muted">Extra work on any drill, with the positions the routine has already shown you; the endings make fresh ones. Nothing is recorded, and review dates do not move.</p>
         {GROUPS.map((group) => {
           const mine = tiles.filter((item) => item.group === group);
           if (mine.length === 0) return null;
@@ -143,7 +145,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
                   >
                     <span>{item.name}</span>
                     {item.kind !== 'vision' && item.kind !== 'knight' && (
-                      <small>{item.available ? plural(item.sources.reduce((sum, entry) => sum + entry.ids.length, 0), 'position') : 'nothing shown yet'}</small>
+                      <small>{item.ending ? 'fresh positions' : item.available ? plural(item.sources.reduce((sum, entry) => sum + entry.ids.length, 0), 'position') : 'nothing shown yet'}</small>
                     )}
                   </button>
                 ))}
@@ -260,7 +262,8 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
           </div>
         </div>
       )}
-      {tile.kind !== 'vision' && tile.kind !== 'knight' && <p className="muted small">{plural(positions, 'position')} to draw from, in mixed order, each once.</p>}
+      {tile.kind !== 'vision' && tile.kind !== 'knight' && !tile.ending && <p className="muted small">{plural(positions, 'position')} to draw from, in mixed order, each once.</p>}
+      {tile.ending && <p className="muted small">Each position is new: a random placement of these pieces, won and among the hardest, with either side as the winner.</p>}
       {tile.kind === 'endings' && <p className="muted small">Endings are played against the tablebase, which needs a connection.</p>}
       <div className="actions">
         <button
@@ -491,13 +494,23 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
     onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times, ...(note.current === undefined ? {} : { note: note.current }) });
 
   const next = async (): Promise<Next<Shown>> => {
-    queue.current ??= new PracticeQueue(training, choice.sources);
     if (clock.expired()) return { end: 'time' };
     if (limit.by === 'count' && tally.current.answers >= limit.value) return { end: 'count' };
-    if (tile.kind === 'endings') {
-      const item = await queue.current.nextEnding();
-      return item ? { item: { type: 'ending', item } } : { end: 'empty' };
+    if (tile.ending) {
+      // A fresh position each time, made as the routine makes its extras: there is no end to them.
+      const { name, letters } = tile.ending;
+      try {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const extra = await freshExtra(exampleOf(letters, training.random() < 0.5 ? 'white' : 'black'), routine.endings, tablebase, training.random);
+          if (extra) return { item: { type: 'ending', item: { id: extra.fen, set: `endings/${name}`, kind: 'extra', form: '', fen: extra.fen } } };
+        }
+        note.current = 'No further position could be made.';
+      } catch (error) {
+        note.current = `No further position could be made: ${error instanceof Error ? error.message : 'the tablebase could not be asked'}`;
+      }
+      return { end: 'stopped' };
     }
+    queue.current ??= new PracticeQueue(training, choice.sources);
     for (;;) {
       const item = await queue.current.next();
       if (!item) return { end: 'empty' };

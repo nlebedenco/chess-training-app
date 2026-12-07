@@ -28,17 +28,15 @@ export class TablebaseError extends Error {}
 
 export interface Tablebase {
   probe(fen: string): Promise<TableAnswer>;
-  /** A line of best play from this position, as moves in UCI notation. */
-  mainline(fen: string): Promise<string[]>;
 }
 
 export const TABLEBASE_URL = 'https://tablebase.lichess.ovh/standard';
 
 export function lichessTablebase(request: typeof fetch = (input, init) => fetch(input, init)): Tablebase {
-  const ask = async (path: string, fen: string): Promise<Record<string, unknown>> => {
+  const ask = async (fen: string): Promise<Record<string, unknown>> => {
     let response: Response;
     try {
-      response = await request(`${TABLEBASE_URL}${path}?fen=${encodeURIComponent(fen).replaceAll('%2F', '/')}`);
+      response = await request(`${TABLEBASE_URL}?fen=${encodeURIComponent(fen).replaceAll('%2F', '/')}`);
     } catch {
       throw new TablebaseError('The tablebase cannot be reached: there is no connection.');
     }
@@ -56,7 +54,7 @@ export function lichessTablebase(request: typeof fetch = (input, init) => fetch(
   });
   return {
     async probe(fen) {
-      const raw = await ask('', fen);
+      const raw = await ask(fen);
       return {
         category: String(raw.category),
         dtm: typeof raw.dtm === 'number' ? raw.dtm : null,
@@ -64,10 +62,6 @@ export function lichessTablebase(request: typeof fetch = (input, init) => fetch(
         stalemate: raw.stalemate === true,
         moves: Array.isArray(raw.moves) ? raw.moves.map((item) => move(item as Record<string, unknown>)) : [],
       };
-    },
-    async mainline(fen) {
-      const raw = await ask('/mainline', fen);
-      return Array.isArray(raw.mainline) ? raw.mainline.map((item) => String((item as Record<string, unknown>).uci)) : [];
     },
   };
 }

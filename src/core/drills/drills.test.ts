@@ -9,7 +9,7 @@ import { acceptsMove, firstMoveChecks, mainLine, solutionText } from '../sets/so
 import { sampleFiles, seeded } from '../testSupport.ts';
 import { checkPlan, findStep } from './calc.ts';
 import type { Hop, PlanNode } from './calc.ts';
-import { bestDefense, freshExtra, materialOf, parOf, randomPlacement, verdictOf } from './ending.ts';
+import { bestAttack, bestDefense, exampleOf, freshExtra, shortestMate, lettersOfName, materialOf, parOf, randomPlacement, verdictOf } from './ending.ts';
 import { formsFor, inForm, transformFen } from './forms.ts';
 import { endingLimits, gradeEnding, gradeTimed } from './grading.ts';
 import { isShortestRoute, knightDistance, randomRoute, shortestRoute } from './knight.ts';
@@ -260,6 +260,19 @@ describe('squares', () => {
 });
 
 describe('endings', () => {
+  it('read the pieces from an ending\'s name', () => {
+    expect(['queen', 'rook', 'two-rooks', 'two-bishops', 'bishop-knight', 'knight-bishop'].map(lettersOfName)).toEqual(['Q', 'R', 'RR', 'BB', 'BN', 'BN']);
+    expect(['lucena', 'king-pawn', 'two', ''].map(lettersOfName)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('make a position that says what the material is, for either winner', () => {
+    expect(materialOf(exampleOf('BN', 'white'))).toMatchObject({ letters: 'BN', winner: 'white' });
+    expect(materialOf(exampleOf('RR', 'black'))).toMatchObject({ letters: 'RR', winner: 'black' });
+    const placed = randomPlacement(exampleOf('RR', 'black'), seeded(3))!;
+    expect(materialOf(placed)).toMatchObject({ letters: 'RR', winner: 'black' });
+    expect(placed.split(' ')[1]).toBe('b');
+  });
+
   const answer = (part: Partial<TableAnswer>): TableAnswer => ({ category: 'win', dtm: null, checkmate: false, stalemate: false, moves: [], ...part });
   const move = (uci: string, category: string, dtm: number | null) => ({ uci, san: uci, category, dtm, checkmate: false, stalemate: false });
 
@@ -270,6 +283,28 @@ describe('endings', () => {
     expect(verdictOf(answer({ category: 'loss', dtm: -16 }))).toBe('winning');
     expect(verdictOf(answer({ category: 'draw' }))).toBe('thrown');
     expect(verdictOf(answer({ category: 'loss', checkmate: true, dtm: 0 }))).toBe('mate');
+  });
+
+  it('attack with the move that mates soonest, and build the shortest mate from it', async () => {
+    const mating = { ...move('b7b8', 'loss', 0), checkmate: true };
+    expect(bestAttack(answer({ moves: [move('a', 'draw', null), move('b', 'loss', -4), move('c', 'loss', -2)] }))!.uci).toBe('c');
+    expect(bestAttack(answer({ moves: [move('b', 'loss', -4), mating] }))!.uci).toBe('b7b8');
+    // King and queen: 1. Kg6 Kg8 2. Qb8#. The made-up tablebase lists a slower mate and a stalemate first.
+    const answers = [
+      answer({ dtm: 3, moves: [move('b7f7', 'draw', null), move('b7a7', 'loss', -4), move('f6g6', 'loss', -2)] }),
+      answer({ category: 'loss', dtm: -2, moves: [move('h8g8', 'win', 1)] }),
+      answer({ dtm: 1, moves: [move('b7a7', 'loss', -2), mating] }),
+    ];
+    const asked: string[] = [];
+    const tablebase: Tablebase = {
+      probe: async (fen) => {
+        asked.push(fen.split(' ')[0]!);
+        return answers[asked.length - 1]!;
+      },
+    };
+    expect(await shortestMate('7k/1Q6/5K2/8/8/8/8/8 w - - 0 1', tablebase)).toEqual(['f6g6', 'h8g8', 'b7b8']);
+    // One question for each half-move, and none after the mate.
+    expect(asked).toEqual(['7k/1Q6/5K2/8/8/8/8/8', '7k/1Q6/6K1/8/8/8/8/8', '6k1/1Q6/6K1/8/8/8/8/8']);
   });
 
   it('defend with the reply that resists longest, or one that escapes', () => {
@@ -288,7 +323,7 @@ describe('endings', () => {
 
     // A made-up tablebase that calls every position a win with a par that grows from try to try.
     let asked = 0;
-    const tablebase: Tablebase = { probe: async () => answer({ dtm: 2 * (10 + ++asked) - 1 }), mainline: async () => [] };
+    const tablebase: Tablebase = { probe: async () => answer({ dtm: 2 * (10 + ++asked) - 1 }) };
     const extra = await freshExtra(example, routine.endings, tablebase, random);
     // The longest rook mate takes 16 moves; an extra needs 0.8 of that.
     expect(extra!.par).toBe(13);

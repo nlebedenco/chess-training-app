@@ -1,8 +1,10 @@
 // Practice: what it offers and where its positions come from. A tile per
-// drill; positions only from those the routine has already shown; nothing of
-// it reaches the record.
+// drill; set positions only from those the routine has already shown, and for
+// the endings fresh positions made from their pieces; nothing of it reaches
+// the record.
 
 import type { Routine } from '../config/schema.ts';
+import { lettersOfName } from '../drills/ending.ts';
 import { inForm, pickForm } from '../drills/forms.ts';
 import { DRILL_NAMES, VISION_LEVELS, visionLevel } from '../drills/vision.ts';
 import type { VisionDrill, VisionRun } from '../drills/vision.ts';
@@ -10,7 +12,7 @@ import { collectionOf } from '../progress/progress.ts';
 import { themeOfSet } from '../state/state.ts';
 import type { Drill, TrainingState } from '../state/state.ts';
 import { themeName } from './queues.ts';
-import type { EndingItem, PositionItem } from './queues.ts';
+import type { PositionItem } from './queues.ts';
 import type { Training } from './training.ts';
 
 /** Positions already shown that belong together: a collection, a theme, a Calculation level or an ending. */
@@ -64,6 +66,8 @@ export interface PracticeTile {
   kind: 'vision' | 'knight' | Drill;
   /** For a Vision drill: its runs, one for each side where the side matters. */
   runs?: VisionRun[];
+  /** For an ending: its name in the routine and the winner's pieces, from which fresh positions are made. */
+  ending?: { name: string; letters: string };
   /** For positions: what there is to choose between. A tile with one source has no choice. */
   sources: PracticeSource[];
   /** Whether it can be started: a position drill needs positions the routine has shown. */
@@ -72,8 +76,8 @@ export interface PracticeTile {
 
 /**
  * The tiles of the Practice screen: the square drills, the later Vision drills
- * already opened, Knight routes, Mates in 1, Tactics, and each Calculation
- * level and each ending the routine has already opened. A drill that is
+ * already opened, Knight routes, Mates in 1, Tactics, each Calculation level
+ * the routine has already opened, and every ending of the routine's order. A drill that is
  * trained from both sides is one tile; the side is chosen on its screen.
  */
 export function practiceTiles(state: TrainingState, routine: Routine): PracticeTile[] {
@@ -93,11 +97,11 @@ export function practiceTiles(state: TrainingState, routine: Routine): PracticeT
   if (calc.length === 0) tiles.push({ key: 'calc', group: 'Calculation', name: 'Calculation', kind: 'calc', sources: [], available: false });
   for (const source of calc) tiles.push({ key: `calc:${source.key}`, group: 'Calculation', name: source.name, kind: 'calc', sources: [source], available: true });
 
-  // A group with nothing opened yet still shows, as one tile that cannot be started.
-  const endings = shownSources(state, 'endings');
-  if (endings.length === 0) tiles.push({ key: 'endings', group: 'Endings', name: 'Endings', kind: 'endings', sources: [], available: false });
-  for (const source of endings) {
-    tiles.push({ key: source.key, group: 'Endings', name: source.name, kind: 'endings', sources: [source], available: true });
+  // Endings are practiced on fresh positions, random placements of an ending's pieces, so each one is open
+  // from the first day, whatever the routine has reached. An ending whose name does not spell its pieces has no tile.
+  for (const name of routine.endings.order) {
+    const letters = lettersOfName(name);
+    if (letters !== undefined) tiles.push({ key: `endings/${name}`, group: 'Endings', name: themeName(name.replaceAll('-', ' ')), kind: 'endings', ending: { name, letters }, sources: [], available: true });
   }
   return tiles;
 }
@@ -145,17 +149,6 @@ export class PracticeQueue {
       const form = pickForm(position.fen, training.random);
       const theme = themeOfSet(position.file);
       return { id, set: position.file, kind: 'review', form, position: inForm(position, form), ...(theme === undefined ? {} : { theme }) };
-    }
-  }
-
-  /** The next position as the ending drill takes it. */
-  async nextEnding(): Promise<EndingItem | undefined> {
-    for (;;) {
-      const item = await this.next();
-      if (!item) return undefined;
-      // `next` gave the position in its form already; the ending drill wants the FEN alone.
-      const { fen } = item.position;
-      if (fen !== undefined) return { id: item.id, set: item.set, kind: 'review', form: item.form, fen, number: item.position.number };
     }
   }
 }

@@ -103,12 +103,16 @@ describe('the tiles', () => {
       ['Patterns', 'Mates in 1', false],
       ['Patterns', 'Tactics', false],
       ['Calculation', 'Calculation', false],
-      ['Endings', 'Endings', false],
+      ['Endings', 'Queen', true],
+      ['Endings', 'Rook', true],
+      ['Endings', 'Two rooks', true],
+      ['Endings', 'Two bishops', true],
+      ['Endings', 'Bishop knight', true],
     ]);
     expect(new Set(tiles.map((tile) => tile.key)).size).toBe(tiles.length);
   });
 
-  it('open with what the routine has shown: a tile per Calculation level and per ending', () => {
+  it('open with what the routine has shown: a tile per Calculation level', () => {
     const tiles = practiceTiles(shown, routine);
     const of = (group: string) => tiles.filter((tile) => tile.group === group);
     expect(of('Patterns').map((tile) => [tile.name, tile.available, tile.sources.length])).toEqual([
@@ -119,9 +123,13 @@ describe('the tiles', () => {
       ['Mate in 2', 'calc', 1],
       ['Win material', 'calc', 1],
     ]);
-    expect(of('Endings').map((tile) => [tile.name, tile.kind, tile.sources[0]!.ids.length])).toEqual([
-      ['Queen', 'endings', 2],
-      ['Rook', 'endings', 1],
+    // The endings do not wait for the routine: each is practiced on fresh positions made from its pieces.
+    expect(of('Endings').map((tile) => [tile.name, tile.ending!.letters, tile.sources.length])).toEqual([
+      ['Queen', 'Q', 0],
+      ['Rook', 'R', 0],
+      ['Two rooks', 'RR', 0],
+      ['Two bishops', 'BB', 0],
+      ['Bishop knight', 'BN', 0],
     ]);
     // The later Vision drills stay closed until their level opens.
     expect(tiles.some((tile) => tile.runs?.[0]?.drill === 'diagonals')).toBe(false);
@@ -202,13 +210,13 @@ describe('a practice queue', () => {
     expect(forms.size).toBeGreaterThan(1);
   });
 
-  it('passes over a position whose set file is gone, and gives an ending its position', async () => {
+  it('passes over a position whose set file is gone', async () => {
     const { training } = await open();
     const queenIds = [...files['sets/endings/1-queen.pgn']!.matchAll(/\[Id "([^"]+)"\]/g)].map((match) => match[1]!);
     const practice = new PracticeQueue(training, [{ key: 'endings/queen', name: 'Queen', ids: ['gone', ...queenIds], sets: ['endings/1-queen.pgn'] }]);
     const given = [];
-    for (let item = await practice.nextEnding(); item; item = await practice.nextEnding()) given.push(item);
+    for (let item = await practice.next(); item; item = await practice.next()) given.push(item);
     expect(given.map((item) => item.id).sort()).toEqual([...queenIds].sort());
-    expect(given.every((item) => item.set === 'endings/1-queen.pgn' && /^[1-8pnbrqkPNBRQK/]+ [wb] /.test(item.fen))).toBe(true);
+    expect(given.every((item) => item.set === 'endings/1-queen.pgn')).toBe(true);
   });
 });
