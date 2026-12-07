@@ -177,7 +177,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const head = (
     <section className="panel block-head">
       <div>
-        <h2>Practice · {tile.name}</h2>
+        <h2>{tile.name}</h2>
         <p className="muted small">Not recorded</p>
       </div>
     </section>
@@ -397,7 +397,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   const head = (
     <section className="panel block-head">
       <div>
-        <h2>Practice · {choice.tile.name}</h2>
+        <h2>{choice.tile.name}</h2>
         <p className="muted small">Not recorded</p>
       </div>
       <div className="block-controls">
@@ -443,7 +443,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   };
   const runner = useRunner<Route>({ clock, paused: false, next, onEnd: end });
   const done = tally.current.answers;
-  const head = <BlockHead title="Practice · Knight routes" clock={clock} count={limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`} controls={<StopButton onStop={() => end('stopped')} />} />;
+  const head = <BlockHead title="Knight routes" clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} controls={<StopButton onStop={() => end('stopped')} />} />;
   if (!runner.current) return <BlockWait head={head}><p className="muted">One moment…</p></BlockWait>;
   return (
     <KnightDrill
@@ -535,7 +535,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
     counted((n) => n + 1);
   };
   const done = tally.current.answers;
-  const head = <BlockHead title={`Practice · ${tile.name}`} clock={clock} count={limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`} controls={<StopButton onStop={() => end('stopped')} />} />;
+  const head = <BlockHead title={tile.name} clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} controls={<StopButton onStop={() => end('stopped')} />} />;
 
   if (offline) {
     return (
