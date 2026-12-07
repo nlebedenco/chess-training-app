@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { DRILL_NAMES, LEVEL_NAMES, VISION_LEVELS, knightRetired, reachPieces, runKey, visionLevel } from '../../core/drills/vision.ts';
+import { DRILL_NAMES, VISION_LEVELS, knightRetired, reachPieces, runKey, visionLevel } from '../../core/drills/vision.ts';
 import type { VisionDrill, VisionRun } from '../../core/drills/vision.ts';
 import { calcLevelIndex, climbGate, materialDue, ratingBehind, ratingsOf, tacticsGate, tacticsOf, themeGate } from '../../core/state/levels.ts';
 import type { ThemeState } from '../../core/state/levels.ts';
@@ -49,8 +49,6 @@ export function Levels({ training }: { training: Training }) {
     .filter((run) => hasSlipped(state, runKey(run), routine));
   const byDrill = new Map<VisionDrill, VisionRun[]>();
   for (const run of [...slipped, ...VISION_LEVELS[level]!]) byDrill.set(run.drill, [...(byDrill.get(run.drill) ?? []), run]);
-  const allPassed = VISION_LEVELS[level]!.every((run) => hasPassed(state, runKey(run), routine));
-  const nextLevel = LEVEL_NAMES[level + 1];
 
   /** How far one run is: its days toward the gate, or what became of it. */
   const standing = (run: VisionRun): string => {
@@ -102,11 +100,6 @@ export function Levels({ training }: { training: Training }) {
     <section className="panel levels">
       <h2>Levels</h2>
       <dl>
-        <dt>Vision</dt>
-        <dd>
-          Level {level + 1}, {LEVEL_NAMES[level]}.{' '}
-          {allPassed ? 'Every drill built so far is passed; the next level comes with release 2.' : nextLevel ? `${nextLevel} opens once every drill here is passed.` : ''}
-        </dd>
         {visionRows.map(([name, text]) => (
           <Entry key={name} name={name}>
             {text}
