@@ -1,0 +1,114 @@
+// Calculation: checking a written line against every reply. The written line
+// is a tree: your move, one general answer to the replies, and specific
+// answers to single replies. The mate solver decides what holds.
+
+import type { Position } from 'chessops/chess';
+import { normalizeMove } from 'chessops/chess';
+import { makeSan } from 'chessops/san';
+import type { NormalMove, Role, Square } from 'chessops/types';
+import { matesWithin, refutation } from '../chess/mate.ts';
+import { legalMoves } from '../chess/position.ts';
+
+/** A move as it is entered on a locked board: two squares, and the piece a pawn becomes. */
+export interface Hop {
+  from: Square;
+  to: Square;
+  promotion?: Role;
+}
+
+/** Your move at some point of the line, with your answers to the replies that follow it. */
+export interface PlanNode {
+  move?: Hop;
+  /** The answer to every reply that has no answer of its own: the threat, or the mate that follows most replies. */
+  general?: PlanNode;
+  specific: { reply: Hop; node: PlanNode }[];
+}
+
+export const emptyPlan = (): PlanNode => ({ specific: [] });
+
+/** A reply that was left without a working answer: the mate has to be found now, on the board. */
+export interface FindTask {
+  /** The position after the reply, with you to move. */
+  pos: Position;
+  /** The moves you have left to mate. */
+  moves: number;
+  /** The moves that lead here. */
+  path: string[];
+}
+
+export type PlanCheck =
+  | {
+      missed: true;
+      /** `first`: the first move does not force the mate. `line`: a written line does not work. */
+      why: 'first' | 'line';
+      /** The moves up to and including the one that fails. */
+      path: string[];
+      /** The reply that refutes it. */
+      refutation?: string;
+    }
+  | { missed: false; finds: FindTask[] };
+
+/** The legal move these two squares mean in this position, if there is one. A promotion left open becomes a queen. */
+export function resolveHop(pos: Position, hop: Hop): NormalMove | undefined {
+  const promotes = pos.board.pawn.has(hop.from) && (hop.to < 8 || hop.to >= 56);
+  const move = normalizeMove(pos, { from: hop.from, to: hop.to, ...(promotes ? { promotion: hop.promotion ?? 'queen' } : {}) }) as NormalMove;
+  return pos.isLegal(move) ? move : undefined;
+}
+
+const sameSquares = (pos: Position, hop: Hop, move: NormalMove): boolean => {
+  const meant = normalizeMove(pos, { from: hop.from, to: hop.to }) as NormalMove;
+  return meant.from === move.from && meant.to === move.to && (hop.promotion === undefined || move.promotion === undefined || hop.promotion === move.promotion);
+};
+
+type Walk = { ok: true; finds: FindTask[] } | { ok: false; atMove: boolean; path: string[]; refutation?: string };
+
+function walk(pos: Position, node: PlanNode, moves: number, path: string[]): Walk {
+  const move = node.move && resolveHop(pos, node.move);
+  if (!move) return { ok: false, atMove: true, path };
+  const here = [...path, makeSan(pos, move)];
+  const after = pos.clone();
+  after.play(move);
+  if (!matesWithin(pos, move, moves)) {
+    const reply = refutation(after, moves - 1);
+    return { ok: false, atMove: true, path: here, ...(reply ? { refutation: makeSan(after, reply) } : {}) };
+  }
+  const finds: FindTask[] = [];
+  for (const reply of legalMoves(after)) {
+    const next = after.clone();
+    next.play(reply);
+    const line = [...here, makeSan(after, reply)];
+    const own = node.specific.find((item) => sameSquares(after, item.reply, reply));
+    if (own) {
+      // An answer written for this reply has to work.
+      const result = walk(next, own.node, moves - 1, line);
+      if (!result.ok) return { ...result, atMove: false };
+      finds.push(...result.finds);
+      continue;
+    }
+    const general = node.general ? walk(next, node.general, moves - 1, line) : undefined;
+    if (general?.ok) finds.push(...general.finds);
+    // A general answer that does not fit this reply leaves it unanswered; a line written beneath it that fails is a miss.
+    else if (general && !general.atMove) return general;
+    else finds.push({ pos: next, moves: moves - 1, path: line });
+  }
+  return { ok: true, finds };
+}
+
+/** Checks a written line for a mate in `moves` against every legal reply. */
+export function checkPlan(pos: Position, plan: PlanNode, moves: number): PlanCheck {
+  const result = walk(pos, plan, moves, []);
+  if (result.ok) return { missed: false, finds: result.finds };
+  // The first move itself failing is told apart from a line that fails further down.
+  const first = result.atMove && result.path.length <= 1;
+  return { missed: true, why: first ? 'first' : 'line', path: result.path, ...(result.refutation === undefined ? {} : { refutation: result.refutation }) };
+}
+
+/** For a mate found on the board: whether this move still mates in time, and the reply that resists if the mate is not there yet. */
+export function findStep(pos: Position, move: NormalMove, moves: number): { ok: boolean; mate: boolean; reply?: NormalMove } {
+  if (!matesWithin(pos, move, moves)) return { ok: false, mate: false };
+  const after = pos.clone();
+  after.play(move);
+  if (after.isCheckmate()) return { ok: true, mate: true };
+  const reply = legalMoves(after)[0];
+  return { ok: true, mate: false, ...(reply ? { reply } : {}) };
+}

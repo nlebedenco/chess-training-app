@@ -6,12 +6,15 @@ import './styles.css';
 import './board.css';
 import { App } from './App.tsx';
 import { StoreProvider } from './store/StoreContext.tsx';
+import { TrainingProvider } from './TrainingContext.tsx';
 import { watchForUpdates } from './update.ts';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StoreProvider>
-      <App />
+      <TrainingProvider>
+        <App />
+      </TrainingProvider>
     </StoreProvider>
   </StrictMode>,
 );

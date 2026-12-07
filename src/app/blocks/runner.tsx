@@ -1,0 +1,141 @@
+// What every block does the same way: take the next item, show it, and on a
+// pause hide it. An item that was on screen unanswered when the pause came is
+// void and is shown afresh afterwards; an answered one is done with.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { clockText, useTick } from '../drills/shared.tsx';
+import type { BlockClock, EndedBy } from './clock.ts';
+
+export type Next<T> = { item: T } | { end: EndedBy };
+
+export interface Runner<T> {
+  /** The item to show, with a key that changes whenever it has to start afresh. Nothing while loading or paused. */
+  current: { item: T; key: number } | undefined;
+  loading: boolean;
+  /** Says that the item on screen has its answer: a pause no longer voids it. */
+  answered: () => void;
+  /** Goes on to the next item. */
+  advance: () => void;
+}
+
+export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next: () => Promise<Next<T>>; onEnd: (by: EndedBy) => void }): Runner<T> {
+  const { clock, paused } = options;
+  const [current, setCurrent] = useState<{ item: T; key: number }>();
+  const [loading, setLoading] = useState(true);
+  const latest = useRef(options);
+  latest.current = options;
+  const state = useRef({ key: 0, answered: false, busy: false, ended: false, alive: true });
+
+  const advance = useCallback(() => {
+    const now = state.current;
+    if (now.busy || now.ended) return;
+    now.busy = true;
+    latest.current.clock.stop();
+    setLoading(true);
+    void latest.current.next().then((next) => {
+      now.busy = false;
+      if (!now.alive) return;
+      setLoading(false);
+      if ('end' in next) {
+        now.ended = true;
+        setCurrent(undefined);
+        latest.current.onEnd(next.end);
+        return;
+      }
+      now.answered = false;
+      now.key += 1;
+      setCurrent({ item: next.item, key: now.key });
+      if (!latest.current.paused) latest.current.clock.start();
+    });
+  }, []);
+
+  useEffect(() => {
+    const now = state.current;
+    now.alive = true;
+    advance();
+    return () => {
+      now.alive = false;
+      latest.current.clock.stop();
+    };
+  }, [advance]);
+
+  // A pause stops the clock and hides the item; coming back shows it afresh, or the next one if it was answered.
+  const wasPaused = useRef(paused);
+  useEffect(() => {
+    if (paused === wasPaused.current) return;
+    wasPaused.current = paused;
+    const now = state.current;
+    if (paused) {
+      clock.stop();
+      return;
+    }
+    if (now.ended || now.busy) return;
+    if (now.answered || !current) advance();
+    else {
+      now.key += 1;
+      setCurrent({ item: current.item, key: now.key });
+      clock.start();
+    }
+  }, [paused, clock, current, advance]);
+
+  return {
+    current: paused ? undefined : current,
+    loading,
+    answered: () => {
+      state.current.answered = true;
+    },
+    advance,
+  };
+}
+
+/** The line above a drill: the block, its clock, how far it is, and the way out. */
+export function BlockHead({ title, clock, count, controls }: { title: string; clock: BlockClock; count?: string | undefined; controls?: ReactNode }) {
+  useTick(500);
+  const left = clock.left();
+  return (
+    <section className="panel block-head">
+      <div>
+        <h2>{title}</h2>
+        <p className="digits">
+          {Number.isFinite(left) ? `${clockText(left)} left` : clockText(clock.usedSeconds())}
+          {count !== undefined && ` · ${count}`}
+        </p>
+      </div>
+      {controls && <div className="block-controls">{controls}</div>}
+    </section>
+  );
+}
+
+/** What a block shows while it has no item on screen. */
+export function BlockWait({ head, children }: { head?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="page">
+      {head}
+      <section className="panel">{children}</section>
+    </div>
+  );
+}
+
+export const BLOCK_NAMES: Record<string, string> = {
+  vision: 'Vision',
+  knight: 'Knight routes',
+  mates1: 'Mates in 1',
+  tactics: 'Tactics',
+  break: 'Break',
+  calc: 'Calculation',
+  endings: 'Endings',
+  mixed: 'Mixed test',
+};
+
+/** What every block is given by whatever runs it: the session, or Practice. */
+export interface BlockProps {
+  /** Seconds and positions the block may take; a limit left out does not apply. */
+  limits: { seconds?: number | undefined; positions?: number | undefined };
+  reviewsOnly?: boolean | undefined;
+  clock: BlockClock;
+  paused: boolean;
+  /** Buttons for the line above the drill, such as Pause. */
+  controls?: ReactNode;
+  onEnd: (by: EndedBy) => void;
+}

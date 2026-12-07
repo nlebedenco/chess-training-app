@@ -6,15 +6,17 @@ The app holds logic and looks only. Positions, the routine's numbers and the tra
 
 ## What is built
 
-Stages 1 and 2 of the plan:
+Stages 1 to 3 of the plan:
 
 - the app shell: five destinations, a layout for phone, tablet and PC, and the board with the Merida pieces;
 - the `training` command with `check`, `add` and `fix`, for looking after the data repo;
 - the format of the data repo's config files and position sets, with a made-up example in [sample-data/](sample-data);
 - the data store: the connect screen, reading with a copy kept on the device, the queue of changes waiting to be pushed, and the Sets screen;
+- the day-one drills, each writing to the record: Vision level 1 (Find square, Name square, Square colours), Knight routes, Mates in 1, Tactics for own-game positions, Calculation at mate in 2 with the line editor and the mate solver, and the five elementary mates against the Lichess tablebase with fresh extra positions;
+- review dates by the FSRS method, and reviews shown colour-swapped or mirrored;
 - an installable app that works offline and updates itself at its next start.
 
-The drills and the session come with the next stages.
+The Routine screen starts one block at a time for now. The session that runs them in order comes with the next stage.
 
 ## Setting up
 
@@ -59,7 +61,7 @@ training check --data sample-data
 
 | Folder | Holds |
 | --- | --- |
-| `src/core/` | The rules as plain TypeScript, with no screen or browser in them: set files, Ids, the mate solver, config, the record's files, and the data store with its providers. Used by both the app and the command, and covered by the tests |
+| `src/core/` | The rules as plain TypeScript, with no screen or browser in them: set files, Ids, the mate solver, config, the record's files, the data store with its providers, the review schedule, the state worked out from the record, and what each drill asks and how it is graded. Used by both the app and the command, and covered by the tests |
 | `src/app/` | The app's screens (React), and what only a browser has: its storage and the background reader of set files |
 | `public/` | The installed app's icons |
 | `src/training/` | The `training` command |
@@ -76,4 +78,5 @@ The app includes work by others:
 | --- | --- | --- |
 | [Chessground](https://github.com/lichess-org/chessground), the board | Lichess | GPL-3.0-or-later |
 | [chessops](https://github.com/niklasf/chessops), the rules of chess | Niklas Fiekas | GPL-3.0-or-later |
+| [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs), the review schedule | Open Spaced Repetition | MIT |
 | Merida pieces (`src/app/assets/piece/merida/`), as shipped by Lichess | Armando Hernandez Marroquin | GPL-2.0-or-later |

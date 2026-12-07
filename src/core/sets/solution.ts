@@ -60,3 +60,24 @@ export function solutionText(position: Pick<StoredPosition, 'fen' | 'moves' | 'c
   const lead = position.comments.map((comment) => `{ ${comment.trim()} }`);
   return [...lead, ...write(position.moves, start.fullmoves, start.turn === 'white')].join(' ');
 }
+
+/**
+ * Whether a move played in a drill is the right one: the solution's move, or
+ * any move that mates at once, since a mate is never a wrong answer.
+ */
+export function acceptsMove(before: Position, expected: NormalMove, played: NormalMove): boolean {
+  if (played.from === expected.from && played.to === expected.to && played.promotion === expected.promotion) return true;
+  if (!before.isLegal(played)) return false;
+  const after = before.clone();
+  after.play(played);
+  return after.isCheckmate();
+}
+
+/** Whether the first move of the solution gives check. */
+export function firstMoveChecks(position: Pick<StoredPosition, 'fen' | 'moves'>): boolean {
+  const first = mainLine(position)[0];
+  if (!first) return false;
+  const after = first.before.clone();
+  after.play(first.move);
+  return after.isCheck();
+}

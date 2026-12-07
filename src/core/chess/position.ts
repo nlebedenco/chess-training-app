@@ -1,4 +1,4 @@
-import { Chess, IllegalSetup, isImpossibleCheck } from 'chessops/chess';
+import { Chess, IllegalSetup, isImpossibleCheck, normalizeMove } from 'chessops/chess';
 import type { Position } from 'chessops/chess';
 import { InvalidFen, parseFen } from 'chessops/fen';
 import type { NormalMove, Role } from 'chessops/types';
@@ -52,3 +52,21 @@ export function legalMoves(pos: Position): NormalMove[] {
 
 /** The position with the first four FEN fields only: the same for two positions that differ in move counters alone. */
 export const positionKey = (fen: string): string => fen.split(' ').slice(0, 4).join(' ');
+
+/** What two squares tapped or dragged on the board mean in a position. */
+export type SquaresMove = { move: NormalMove; needsPromotion?: undefined } | { needsPromotion: true; move?: undefined } | undefined;
+
+/**
+ * The legal move from one square to another, if there is one. Castling may be
+ * given as the king's two-square move. A pawn reaching the last rank needs the
+ * piece it becomes: without `promotion` the answer says so.
+ */
+export function moveFromSquares(pos: Position, from: number, to: number, promotion?: Role): SquaresMove {
+  const promotes = pos.board.pawn.has(from) && (to < 8 || to >= 56);
+  const move = normalizeMove(pos, { from, to, ...(promotes ? { promotion: promotion ?? 'queen' } : {}) }) as NormalMove;
+  if (!pos.isLegal(move)) return undefined;
+  return promotes && promotion === undefined ? { needsPromotion: true } : { move };
+}
+
+export const sameMove = (left: NormalMove, right: NormalMove): boolean =>
+  left.from === right.from && left.to === right.to && left.promotion === right.promotion;

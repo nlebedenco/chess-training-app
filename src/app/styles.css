@@ -454,3 +454,203 @@ input[type='checkbox'] {
     padding: 0;
   }
 }
+
+/* Drills. */
+
+.play-board {
+  position: relative;
+}
+
+/* The choice of piece for a pawn that reaches the last rank, over the middle of the board. */
+.promotion {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 140px));
+  gap: 10px;
+  place-content: center;
+  background: rgb(0 0 0 / 55%);
+}
+
+.clock {
+  font-size: 1.5rem;
+  font-weight: 650;
+  margin: 2px 0 6px;
+}
+
+.nudge {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.verdict-right {
+  color: var(--right);
+}
+
+.verdict-wrong {
+  color: var(--wrong);
+}
+
+.verdict-found {
+  color: var(--accent);
+}
+
+.solution {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+/* The line above a drill: the block, its clock, the way out. */
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+}
+
+.block-head h2 {
+  margin-bottom: 2px;
+}
+
+.block-head p {
+  margin: 0;
+}
+
+.block-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.drill-note {
+  margin: -4px 4px 0;
+}
+
+/* What is asked, large: a square's name, a route. */
+.asked {
+  font-size: clamp(2.4rem, 9vmin, 4.2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  margin: 6px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.drill-page {
+  display: grid;
+  gap: var(--gap);
+}
+
+.drill-page .asked {
+  font-size: clamp(4rem, 22vmin, 9rem);
+  margin: 6vh 0;
+}
+
+.answers {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.answers.eight {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.answers.two {
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.answers button {
+  padding: 14px 0;
+  font-size: 1.15rem;
+  color: var(--text);
+  background: var(--raised);
+}
+
+.answers button.chosen {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.answers.two button {
+  padding: 26px 0;
+  font-size: 1.4rem;
+}
+
+.answers .answer-light {
+  color: #2b2118;
+  background: var(--board-light);
+}
+
+.answers .answer-dark {
+  color: #fff;
+  background: var(--board-dark);
+}
+
+kbd {
+  font: inherit;
+  font-size: 0.75em;
+  opacity: 0.6;
+  margin-left: 6px;
+}
+
+/* A written line in Calculation: your move, then your answers to the replies, indented beneath it. */
+.plan {
+  margin: 8px 0 10px;
+}
+
+.lines {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--line);
+}
+
+.lines li {
+  margin: 6px 0;
+}
+
+.line-lead {
+  display: inline-block;
+  min-width: 7.5em;
+  margin-right: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+button.slot {
+  color: var(--text);
+  background: var(--raised);
+  padding: 6px 12px;
+  font-variant-numeric: tabular-nums;
+  border: 2px solid transparent;
+}
+
+button.slot.active {
+  border-color: var(--accent);
+}
+
+button.tiny {
+  padding: 4px 9px;
+  margin-left: 6px;
+}
+
+/* Squares the drills mark on the board. */
+.cg-wrap square.asked {
+  background-color: rgb(240 164 41 / 75%);
+}
+
+.cg-wrap square.right {
+  background-color: rgb(129 182 76 / 75%);
+}
+
+.cg-wrap square.wrong {
+  background-color: rgb(224 72 60 / 75%);
+}
+
+.cg-wrap square.picked {
+  background-color: rgb(240 164 41 / 40%);
+}

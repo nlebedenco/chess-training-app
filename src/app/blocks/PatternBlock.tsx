@@ -1,0 +1,108 @@
+// Mates in 1 and Tactics: reviews due first, then new positions, then one
+// ungraded second try of each position missed today.
+
+import { useRef } from 'react';
+import { gradeTimed } from '../../core/drills/grading.ts';
+import { fetchSets, matesQueue, tacticsQueue, targetSecondsOf } from '../../core/training/queues.ts';
+import type { PositionItem } from '../../core/training/queues.ts';
+import type { Training } from '../../core/training/training.ts';
+import { LineDrill } from '../drills/LineDrill.tsx';
+import type { LineAnswer } from '../drills/LineDrill.tsx';
+import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import type { BlockProps, Next } from './runner.tsx';
+
+interface Shown {
+  item: PositionItem;
+  retry: boolean;
+}
+
+export interface PatternBlockProps extends BlockProps {
+  training: Training;
+  block: 'mates1' | 'tactics';
+  /** Today's limit for new mates in 1, after the guards. */
+  newLimit?: number | undefined;
+}
+
+/** Without a limit on positions, no more than this many are read ahead for one block. */
+const READ_AHEAD = 200;
+
+const GRADE_NAMES = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' } as const;
+
+export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, clock, paused, controls, onEnd }: PatternBlockProps) {
+  const routine = training.config!.routine;
+  const title = BLOCK_NAMES[block]!;
+  const run = useRef<{ queue: PositionItem[]; retries: PositionItem[]; done: number } | undefined>(undefined);
+
+  const next = async (): Promise<Next<Shown>> => {
+    if (!run.current) {
+      const today = training.today();
+      const folders = block === 'mates1' ? [routine.mates1.set] : [routine.tactics.own_games.set];
+      await fetchSets(training, folders, block);
+      const mine = training.attempts.filter((line) => line.day === today && line.block === block);
+      const done = mine.filter((line) => line.kind !== 'retry').length;
+      const max = (limits.positions ?? READ_AHEAD) - done;
+      const options = { max, ...(reviewsOnly ? { reviewsOnly } : {}), ...(newLimit === undefined ? {} : { newLimit }) };
+      const queue = max <= 0 ? [] : block === 'mates1' ? await matesQueue(training, options) : await tacticsQueue(training, options);
+      // Positions missed earlier today that have not had their second try yet.
+      const retried = new Set(mine.filter((line) => line.kind === 'retry').map((line) => line.item));
+      const retries: PositionItem[] = [];
+      for (const line of mine) {
+        if (line.kind === 'retry' || line.result === 'right' || retried.has(line.item)) continue;
+        const position = await training.store.position(line.item);
+        if (position) retries.push({ id: line.item, set: line.set, kind: 'review', form: '', position });
+      }
+      run.current = { queue, retries, done };
+    }
+    const now = run.current;
+    if (clock.expired()) return { end: 'time' };
+    const full = limits.positions !== undefined && now.done >= limits.positions;
+    const item = full ? undefined : now.queue.shift();
+    if (item) return { item: { item, retry: false } };
+    // The second tries come after the maximum is reached and do not count toward it.
+    const retry = now.retries.shift();
+    if (retry) return { item: { item: retry, retry: true } };
+    return { end: full ? 'count' : 'empty' };
+  };
+
+  const runner = useRunner<Shown>({ clock, paused, next, onEnd });
+
+  const answer = (shown: Shown, given: LineAnswer): string | undefined => {
+    const { item, retry } = shown;
+    const { position } = item;
+    const grade = retry ? '' : gradeTimed(given.answer, given.ms, targetSecondsOf(item.set, routine), routine.grading);
+    runner.answered();
+    const now = run.current!;
+    if (!retry) {
+      now.done += 1;
+      if (given.answer !== 'right') now.retries.push({ ...item, kind: 'review' });
+    }
+    void training.attempt(
+      {
+        block,
+        kind: retry ? 'retry' : item.kind,
+        set: item.set,
+        item: item.id,
+        form: item.form,
+        result: given.answer,
+        grade,
+        ms: String(given.ms),
+        moves: '',
+        par: '',
+        rating: position.rating === undefined ? '' : String(position.rating),
+        rd: position.ratingDeviation === undefined ? '' : String(position.ratingDeviation),
+        note: given.note,
+      },
+      `${title}: no. ${position.number}${retry ? ' second try' : ''} ${given.answer === 'unknown' ? 'not known' : given.answer}`,
+    );
+    if (retry) return undefined;
+    return given.answer === 'right' ? `Grade: ${GRADE_NAMES[grade as keyof typeof GRADE_NAMES]}` : 'It comes back at the end of the block for one more try.';
+  };
+
+  const done = run.current?.done ?? 0;
+  const count = limits.positions === undefined ? `${done} done` : `${Math.min(done + 1, limits.positions)} of ${limits.positions}`;
+  const head = <BlockHead title={title} clock={clock} count={runner.current?.item.retry ? 'second tries' : count} controls={controls} />;
+
+  if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
+  const shown = runner.current.item;
+  return <LineDrill key={runner.current.key} item={shown.item} retry={shown.retry} head={head} onAnswer={(given) => answer(shown, given)} onNext={runner.advance} />;
+}

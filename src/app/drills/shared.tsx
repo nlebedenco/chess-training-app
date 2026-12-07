@@ -1,0 +1,134 @@
+// What the drills share: a board that plays by the rules, the frame of a drill
+// screen, and small helpers for time and keys.
+
+import type { Position } from 'chessops/chess';
+import { chessgroundDests } from 'chessops/compat';
+import { makeFen } from 'chessops/fen';
+import type { NormalMove, Role } from 'chessops/types';
+import { makeSquare, parseSquare } from 'chessops/util';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { moveFromSquares } from '../../core/chess/position.ts';
+import { Board } from '../Board.tsx';
+import type { DrawShape, Key } from '../Board.tsx';
+
+/** The two squares of a move, for the board's highlight. */
+export const keysOf = (move: { from: number; to: number }): [Key, Key] => [makeSquare(move.from), makeSquare(move.to)];
+
+/** The two squares of a move written as four characters, such as e8d7. */
+export const keysOfText = (text: string | undefined): [Key, Key] | undefined =>
+  text === undefined ? undefined : [text.slice(0, 2) as Key, text.slice(2, 4) as Key];
+
+/** Seconds with one decimal: 6.4 s. */
+export const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
+
+/** Minutes and seconds: 4:05. */
+export function clockText(totalSeconds: number): string {
+  const whole = Math.max(0, Math.ceil(totalSeconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+export const sideName = (color: 'white' | 'black'): string => (color === 'white' ? 'White' : 'Black');
+
+/** Draws the component again every `ms` while `active`, for clocks. */
+export function useTick(ms = 250, active = true): void {
+  const [, tick] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(tick, ms);
+    return () => clearInterval(timer);
+  }, [ms, active]);
+}
+
+/** Calls `handler` for every key pressed while the component is shown. */
+export function useKeys(handler: (key: string, event: KeyboardEvent) => void): void {
+  const current = useRef(handler);
+  current.current = handler;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      current.current(event.key, event);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+
+/** A screen with the board and, beside or under it, what belongs to it. */
+export function Stage({ board, children }: { board: ReactNode; children: ReactNode }) {
+  return (
+    <div className="stage">
+      <div className="stage-board">{board}</div>
+      <aside className="stage-panel">{children}</aside>
+    </div>
+  );
+}
+
+const PROMOTIONS: [Role, string][] = [
+  ['queen', 'Queen'],
+  ['knight', 'Knight'],
+  ['rook', 'Rook'],
+  ['bishop', 'Bishop'],
+];
+
+export interface PlayBoardProps {
+  pos: Position;
+  /** The side at the bottom. */
+  orientation: 'white' | 'black';
+  lastMove?: [Key, Key] | undefined;
+  /** Whether the side to move may be moved. */
+  canMove: boolean;
+  shapes?: DrawShape[];
+  marks?: Map<Key, string>;
+  /** Called with a legal move made on the board. The board shows it only when the position given here changes. */
+  onPlay: (move: NormalMove) => void;
+}
+
+/** A board on which the side to move plays by the rules; a pawn reaching the last rank asks what it becomes. */
+export function PlayBoard({ pos, orientation, lastMove, canMove, shapes, marks, onPlay }: PlayBoardProps) {
+  const [promoting, setPromoting] = useState<{ from: number; to: number }>();
+  // Drawing again puts the pieces back where the position has them, after a move that was not taken.
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const fen = makeFen(pos.toSetup());
+  useEffect(() => setPromoting(undefined), [fen]);
+
+  const moved = (from: Key, to: Key) => {
+    const squares = { from: parseSquare(from)!, to: parseSquare(to)! };
+    const result = moveFromSquares(pos, squares.from, squares.to);
+    redraw();
+    if (!result) return;
+    if (result.needsPromotion) setPromoting(squares);
+    else onPlay(result.move);
+  };
+
+  const promote = (role: Role) => {
+    const result = promoting && moveFromSquares(pos, promoting.from, promoting.to, role);
+    setPromoting(undefined);
+    if (result?.move) onPlay(result.move);
+  };
+
+  return (
+    <div className="play-board">
+      <Board
+        fen={fen}
+        orientation={orientation}
+        turn={pos.turn}
+        dests={canMove && !promoting ? chessgroundDests(pos) : undefined}
+        lastMove={lastMove}
+        check={pos.isCheck()}
+        shapes={shapes}
+        marks={marks}
+        onMove={moved}
+      />
+      {promoting && (
+        <div className="promotion" role="dialog" aria-label="Promote to">
+          {PROMOTIONS.map(([role, name]) => (
+            <button type="button" key={role} onClick={() => promote(role)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

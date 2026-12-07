@@ -1,0 +1,341 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../config/load.ts';
+import { addDays, attemptsPath, visionPath } from '../record/files.ts';
+import type { AttemptLine, SessionLine, VisionLine } from '../record/files.ts';
+import { makeScheduler } from '../schedule/scheduler.ts';
+import { daysPassed, hasPassed, isMastered, replay, rulesOf } from '../state/state.ts';
+import { DataStore } from '../store/dataStore.ts';
+import { MemoryDevice } from '../store/device.ts';
+import { MemoryProvider } from '../store/memoryProvider.ts';
+import { sampleFiles, seeded } from '../testSupport.ts';
+import { CalcNew, calcLevel, calcReturning, endingQueue, endingsProgress, matesNewPerDay, matesQueue, tacticsQueue, targetSecondsOf } from './queues.ts';
+import { Training } from './training.ts';
+import type { AttemptFields } from './training.ts';
+
+const files = sampleFiles();
+const config = loadConfig({
+  routine: files['config/routine.yaml'],
+  blocks: files['config/blocks.yaml'],
+  profile: files['config/profile.yaml'],
+  scheduler: files['config/scheduler.yaml'],
+}).config!;
+const rules = rulesOf(config);
+const DAY = '2026-12-07';
+
+const attempt = (part: Partial<AttemptLine>): AttemptLine => ({
+  time: `${part.day ?? DAY}T18:00:00.000Z`,
+  day: DAY,
+  block: 'mates1',
+  kind: 'new',
+  set: 'mates-in-1/sample.pgn',
+  item: 'a',
+  form: '',
+  result: 'right',
+  grade: 'good',
+  ms: '5000',
+  moves: '',
+  par: '',
+  rating: '',
+  rd: '',
+  note: '',
+  device: 'PC',
+  ...part,
+});
+const state = (attempts: AttemptLine[], vision: VisionLine[] = [], sessions: SessionLine[] = []) => replay({ attempts, vision, sessions }, rules);
+
+describe('review dates', () => {
+  const scheduler = makeScheduler(config);
+
+  it('grow with each right answer and never pass the longest gap', () => {
+    let day = DAY;
+    let next = scheduler.next(undefined, 'good', `${day}T18:00:00.000Z`, day);
+    expect(next.card.scheduled).toBeGreaterThanOrEqual(1);
+    const gaps = [next.card.scheduled];
+    for (let index = 0; index < 12; index++) {
+      day = next.due;
+      next = scheduler.next(next.card, 'good', `${day}T18:00:00.000Z`, day);
+      gaps.push(next.card.scheduled);
+    }
+    for (let index = 1; index < gaps.length; index++) expect(gaps[index]).toBeGreaterThanOrEqual(gaps[index - 1]!);
+    expect(gaps.at(-1)).toBe(config.routine.scheduler.longest_gap_days);
+    expect(next.due).toBe(addDays(day, next.card.scheduled));
+  });
+
+  it('come sooner after a miss, and later after an easy answer than after a hard one', () => {
+    const first = scheduler.next(undefined, 'good', `${DAY}T18:00:00.000Z`, DAY);
+    const day = first.due;
+    const at = `${day}T18:00:00.000Z`;
+    const again = scheduler.next(first.card, 'again', at, day).card.scheduled;
+    const hard = scheduler.next(first.card, 'hard', at, day).card.scheduled;
+    const easy = scheduler.next(first.card, 'easy', at, day).card.scheduled;
+    expect(again).toBeLessThanOrEqual(hard);
+    expect(hard).toBeLessThan(easy);
+    expect(scheduler.next(undefined, 'again', at, day).card.scheduled).toBe(1);
+  });
+});
+
+describe('the state that follows from the record', () => {
+  it('schedules a mate in 1 and grades it once a day', () => {
+    const now = state([
+      attempt({ result: 'wrong', grade: 'again' }),
+      attempt({ time: `${DAY}T18:05:00.000Z`, kind: 'retry', grade: '' }),
+      attempt({ time: `${DAY}T18:06:00.000Z`, kind: 'review', device: 'iPad' }),
+    ]);
+    const item = now.items.get('a')!;
+    expect(item).toMatchObject({ drill: 'mates1', first: DAY, last: DAY, seen: 1, streak: 0, result: 'wrong', due: addDays(DAY, 1) });
+    expect(now.through.get('iPad')).toBe(`${DAY}T18:06:00.000Z`);
+  });
+
+  it('retires a puzzle solved first try in time, schedules the others, and always schedules own-game positions', () => {
+    const now = state([
+      attempt({ item: 'quick', block: 'tactics', set: 'tactics/fork/1000-1099.pgn' }),
+      attempt({ item: 'slow', block: 'tactics', set: 'tactics/fork/1000-1099.pgn', grade: 'hard' }),
+      attempt({ item: 'own', block: 'tactics', set: 'own-games/sample.pgn', grade: 'easy' }),
+    ]);
+    expect(now.items.get('quick')).toMatchObject({ retired: true });
+    expect(now.items.get('quick')!.due).toBeUndefined();
+    expect(now.items.get('slow')!.due).toBeDefined();
+    expect(now.items.get('slow')!.retired).toBe(false);
+    expect(now.items.get('own')!.due).toBeDefined();
+    expect(now.tallies.get('new:theme:fork')).toEqual([
+      { day: DAY, ok: true },
+      { day: DAY, ok: false },
+    ]);
+  });
+
+  it('brings a Calculation position back after 14 days until it is calculated', () => {
+    const later = addDays(DAY, 14);
+    const found = state([attempt({ block: 'calc', set: 'mates-in-2/sample.pgn', result: 'found', grade: '' })]);
+    expect(found.items.get('a')).toMatchObject({ drill: 'calc', done: false, due: later });
+    const done = state([
+      attempt({ block: 'calc', set: 'mates-in-2/sample.pgn', result: 'found', grade: '' }),
+      attempt({ day: later, time: `${later}T18:00:00.000Z`, block: 'calc', kind: 'review', set: 'mates-in-2/sample.pgn', result: 'calculated', grade: '' }),
+    ]);
+    expect(done.items.get('a')).toMatchObject({ done: true });
+    expect(done.items.get('a')!.due).toBeUndefined();
+    // Only the first showing counts toward the share of new positions calculated.
+    expect(done.tallies.get('new:calc:mates-in-2')).toEqual([{ day: DAY, ok: false }]);
+  });
+
+  it('raises the daily number of new mates while they go well, and lowers it again', () => {
+    const run = (results: boolean[]) =>
+      state(results.map((ok, index) => attempt({ item: `m${index}`, time: `${DAY}T18:00:${String(index % 60).padStart(2, '0')}.${String(index).padStart(3, '0')}Z`, result: ok ? 'right' : 'wrong', grade: ok ? 'good' : 'again' })));
+    const all = (count: number, ok: boolean) => new Array<boolean>(count).fill(ok);
+    expect(matesNewPerDay(run(all(14, true)), config.routine)).toBe(15);
+    expect(matesNewPerDay(run(all(15, true)), config.routine)).toBe(30);
+    // 17 of 20 is 85%: not below the lower mark, so the raise stays.
+    expect(matesNewPerDay(run([...all(17, true), ...all(3, false)]), config.routine)).toBe(30);
+    expect(matesNewPerDay(run([...all(16, true), ...all(4, false)]), config.routine)).toBe(15);
+  });
+
+  it('counts a position as mastered once its reviews are far apart and its last answers were right in time', () => {
+    const lines: AttemptLine[] = [];
+    let day = DAY;
+    for (let index = 0; index < 6; index++) {
+      lines.push(attempt({ day, time: `${day}T18:00:00.000Z`, kind: index === 0 ? 'new' : 'review' }));
+      const item = state(lines).items.get('a')!;
+      expect(isMastered(item, day, config.routine)).toBe(item.streak >= 3 && item.card!.scheduled >= 30);
+      day = item.due!;
+    }
+    expect(isMastered(state(lines).items.get('a')!, lines.at(-1)!.day, config.routine)).toBe(true);
+    lines.push(attempt({ day, time: `${day}T18:00:00.000Z`, kind: 'review', result: 'wrong', grade: 'again' }));
+    expect(isMastered(state(lines).items.get('a')!, day, config.routine)).toBe(false);
+  });
+});
+
+describe('gates', () => {
+  const answers = (day: string, drill: string, side: string, right: number, wrong: number, ms: number, gate = '1'): VisionLine[] =>
+    Array.from({ length: right + wrong }, (_, index) => ({
+      time: `${day}T18:00:${String(index % 60).padStart(2, '0')}.${String(index).padStart(3, '0')}Z`,
+      day,
+      drill,
+      side,
+      run: '1',
+      gate,
+      asked: 'e4',
+      answer: 'e4',
+      ok: index < right ? '1' : '0',
+      ms: String(ms),
+      device: 'PC',
+    }));
+
+  it('are passed on three separate days that each meet the target', () => {
+    const days = [DAY, addDays(DAY, 1), addDays(DAY, 2), addDays(DAY, 3)];
+    const lines = [
+      ...answers(days[0]!, 'find', 'white', 58, 2, 1200), // 96.7%, fast: passes
+      ...answers(days[1]!, 'find', 'white', 54, 6, 1200), // 90%: too many misses
+      ...answers(days[2]!, 'find', 'white', 60, 0, 1600), // too slow
+      ...answers(days[3]!, 'find', 'white', 60, 0, 1400), // passes
+      ...answers(days[3]!, 'find', 'black', 60, 0, 1400, ''), // not a gate run
+    ];
+    const now = state([], lines);
+    expect(daysPassed(now, 'find:white', config.routine)).toEqual([days[0], days[3]]);
+    expect(hasPassed(now, 'find:white', config.routine)).toBe(false);
+    expect(daysPassed(now, 'find:black', config.routine)).toEqual([]);
+    const more = state([], [...lines, ...answers(addDays(DAY, 4), 'find', 'white', 60, 0, 1000)]);
+    expect(hasPassed(more, 'find:white', config.routine)).toBe(true);
+  });
+
+  it('count a day of knight routes only when its block ran to its end', () => {
+    const lines = answers(DAY, 'knight', '', 20, 0, 8000);
+    expect(daysPassed(state([], lines), 'knight', config.routine)).toEqual([]);
+    const ended: SessionLine = {
+      day: DAY, session: '1', type: 'standard', length: '120', block: 'knight', planned_s: '300', planned_items: '30', active_s: '300',
+      started: `${DAY}T18:00:00.000Z`, ended: `${DAY}T18:10:00.000Z`, items: '20', ended_by: 'time', device: 'PC', app: 'test',
+    };
+    expect(daysPassed(state([], lines, [ended]), 'knight', config.routine)).toEqual([DAY]);
+    expect(daysPassed(state([], lines, [{ ...ended, ended_by: 'pause' }]), 'knight', config.routine)).toEqual([]);
+  });
+});
+
+describe('training against a data store', () => {
+  const at = (day: string) => {
+    const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+    return new Date(year, month - 1, date, 18, 0, 0);
+  };
+
+  async function open(provider = new MemoryProvider(files), day = DAY, device = new MemoryDevice(), label = 'PC') {
+    const clock = { now: at(day) };
+    const tick = () => {
+      clock.now = new Date(clock.now.getTime() + 1000);
+      return clock.now;
+    };
+    const store = new DataStore({ device, provider, label, now: () => clock.now });
+    await store.open();
+    await store.sync();
+    const training = new Training({ store, label, now: tick, random: seeded(5) });
+    await training.load();
+    return { provider, store, training, device };
+  }
+
+  const right = (item: { id: string; set: string; kind: string; form: string }, block: string, part: Partial<AttemptFields> = {}): AttemptFields => ({
+    block, kind: item.kind, set: item.set, item: item.id, form: item.form, result: 'right', grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', ...part,
+  });
+
+  it('shows new mates in the sequence of their set, records the answers, and brings them back when due', async () => {
+    const { provider, store, training } = await open();
+    const queue = await matesQueue(training, { max: 30 });
+    expect(queue.map((item) => item.position.number)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(queue.every((item) => item.kind === 'new' && item.form === '')).toBe(true);
+
+    await training.attempt(right(queue[0]!, 'mates1'), 'Mates in 1: no. 1 right');
+    await training.attempt(right(queue[1]!, 'mates1', { result: 'wrong', grade: 'again', note: 'Rd2' }), 'Mates in 1: no. 2 wrong');
+    await store.push();
+    expect(store.state.waiting).toBe(0);
+    const text = provider.files.get(attemptsPath(DAY))!;
+    expect(text.split('\n')[0]).toBe('time,day,block,kind,set,item,form,result,grade,ms,moves,par,rating,rd,note,device');
+    expect(text.trim().split('\n')).toHaveLength(3);
+    expect(provider.commits.at(-1)!.message).toContain(`${DAY} Mates in 1: no. 2 wrong`);
+    expect((await matesQueue(training, { max: 30 })).map((item) => item.position.number)).toEqual([3, 4, 5, 6]);
+
+    // The next day, on another device: the missed one is due, then the new ones go on.
+    const other = await open(provider, addDays(DAY, 1), new MemoryDevice(), 'iPad');
+    expect(other.training.state.items.size).toBe(2);
+    const next = await matesQueue(other.training, { max: 30 });
+    expect(next.map((item) => [item.kind, item.position.number])).toEqual([['review', 2], ['new', 3], ['new', 4], ['new', 5], ['new', 6]]);
+    expect((await matesQueue(other.training, { max: 30, reviewsOnly: true })).map((item) => item.id)).toEqual([queue[1]!.id]);
+    // Today's limit for new mates holds inside the block's maximum.
+    expect((await matesQueue(other.training, { max: 30, newLimit: 2 })).filter((item) => item.kind === 'new')).toHaveLength(2);
+    expect(await matesQueue(other.training, { max: 3 })).toHaveLength(3);
+  });
+
+  it('shows a review in a form the position allows, with its solution transformed', async () => {
+    const { provider, training } = await open();
+    const [first] = await matesQueue(training, { max: 30 });
+    await training.attempt(right(first!, 'mates1', { result: 'wrong', grade: 'again' }), 'Mates in 1: no. 1 wrong');
+    await training.store.push();
+    const forms = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const later = await open(provider, addDays(DAY, 1));
+      later.training.random.call(undefined);
+      const training2 = new Training({ store: later.store, label: 'PC', now: () => at(addDays(DAY, 1)), random: seeded(seed) });
+      await training2.load();
+      const [review] = await matesQueue(training2, { max: 30, reviewsOnly: true });
+      forms.add(review!.form);
+      expect(review!.position.id).toBe(first!.id);
+      if (review!.form === 'swapped') expect(review!.position.fen).toBe('3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1');
+    }
+    expect([...forms].sort()).toEqual(['', 'mirrored', 'swapped']);
+  });
+
+  it('fills Tactics with own-game positions and knows each target time', async () => {
+    const { training } = await open();
+    const queue = await tacticsQueue(training, { max: 25 });
+    expect(queue.map((item) => item.set)).toEqual(['own-games/sample.pgn', 'own-games/sample.pgn']);
+    expect(targetSecondsOf('own-games/sample.pgn', config.routine)).toBe(60);
+    expect(targetSecondsOf('mates-in-1/sample.pgn', config.routine)).toBe(10);
+    expect(targetSecondsOf('tactics/fork/1000-1099.pgn', config.routine)).toBe(15);
+    expect(targetSecondsOf('tactics/deflection/1000-1099.pgn', config.routine)).toBe(30);
+  });
+
+  it('takes new Calculation positions in sequence, and checking first moves first while below the band', async () => {
+    const { provider, training } = await open();
+    const level = calcLevel(config.routine);
+    const source = new CalcNew(training, level);
+    const first = (await source.next())!;
+    expect(first.position.number).toBe(1);
+    expect(await calcReturning(training)).toEqual([]);
+
+    // A miss on the first new position puts the share calculated at 0%, below the band.
+    await training.attempt(right(first, 'calc', { result: 'missed', grade: '' }), 'Calculation: no. 1 missed');
+    const below = new CalcNew(training, level);
+    expect([(await below.next())!.position.number, (await below.next())!.position.number, (await below.next())!.position.number]).toEqual([3, 4, 2]);
+    expect(await below.next()).toBeUndefined();
+
+    await training.store.push();
+    const later = await open(provider, addDays(DAY, 14));
+    expect((await calcReturning(later.training)).map((item) => item.id)).toEqual([first.id]);
+    const early = await open(provider, addDays(DAY, 13));
+    expect(await calcReturning(early.training)).toEqual([]);
+  });
+
+  it('works through the current ending, then replays what is not yet Good, and opens the next on the gate', async () => {
+    const { training } = await open();
+    const plan = await endingQueue(training);
+    expect(plan.current!.name).toBe('queen');
+    expect(plan.items.map((item) => [item.kind, item.number])).toEqual([['new', 1], ['new', 2], ['new', 3]]);
+    expect(plan.extras).toBe(3);
+    expect((await endingQueue(training, { reviewsOnly: true })).items).toEqual([]);
+
+    const play = (item: { id: string; set: string }, result: string, grade: string, kind = 'new') =>
+      training.attempt({ block: 'endings', kind, set: item.set, item: item.id, form: '', result, grade, ms: '40000', moves: '10', par: '9', rating: '', rd: '', note: '' }, 'Endings');
+    await play(plan.items[0]!, 'good', 'good');
+    await play(plan.items[1]!, 'failed', 'again');
+    await play(plan.items[2]!, 'slower', 'hard');
+    // An extra is recorded and leaves no trace in the schedule.
+    await play({ id: '8/8/8/3k4/8/8/8/KQ6 w - - 0 1', set: plan.items[0]!.set }, 'good', 'good', 'extra');
+    expect(training.state.items.size).toBe(3);
+
+    let progress = await endingsProgress(training);
+    expect(progress[0]).toMatchObject({ name: 'queen', passed: false });
+    expect(progress.map((ending) => ending.name)).toEqual(['queen', 'rook', 'two-rooks', 'two-bishops', 'bishop-knight']);
+    // Tried today already: nothing of the queen ending is left for today but the extras.
+    expect((await endingQueue(training)).items).toEqual([]);
+
+    // Both come due the next day as reviews: the failed one and the slower one.
+    const tomorrow = new Training({ store: training.store, label: 'PC', now: () => at(addDays(DAY, 1)), random: seeded(2) });
+    await tomorrow.load();
+    const next = await endingQueue(tomorrow);
+    expect(next.items.map((item) => item.kind)).toEqual(['review', 'review']);
+    expect(next.current!.name).toBe('queen');
+    for (const item of next.items) {
+      await tomorrow.attempt({ block: 'endings', kind: 'review', set: item.set, item: item.id, form: item.form, result: 'good', grade: 'good', ms: '40000', moves: '10', par: '9', rating: '', rd: '', note: '' }, 'Endings');
+    }
+    progress = await endingsProgress(tomorrow);
+    expect(progress[0]!.passed).toBe(true);
+    const after = await endingQueue(tomorrow);
+    expect(after.current!.name).toBe('rook');
+    expect(after.items.map((item) => [item.kind, item.set])).toEqual([['new', 'endings/2-rook.pgn'], ['new', 'endings/2-rook.pgn']]);
+  });
+
+  it('records the answers of a Vision run in the day file of the Vision record', async () => {
+    const { provider, store, training } = await open();
+    const answers = ['e4', 'f6', 'a1'].map((asked, index) => ({
+      time: new Date(at(DAY).getTime() + index * 1500).toISOString(), drill: 'find', side: 'white', run: '1', gate: '1', asked, answer: asked, ok: '1', ms: '1200',
+    }));
+    await training.visionAnswers(answers, "Vision: Find square, White's side, 3 answers");
+    await store.push();
+    expect(provider.files.get(visionPath(DAY))!.trim().split('\n')).toHaveLength(4);
+    expect(training.state.gated.get('find:white')!.run).toMatchObject({ right: 3, wrong: 0, complete: true });
+  });
+});

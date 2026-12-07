@@ -4,8 +4,30 @@
 
 import { formatRow, formatTable, linesOf, parseRow } from './csv.ts';
 
-/** One line per attempt on a position. `form` says how a repeat was shown: as stored (empty), swapped or mirrored. */
-export const ATTEMPT_COLUMNS = ['time', 'day', 'block', 'kind', 'item', 'form', 'result', 'grade', 'ms', 'moves', 'par', 'note', 'device'] as const;
+/**
+ * One line per attempt on a position. A line says everything a replay needs,
+ * so the record can be replayed without the set files: `set` is the set file
+ * the item is in, `form` how a repeat was shown (as stored when empty, swapped
+ * or mirrored), `rating` and `rd` a rated puzzle's rating and its deviation.
+ */
+export const ATTEMPT_COLUMNS = [
+  'time',
+  'day',
+  'block',
+  'kind',
+  'set',
+  'item',
+  'form',
+  'result',
+  'grade',
+  'ms',
+  'moves',
+  'par',
+  'rating',
+  'rd',
+  'note',
+  'device',
+] as const;
 /** One line per Vision or Knight-route answer. */
 export const VISION_COLUMNS = ['time', 'day', 'drill', 'side', 'run', 'gate', 'asked', 'answer', 'ok', 'ms', 'device'] as const;
 /** One line per block per sitting. */

@@ -1,84 +1,152 @@
-import { Chess } from 'chessops/chess';
-import { chessgroundDests } from 'chessops/compat';
-import { makeFen } from 'chessops/fen';
-import { makeSanAndPlay } from 'chessops/san';
-import type { NormalMove } from 'chessops/types';
-import { makeSquare, parseSquare } from 'chessops/util';
-import type { Key } from '@lichess-org/chessground/types';
+// Routine: the day's training. Until the session exists, each block of the
+// day is started here on its own, with the limits of a standard day.
+
 import { useState } from 'react';
-import { Board } from '../Board.tsx';
+import type { ReactNode } from 'react';
+import type { BlockName } from '../../core/config/schema.ts';
+import { dueItems } from '../../core/state/state.ts';
+import type { Drill } from '../../core/state/state.ts';
+import { BlockClock } from '../blocks/clock.ts';
+import type { EndedBy } from '../blocks/clock.ts';
+import { CalcBlock } from '../blocks/CalcBlock.tsx';
+import { EndingBlock } from '../blocks/EndingBlock.tsx';
+import { KnightBlock } from '../blocks/KnightBlock.tsx';
+import { PatternBlock } from '../blocks/PatternBlock.tsx';
+import { BLOCK_NAMES } from '../blocks/runner.tsx';
+import type { BlockProps } from '../blocks/runner.tsx';
+import { VisionBlock } from '../blocks/VisionBlock.tsx';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
+import { useTraining } from '../TrainingContext.tsx';
 
-interface Game {
-  pos: Chess;
-  moves: string[];
-  lastMove: [Key, Key] | undefined;
-}
+const ENDED: Record<EndedBy, string> = {
+  time: 'its time was up',
+  count: 'its number of positions was reached',
+  empty: 'nothing was left to do',
+  skipped: 'it was skipped',
+  stopped: 'you stopped it',
+};
 
-const newGame = (): Game => ({ pos: Chess.default(), moves: [], lastMove: undefined });
+const DRILLS: Partial<Record<BlockName, Drill>> = { mates1: 'mates1', tactics: 'tactics', calc: 'calc', endings: 'endings' };
 
-/**
- * Routine will run the day's session. Until sessions exist it shows a board on
- * which both sides can be moved by the rules, which is what this version has.
- */
 export function Routine() {
-  const [game, setGame] = useState(newGame);
-  const [orientation, setOrientation] = useState<'white' | 'black'>('white');
-  const { connection, state } = useStore();
-  const { pos } = game;
+  const { state } = useStore();
+  const { training, tablebase } = useTraining();
+  const [running, setRunning] = useState<{ block: BlockName; clock: BlockClock; limits: BlockProps['limits'] }>();
+  const [ended, setEnded] = useState<string>();
 
-  const play = (from: Key, to: Key) => {
-    const move: NormalMove = { from: parseSquare(from)!, to: parseSquare(to)! };
-    // A pawn that reaches the last rank becomes a queen; drills that need a choice will ask.
-    if (pos.board.pawn.has(move.from) && (move.to < 8 || move.to >= 56)) move.promotion = 'queen';
-    const next = pos.clone();
-    const san = makeSanAndPlay(next, move);
-    setGame({ pos: next, moves: [...game.moves, san], lastMove: [makeSquare(move.from), makeSquare(move.to)] });
-  };
-
-  const outcome = pos.isCheckmate() ? 'Checkmate' : pos.isStalemate() ? 'Stalemate' : pos.isInsufficientMaterial() ? 'Draw: not enough material' : undefined;
-  const numbered = game.moves.map((san, index) => (index % 2 === 0 ? `${index / 2 + 1}. ${san}` : san)).join(' ');
-
-  return (
-    <div className="stage">
-      <div className="stage-board">
-        <Board
-          fen={makeFen(pos.toSetup())}
-          orientation={orientation}
-          turn={pos.turn}
-          dests={chessgroundDests(pos)}
-          lastMove={game.lastMove}
-          check={pos.isCheck()}
-          onMove={play}
-        />
-      </div>
-      <aside className="stage-panel">
+  if (!state) return null;
+  if (!state.config) {
+    return (
+      <div className="page">
+        <Head />
         <section className="panel">
-          <header className="page-head">
-            <h1>Routine</h1>
-            <SyncStatus />
-          </header>
-          <p className="muted">
-            Connected to {connection?.repository} as {connection?.label}
-            {state?.config ? '' : '; its config has errors, listed on the Sets screen'}. This version reads the data store and shows its sets; sessions come
-            with the drills.
+          <p>
+            {state.configFindings.length > 0
+              ? 'The config of the data store has errors, so no training can run. They are listed on the Sets screen.'
+              : 'The data store has not been read yet. A connection is needed the first time.'}
           </p>
         </section>
-        <section className="panel">
-          <h2>Board</h2>
-          <p className="prompt">{outcome ?? `${pos.turn === 'white' ? 'White' : 'Black'} to move`}</p>
-          <p className="moves">{numbered || 'Move a piece to try the board.'}</p>
-          <div className="actions">
-            <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>
-              Flip board
-            </button>
-            <button type="button" onClick={() => setGame(newGame())} disabled={game.moves.length === 0}>
-              Start again
-            </button>
-          </div>
-        </section>
-      </aside>
+      </div>
+    );
+  }
+  if (!training) {
+    return (
+      <div className="page">
+        <Head />
+        <p className="muted">Reading the record…</p>
+      </div>
+    );
+  }
+
+  if (running) {
+    const end = (by: EndedBy) => {
+      setEnded(`${BLOCK_NAMES[running.block]} ended: ${ENDED[by]}.`);
+      setRunning(undefined);
+    };
+    const props: BlockProps = {
+      limits: running.limits,
+      clock: running.clock,
+      paused: false,
+      controls: (
+        <button type="button" className="quiet" onClick={() => end('stopped')}>
+          Stop
+        </button>
+      ),
+      onEnd: end,
+    };
+    let block: ReactNode;
+    switch (running.block) {
+      case 'vision':
+        block = <VisionBlock training={training} {...props} />;
+        break;
+      case 'knight':
+        block = <KnightBlock training={training} {...props} />;
+        break;
+      case 'mates1':
+      case 'tactics':
+        block = <PatternBlock training={training} block={running.block} {...props} />;
+        break;
+      case 'calc':
+        block = <CalcBlock training={training} {...props} />;
+        break;
+      case 'endings':
+        block = <EndingBlock training={training} tablebase={tablebase} {...props} />;
+        break;
+      default:
+        block = null;
+    }
+    return block;
+  }
+
+  const today = training.today();
+  const entries = state.config.blocks.standard.filter((entry) => entry.block !== 'break' && entry.block !== 'mixed');
+  return (
+    <div className="page">
+      <Head />
+      {ended && (
+        <p className="banner" role="status">
+          {ended}
+        </p>
+      )}
+      <section className="panel">
+        <h2>Today&apos;s blocks</h2>
+        <ul className="rows">
+          {entries.map((entry) => {
+            const drill = DRILLS[entry.block];
+            const due = drill ? dueItems(training.state, drill, today).length : undefined;
+            const limits = { seconds: entry.minutes * 60, ...(entry.positions === undefined ? {} : { positions: entry.positions }) };
+            return (
+              <li key={entry.block}>
+                <button
+                  type="button"
+                  className="row"
+                  onClick={() => {
+                    setEnded(undefined);
+                    setRunning({ block: entry.block, clock: new BlockClock(limits.seconds), limits });
+                  }}
+                >
+                  <span className="row-name">{BLOCK_NAMES[entry.block]}</span>
+                  <span className="row-count digits">
+                    {entry.minutes} min{entry.positions === undefined ? '' : ` or ${entry.positions}`}
+                    {due === undefined ? '' : ` · ${due} due`}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="muted small">Each block runs on its own for now, with the limits of a standard day. The day&apos;s session, with its clock and its order, comes next.</p>
+      </section>
     </div>
+  );
+}
+
+function Head() {
+  return (
+    <header className="page-head">
+      <h1>Routine</h1>
+      <SyncStatus />
+    </header>
   );
 }

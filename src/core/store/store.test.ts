@@ -30,7 +30,7 @@ const NOW = new Date(2026, 11, 7, 18, 0, 0);
 const DAY = '2026-12-07';
 
 const attempt = (time: string, item: string, device: string, result = 'right'): string =>
-  formatLine(ATTEMPT_COLUMNS, { time, day: DAY, block: 'mates1', kind: 'new', item, form: '', result, grade: 'good', ms: '5000', moves: '', par: '', note: '', device } satisfies AttemptLine);
+  formatLine(ATTEMPT_COLUMNS, { time, day: DAY, block: 'mates1', kind: 'new', set: 'mates-in-1/sample.pgn', item, form: '', result, grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', device } satisfies AttemptLine);
 
 function open(provider: MemoryProvider, label = 'PC', device = new MemoryDevice()): DataStore {
   return new DataStore({ device, provider, label, now: () => NOW });
@@ -194,7 +194,7 @@ describe('the data store', () => {
     expect(pc.state.waiting).toBe(0);
 
     const lines = provider.files.get('log/attempts/2026-12/07.csv')!.trim().split('\n');
-    expect(lines.slice(1).map((line) => line.split(',')[4])).toEqual(['a', 'b', 'c']);
+    expect(lines.slice(1).map((line) => line.split(',')[5])).toEqual(['a', 'b', 'c']);
 
     // Pushing the same lines again, as after a lost answer from the store, adds nothing twice.
     await pc.addLine(attemptsPath(DAY), attempt('2026-12-07T18:00:03.000Z', 'c', 'PC'), 'PC third again');

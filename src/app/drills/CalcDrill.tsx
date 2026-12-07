@@ -1,0 +1,394 @@
+// Calculation: the board is locked and nothing moves until you commit. You
+// write your first move, one general answer and specific answers to single
+// replies, each by tapping two squares; then every legal reply is checked.
+
+import type { Position } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
+import { makeSan } from 'chessops/san';
+import type { NormalMove, Role } from 'chessops/types';
+import { makeSquare, parseSquare } from 'chessops/util';
+import { useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { checkPlan, emptyPlan, findStep, resolveHop } from '../../core/drills/calc.ts';
+import type { FindTask, Hop, PlanCheck, PlanNode } from '../../core/drills/calc.ts';
+import type { CalcResult } from '../../core/drills/grading.ts';
+import { solutionText, startOf } from '../../core/sets/solution.ts';
+import type { PositionItem } from '../../core/training/queues.ts';
+import { Board } from '../Board.tsx';
+import type { DrawShape, Key } from '../Board.tsx';
+import { useReplay } from './replay.ts';
+import { PlayBoard, Stage, clockText, keysOf, sideName, useKeys, useTick } from './shared.tsx';
+
+export interface CalcAnswer {
+  result: CalcResult;
+  ms: number;
+  note: string;
+}
+
+export interface CalcDrillProps {
+  item: PositionItem;
+  /** The moves of the mate: 2 or 3. */
+  moves: number;
+  /** After this long a nudge to commit appears. */
+  softLimitSeconds: number;
+  head?: ReactNode;
+  onAnswer: (answer: CalcAnswer) => void;
+  onNext: () => void;
+}
+
+/** The way to a place in the written line: the general answer, or the specific answer with this number. */
+type Step = 'g' | number;
+/** What the next two squares tapped will fill: a move of yours, or a new reply with its answer. */
+interface Slot {
+  kind: 'move' | 'reply';
+  path: Step[];
+}
+
+const sameSlot = (a: Slot | undefined, b: Slot): boolean => a !== undefined && a.kind === b.kind && a.path.join() === b.path.join();
+
+function nodeAt(plan: PlanNode, path: readonly Step[]): PlanNode | undefined {
+  let node: PlanNode | undefined = plan;
+  for (const step of path) node = step === 'g' ? node?.general : node?.specific[step]?.node;
+  return node;
+}
+
+function update(node: PlanNode, path: readonly Step[], change: (node: PlanNode) => PlanNode): PlanNode {
+  const [step, ...rest] = path;
+  if (step === undefined) return change(node);
+  if (step === 'g') return { ...node, general: update(node.general ?? emptyPlan(), rest, change) };
+  return { ...node, specific: node.specific.map((item, index) => (index === step ? { ...item, node: update(item.node, rest, change) } : item)) };
+}
+
+/**
+ * The position in which the move at `path` is played, when the moves that lead
+ * there are all known. Beneath a general answer the reply is open, so it is not.
+ */
+function before(start: Position, plan: PlanNode, path: readonly Step[]): Position | undefined {
+  let pos: Position | undefined = start;
+  let node: PlanNode | undefined = plan;
+  for (const step of path) {
+    const after: Position | undefined = pos && node ? afterMove(pos, node) : undefined;
+    if (step === 'g') {
+      pos = undefined;
+      node = node?.general;
+    } else {
+      const item: PlanNode['specific'][number] | undefined = node?.specific[step];
+      const reply: NormalMove | undefined = after && item ? resolveHop(after, item.reply) : undefined;
+      if (after && reply) after.play(reply);
+      pos = reply ? after : undefined;
+      node = item?.node;
+    }
+  }
+  return pos;
+}
+
+/** The position after a node's own move. */
+function afterMove(pos: Position, node: PlanNode): Position | undefined {
+  const move = node.move && resolveHop(pos, node.move);
+  if (!move) return undefined;
+  const after = pos.clone();
+  after.play(move);
+  return after;
+}
+
+const squares = (hop: Hop): string => `${makeSquare(hop.from)}–${makeSquare(hop.to)}`;
+/** A move in normal notation where its position is known, as two squares where it is not. */
+const moveText = (pos: Position | undefined, hop: Hop): string => {
+  const move = pos && resolveHop(pos, hop);
+  return pos && move ? makeSan(pos, move) : squares(hop);
+};
+
+const PIECES: [Role, string][] = [
+  ['queen', 'Queen'],
+  ['knight', 'Knight'],
+  ['rook', 'Rook'],
+  ['bishop', 'Bishop'],
+];
+
+export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNext }: CalcDrillProps) {
+  const { position } = item;
+  const start = useMemo(() => startOf(position), [position]);
+  const [phase, setPhase] = useState<'write' | 'find' | 'solution'>('write');
+  const [plan, setPlan] = useState<PlanNode>(emptyPlan);
+  const [slot, setSlot] = useState<Slot | undefined>({ kind: 'move', path: [] });
+  const [pick, setPick] = useState<number>();
+  const [reply, setReply] = useState<Hop>();
+  const [promoting, setPromoting] = useState<Hop>();
+  const [hint, setHint] = useState<string>();
+  const [check, setCheck] = useState<PlanCheck>();
+  const [result, setResult] = useState<CalcResult>();
+  // Mates left to find on the board, and where the one in hand stands.
+  const [finds, setFinds] = useState<FindTask[]>([]);
+  const [found, setFound] = useState<{ pos: Position; moves: number; lastMove?: [Key, Key] }>();
+  const started = useRef(performance.now());
+  const replay = useReplay(position);
+  useTick(1000, phase === 'write');
+  useKeys((key) => {
+    if ((key === 'Enter' || key === ' ') && phase === 'solution' && replay.done) onNext();
+  });
+
+  const finish = (outcome: CalcResult, note: string) => {
+    setResult(outcome);
+    setPhase('solution');
+    onAnswer({ result: outcome, ms: Math.round(performance.now() - started.current), note });
+  };
+
+  // Writing the line
+
+  const choose = (next: Slot) => {
+    setSlot(next);
+    setPick(undefined);
+    setReply(undefined);
+    setHint(undefined);
+  };
+
+  const enter = (hop: Hop) => {
+    if (!slot) return;
+    setHint(undefined);
+    if (slot.kind === 'reply' && !reply) {
+      const parent = before(start, plan, slot.path);
+      const node = nodeAt(plan, slot.path);
+      const after = parent && node ? afterMove(parent, node) : undefined;
+      if (after && !resolveHop(after, hop)) return setHint('That is not a legal reply to your move.');
+      return setReply(hop);
+    }
+
+    // A move of yours: where it is played is known unless a general answer stands above it.
+    let where: Position | undefined;
+    if (slot.kind === 'move') where = before(start, plan, slot.path);
+    else {
+      const parent = before(start, plan, slot.path);
+      const node = nodeAt(plan, slot.path);
+      const after = parent && node ? afterMove(parent, node) : undefined;
+      const answered = after && reply ? resolveHop(after, reply) : undefined;
+      if (after && answered) {
+        where = after.clone();
+        where.play(answered);
+      }
+    }
+    if (where) {
+      const move = resolveHop(where, hop);
+      if (!move) return setHint('That is not a legal move there.');
+      if (move.promotion !== undefined && hop.promotion === undefined) return setPromoting(hop);
+    }
+
+    const depth = moves - slot.path.length;
+    if (slot.kind === 'move') {
+      // A changed move takes the answers written beneath it away: they answered another move.
+      setPlan(update(plan, slot.path, () => ({ move: hop, specific: [] })));
+      setSlot(depth > 1 ? { kind: 'move', path: [...slot.path, 'g'] } : { kind: 'reply', path: slot.path.slice(0, -1) });
+    } else if (reply) {
+      const same = (other: Hop) => other.from === reply.from && other.to === reply.to;
+      const kept = (nodeAt(plan, slot.path)?.specific ?? []).filter((entry) => !same(entry.reply));
+      setPlan(update(plan, slot.path, (node) => ({ ...node, specific: [...kept, { reply, node: { move: hop, specific: [] } }] })));
+      setReply(undefined);
+      if (depth - 1 > 1) setSlot({ kind: 'move', path: [...slot.path, kept.length, 'g'] });
+    }
+  };
+
+  const tap = (key: Key) => {
+    if (phase !== 'write' || !slot || promoting) return;
+    const square = parseSquare(key)!;
+    if (pick === undefined) return setPick(square);
+    setPick(undefined);
+    if (pick !== square) enter({ from: pick, to: square });
+  };
+
+  const remove = (path: readonly Step[], step: Step) => {
+    setPlan(
+      update(plan, path, (node) =>
+        step === 'g' ? { ...(node.move ? { move: node.move } : {}), specific: node.specific } : { ...node, specific: node.specific.filter((_, index) => index !== step) },
+      ),
+    );
+    choose({ kind: 'reply', path: [...path] });
+  };
+
+  const commit = () => {
+    const checked = checkPlan(start, plan, moves);
+    setCheck(checked);
+    if (checked.missed) return finish('missed', `${checked.path.join(' ')}${checked.refutation ? `; refuted by ${checked.refutation}` : ''}`);
+    if (checked.finds.length === 0) return finish('calculated', '');
+    setFinds(checked.finds);
+    setFound({ pos: checked.finds[0]!.pos, moves: checked.finds[0]!.moves });
+    setPhase('find');
+  };
+
+  // Finding on the board what the written line left open
+
+  const first = plan.move ? moveText(start, plan.move) : '';
+  const playFind = (move: NormalMove) => {
+    if (!found || !check || check.missed) return;
+    const step = findStep(found.pos, move, found.moves);
+    const task = finds[0]!;
+    if (!step.ok) return finish('missed', `${[...task.path, makeSan(found.pos, move)].join(' ')}; does not mate`);
+    const after = found.pos.clone();
+    after.play(move);
+    if (step.mate || !step.reply) {
+      const rest = finds.slice(1);
+      setFinds(rest);
+      if (rest.length === 0) return finish('found', `${first}; ${check.finds.length} ${check.finds.length === 1 ? 'reply' : 'replies'} unanswered`);
+      return setFound({ pos: rest[0]!.pos, moves: rest[0]!.moves });
+    }
+    after.play(step.reply);
+    setFound({ pos: after, moves: found.moves - 1, lastMove: keysOf(step.reply) });
+  };
+
+  // What is drawn on the locked board: your first move, and the line being written.
+
+  const shapes: DrawShape[] = [];
+  const arrow = (hop: Hop | undefined, brush: string) => hop && shapes.push({ orig: makeSquare(hop.from), dest: makeSquare(hop.to), brush });
+  if (phase === 'write') {
+    arrow(plan.move, 'green');
+    let node: PlanNode | undefined = plan;
+    for (const step of slot?.path ?? []) {
+      if (step !== 'g') arrow(node?.specific[step]?.reply, 'red');
+      node = step === 'g' ? node?.general : node?.specific[step]?.node;
+      arrow(node?.move, 'blue');
+    }
+    // The general answer stays in view while another line is written.
+    if (slot?.path[0] !== 'g') arrow(plan.general?.move, 'paleBlue');
+    arrow(reply, 'red');
+    if (pick !== undefined) shapes.push({ orig: makeSquare(pick), brush: 'yellow' });
+  }
+
+  const lines = (path: Step[], depth: number): ReactNode => {
+    const node = nodeAt(plan, path);
+    const where = before(start, plan, path);
+    const moveSlot: Slot = { kind: 'move', path };
+    const replySlot: Slot = { kind: 'reply', path };
+    const after = where && node ? afterMove(where, node) : undefined;
+    return (
+      <>
+        <button type="button" className={`slot${sameSlot(slot, moveSlot) ? ' active' : ''}`} onClick={() => choose(moveSlot)}>
+          {node?.move ? moveText(where, node.move) : 'tap two squares'}
+        </button>
+        {depth > 1 && node?.move && (
+          <ul className="lines">
+            <li>
+              <span className="line-lead">any other reply</span>
+              {lines([...path, 'g'], depth - 1)}
+              {node.general?.move && (
+                <button type="button" className="quiet tiny" onClick={() => remove(path, 'g')} aria-label="Remove the general answer">
+                  ×
+                </button>
+              )}
+            </li>
+            {node.specific.map((entry, index) => (
+              <li key={`${entry.reply.from}-${entry.reply.to}`}>
+                <span className="line-lead">…{moveText(after, entry.reply)}</span>
+                {lines([...path, index], depth - 1)}
+                <button type="button" className="quiet tiny" onClick={() => remove(path, index)} aria-label="Remove this line">
+                  ×
+                </button>
+              </li>
+            ))}
+            <li>
+              <button type="button" className={`slot${sameSlot(slot, replySlot) ? ' active' : ''}`} onClick={() => choose(replySlot)}>
+                {sameSlot(slot, replySlot) && reply ? `…${moveText(after, reply)}: now your answer` : '+ a line for one reply'}
+              </button>
+            </li>
+          </ul>
+        )}
+      </>
+    );
+  };
+
+  const turn = start.turn;
+  const elapsed = (performance.now() - started.current) / 1000;
+  const task = finds[0];
+
+  const board =
+    phase === 'write' ? (
+      <div className="play-board">
+        <Board fen={makeFen(start.toSetup())} orientation={turn} turn={turn} check={start.isCheck()} shapes={shapes} onSelect={tap} />
+        {promoting && (
+          <div className="promotion" role="dialog" aria-label="Promote to">
+            {PIECES.map(([role, name]) => (
+              <button
+                type="button"
+                key={role}
+                onClick={() => {
+                  setPromoting(undefined);
+                  enter({ ...promoting, promotion: role });
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    ) : phase === 'find' && found ? (
+      <PlayBoard pos={found.pos} orientation={turn} lastMove={found.lastMove} canMove onPlay={playFind} />
+    ) : (
+      <PlayBoard pos={replay.pos} orientation={turn} lastMove={replay.lastMove} canMove={!replay.waiting && !replay.done} onPlay={replay.play} />
+    );
+
+  return (
+    <Stage board={board}>
+      {head}
+      {phase === 'write' && (
+        <section className="panel">
+          <p className="prompt">
+            {sideName(turn)} mates in {moves}
+          </p>
+          <p className="muted small">The board is locked. Tap two squares to write a move; tap a line to change it.</p>
+          <div className="plan">
+            <span className="line-lead">your first move</span>
+            {lines([], moves)}
+          </div>
+          {hint && <p className="problem">{hint}</p>}
+          <p className="clock digits">
+            {clockText(elapsed)}
+            {elapsed > softLimitSeconds && <span className="nudge"> · time to commit, even if unsure</span>}
+          </p>
+          <div className="actions">
+            <button type="button" onClick={commit} disabled={!plan.move}>
+              Commit
+            </button>
+            <button type="button" className="quiet" onClick={() => finish('unknown', '')}>
+              I don&apos;t know
+            </button>
+          </div>
+        </section>
+      )}
+      {phase === 'find' && task && found && check && !check.missed && (
+        <section className="panel">
+          <p className="prompt">Find the mate now</p>
+          <p>
+            After <span className="moves">{task.path.join(' ')}</span> nothing you wrote mates. {sideName(turn)} to move and mate in {found.moves}.
+          </p>
+          <p className="muted small">
+            {check.finds.length - finds.length + 1} of {check.finds.length} unanswered {check.finds.length === 1 ? 'reply' : 'replies'}.
+          </p>
+        </section>
+      )}
+      {phase === 'solution' && result && (
+        <section className="panel">
+          <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
+            {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Not known: missed' }[result]}
+          </p>
+          <p>{explain(result, check, moves)}</p>
+          <p className="moves solution">{solutionText(position)}</p>
+          <p className="muted">{replay.done ? 'Played through.' : 'Play the full solution on the board.'}</p>
+          <div className="actions">
+            <button type="button" onClick={onNext} disabled={!replay.done}>
+              Next
+            </button>
+          </div>
+        </section>
+      )}
+    </Stage>
+  );
+}
+
+function explain(result: CalcResult, check: PlanCheck | undefined, moves: number): string {
+  if (result === 'calculated') return 'Your first move is right and your written lines mate against every reply.';
+  if (result === 'found') return 'Your first move is right, but at least one reply needed an answer you found only on the board.';
+  if (result === 'unknown') return 'Not answered, which counts as a miss.';
+  if (!check || !check.missed) return 'Your first move is right, but the move you played on the board does not mate in time.';
+  if (check.why === 'first') {
+    return `${check.path.join(' ')} does not force mate in ${moves}${check.refutation ? `: ${check.refutation} refutes it` : ''}.`;
+  }
+  return `The written line ${check.path.join(' ')} does not mate in time${check.refutation ? `: ${check.refutation} holds` : ''}.`;
+}
