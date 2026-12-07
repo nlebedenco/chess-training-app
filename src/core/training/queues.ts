@@ -2,9 +2,12 @@
 // due first, then new positions in the sequence of their set.
 
 import type { Routine } from '../config/schema.ts';
+import { classifySetFile } from '../sets/layout.ts';
 import { firstMoveChecks } from '../sets/solution.ts';
 import type { StoredPosition } from '../sets/readSet.ts';
-import { dueItems, endingOfSet, newCalc, share } from '../state/state.ts';
+import { blocksSinceMaterial, calcLevelIndex, materialDue, ratingsOf, tacticsOf } from '../state/levels.ts';
+import type { CalcLevel, ThemeState } from '../state/levels.ts';
+import { dueItems, endingOfSet, newCalc, share, themeOfSet } from '../state/state.ts';
 import type { Drill, ItemState, TrainingState } from '../state/state.ts';
 import type { StoredSet } from '../store/dataStore.ts';
 import { inForm, pickForm, transformFen } from '../drills/forms.ts';
@@ -16,11 +19,15 @@ export interface PositionItem {
   id: string;
   /** Its set file, as a path under sets/. */
   set: string;
-  kind: 'new' | 'review';
+  kind: 'new' | 'review' | 'probe';
   /** The form it is shown in; a first showing is always as stored. */
   form: Form;
   /** The position in that form. */
   position: StoredPosition;
+  /** A theme named before the answer: the Learn phase and the refresher. */
+  label?: string;
+  /** The theme it is filed under, named once the answer is in. */
+  theme?: string;
 }
 
 const folderOf = (setFolder: string): string => setFolder.replace(/^sets\//, '');
@@ -61,10 +68,54 @@ export async function dueQueue(training: Training, drill: Drill, wanted: (item: 
       // A position whose set file this device could not fetch waits for a connection.
       if (!position) continue;
       const form = pickForm(position.fen, training.random);
-      queue.push({ id, set: position.file, kind: 'review', form, position: inForm(position, form) });
+      const theme = themeOfSet(position.file);
+      queue.push({ id, set: position.file, kind: 'review', form, position: inForm(position, form), ...(theme === undefined ? {} : { theme }) });
     }
   }
   return queue;
+}
+
+/** A theme's name as Lichess writes it, in words: discoveredAttack is "Discovered attack". */
+export const themeName = (theme: string): string => {
+  const words = theme.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/**
+ * Positions of a rated folder that were never shown, nearest a target rating
+ * first: the file whose range holds the target, then the files next to it by
+ * distance; within a file, in its sequence.
+ */
+export async function ratedQueue(training: Training, folder: string, target: number, count: number, skip: ReadonlySet<string> = new Set(), kind: 'new' | 'probe' = 'new'): Promise<PositionItem[]> {
+  const queue: PositionItem[] = [];
+  if (count <= 0) return queue;
+  const distance = (set: StoredSet): number => {
+    const range = set.info?.range;
+    if (!range) return Number.POSITIVE_INFINITY;
+    return target < range.low ? range.low - target : target > range.high ? target - range.high : 0;
+  };
+  const sets = (await setsUnder(training, folderOf(folder))).filter((set) => set.info?.range !== undefined).sort((a, b) => distance(a) - distance(b) || (a.path < b.path ? -1 : 1));
+  for (const set of sets) {
+    for (const entry of set.entries) {
+      if (entry.id === undefined || training.state.items.has(entry.id) || skip.has(entry.id)) continue;
+      const position = await training.store.position(entry.id);
+      if (!position || position.file !== set.path || position.number !== entry.number) continue;
+      const theme = themeOfSet(set.path);
+      queue.push({ id: entry.id, set: set.path, kind, form: '', position, ...(theme === undefined ? {} : { theme }) });
+      if (queue.length >= count) return queue;
+    }
+  }
+  return queue;
+}
+
+/** Fetches a rated folder's files near a target rating, if they are new or changed. */
+export async function fetchRated(training: Training, folders: readonly string[], target: number, spread: number): Promise<void> {
+  const wanted = folders.map((folder) => `${folderOf(folder)}/`);
+  await training.store.sync((path) => {
+    if (!wanted.some((folder) => path.startsWith(folder))) return false;
+    const range = classifySetFile(path).info?.range;
+    return range !== undefined && range.high >= target - spread && range.low <= target + spread;
+  });
 }
 
 /** The first positions of a set folder that were never shown, in the sequence of its files. */
@@ -112,31 +163,122 @@ export async function matesQueue(training: Training, options: PatternOptions): P
   return [...reviews, ...(await newQueue(training, routine.mates1.set, left))];
 }
 
-/** Tactics: reviews due, then new own-game positions as they were added. */
-export async function tacticsQueue(training: Training, options: PatternOptions): Promise<PositionItem[]> {
-  const routine = training.config!.routine;
-  const reviews = await dueQueue(training, 'tactics');
-  if (options.reviewsOnly) return reviews;
-  return [...reviews, ...(await newQueue(training, routine.tactics.own_games.set, options.max - reviews.length))];
+export interface TacticsPlan {
+  queue: PositionItem[];
+  /** Themes that need more puzzles than the store has near the wanted rating. */
+  short: string[];
 }
 
-/** The target time of a pattern position, by its set. */
-export function targetSecondsOf(set: string, routine: Routine): number {
-  if (set.startsWith('mates-in-1/')) return routine.mates1.target_seconds;
-  const theme = set.startsWith('tactics/') ? set.split('/')[1] : undefined;
-  const wave = theme === undefined ? undefined : routine.tactics.waves.find((item) => item.themes.includes(theme));
-  return wave?.target_seconds ?? routine.tactics.own_games.target_seconds;
+/** The rating files fetched around a wanted rating: this far to either side. */
+const RATING_SPREAD = 300;
+
+/**
+ * Tactics: reviews due, then the probes due, then new own-game positions, then
+ * the themes: Learn puzzles with their theme named, and Mix puzzles unlabelled
+ * and in mixed order. Until the tactics gate opens there are no themes.
+ */
+export async function tacticsPlan(training: Training, options: PatternOptions): Promise<TacticsPlan> {
+  const routine = training.config!.routine;
+  const rules = training.replayRules!;
+  const today = training.today();
+  const reviews = await dueQueue(training, 'tactics');
+  if (options.reviewsOnly) return { queue: reviews, short: [] };
+  const standing = training.standing;
+  const tactics = tacticsOf(standing);
+  const own = await newQueue(training, routine.tactics.own_games.set, options.max - reviews.length);
+  if (tactics.started === '') return { queue: [...reviews, ...own].slice(0, options.max), short: [] };
+
+  const rating = ratingsOf(standing, rules).overall.rating;
+  const { learn, mix, probe } = routine.tactics;
+  const folder = (theme: ThemeState): string => `${routine.tactics.set}/${theme.name}`;
+  const short: string[] = [];
+  const taken = new Set<string>();
+  const take = async (theme: ThemeState, below: number, count: number, kind: 'new' | 'probe', label: boolean): Promise<PositionItem[]> => {
+    if (count <= 0) return [];
+    await fetchRated(training, [folder(theme)], rating - below, RATING_SPREAD);
+    let items = await ratedQueue(training, folder(theme), rating - below, count, taken, kind);
+    if (items.length < count) {
+      // Nothing left near the wanted rating: the rest of the theme's files are looked at too.
+      await training.store.sync((path) => path.startsWith(`${folderOf(folder(theme))}/`));
+      items = await ratedQueue(training, folder(theme), rating - below, count, taken, kind);
+    }
+    if (items.length < count) short.push(theme.name);
+    for (const item of items) taken.add(item.id);
+    return label ? items.map((item) => ({ ...item, label: themeName(theme.name) })) : items;
+  };
+
+  const probes: PositionItem[] = [];
+  for (const theme of tactics.themes) {
+    if (theme.phase !== 'maintain' || theme.due === undefined || theme.due > today) continue;
+    const done = theme.probe && theme.probe.day === today ? theme.probe.done : 0;
+    probes.push(...(await take(theme, probe.below_rating, probe.puzzles - done, 'probe', false)));
+  }
+
+  // New puzzles: as many as fit the block next to the reviews, within the routine's daily band, after the guards.
+  const cap = options.newLimit ?? mix.per_day.max;
+  const room = options.max - reviews.length - probes.length - own.length;
+  const perDay = Math.min(cap, Math.max(Math.min(mix.per_day.min, cap), Math.min(mix.per_day.max, room)));
+  const doneToday = training.attempts.filter((line) => line.day === today && line.kind === 'new' && line.set.startsWith('tactics/')).length;
+  let left = perDay - doneToday;
+
+  const learning: PositionItem[] = [];
+  for (const theme of tactics.themes) {
+    if (theme.phase !== 'learn' && theme.phase !== 'refresh') continue;
+    const wanted = (theme.phase === 'learn' ? learn.puzzles : probe.puzzles) - theme.count;
+    const items = await take(theme, learn.below_rating, Math.min(wanted, left), 'new', true);
+    learning.push(...items);
+    left -= items.length;
+  }
+
+  const mixing = tactics.themes.filter((theme) => theme.phase === 'mix');
+  const mixed: PositionItem[] = [];
+  if (mixing.length > 0 && left > 0) {
+    const each = Math.ceil(left / mixing.length);
+    for (const theme of mixing) mixed.push(...(await take(theme, mix.below_rating, each, 'new', false)));
+    shuffle(mixed, training.random);
+    mixed.length = Math.min(mixed.length, left);
+  }
+  return { queue: [...reviews, ...probes, ...own, ...learning, ...mixed].slice(0, Math.max(0, options.max)), short: [...new Set(short)] };
 }
+
+/** Tactics: what the block shows today, in order. */
+export const tacticsQueue = async (training: Training, options: PatternOptions): Promise<PositionItem[]> => (await tacticsPlan(training, options)).queue;
+
+export { targetSecondsOf } from '../state/apply.ts';
 
 // Calculation
 
-export type CalcLevel = Routine['calc']['levels'][number];
+export type { CalcLevel };
 
-/** How many moves the mate of a Calculation position has, by its set. */
+/** How many moves the line of a Calculation position has, by its set. */
 export const calcMoves = (set: string): number => (set.startsWith('mates-in-3/') ? 3 : 2);
 
-/** The level Calculation is at. Until levels climb it is the first. */
-export const calcLevel = (routine: Routine): CalcLevel => routine.calc.levels[0]!;
+/** Whether a Calculation position is a win-material one, by its set. */
+export const isMaterial = (set: string): boolean => set.startsWith('win-material/');
+
+/** The level Calculation is at. */
+export const calcLevel = (state: TrainingState, routine: Routine): CalcLevel => routine.calc.levels[calcLevelIndex(state, routine)]!;
+
+export { blocksSinceMaterial, materialDue };
+
+/** Gives out new win-material positions: rated a set distance below the puzzle rating, in their files' sequence. */
+export class MaterialNew {
+  private readonly taken = new Set<string>();
+  private readonly training: Training;
+
+  constructor(training: Training) {
+    this.training = training;
+  }
+
+  async next(): Promise<PositionItem | undefined> {
+    const { training } = this;
+    const routine = training.config!.routine;
+    const target = ratingsOf(training.standing, training.replayRules!).overall.rating - routine.calc.win_material.below_rating;
+    const [item] = await ratedQueue(training, routine.calc.win_material.set, target, 1, this.taken);
+    if (item) this.taken.add(item.id);
+    return item;
+  }
+}
 
 /** Whether the share of new positions calculated has fallen below the band, so that checking first moves come first. */
 export function belowBand(state: TrainingState, level: CalcLevel, routine: Routine): boolean {

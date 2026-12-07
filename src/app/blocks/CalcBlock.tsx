@@ -1,27 +1,76 @@
-// Calculation: positions that come back first, then new ones in the sequence of their set.
+// Calculation: positions that come back first, then new ones. The new ones
+// come from the level Calculation is at, in the sequence of its set; once the
+// first level's gate is met, every nth block takes win-material positions
+// instead, judged by the engine.
 
 import { useRef } from 'react';
-import { CalcNew, calcLevel, calcMoves, calcReturning, fetchSets } from '../../core/training/queues.ts';
+import { CalcNew, MaterialNew, calcLevel, calcMoves, calcReturning, fetchSets, isMaterial, materialDue } from '../../core/training/queues.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { CalcDrill } from '../drills/CalcDrill.tsx';
 import type { CalcAnswer } from '../drills/CalcDrill.tsx';
+import { engine } from '../engine/stockfish.ts';
 import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
+interface Run {
+  returning: PositionItem[];
+  fresh: { next(): Promise<PositionItem | undefined> };
+  done: number;
+  /** Whether this is a win-material block. */
+  material: boolean;
+  /** Why a block that was to use win-material positions does not. */
+  note?: string;
+}
+
 export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: BlockProps & { training: Training }) {
   const routine = training.config!.routine;
-  const level = calcLevel(routine);
-  const run = useRef<{ returning: PositionItem[]; fresh: CalcNew; done: number } | undefined>(undefined);
+  const run = useRef<Run | undefined>(undefined);
 
   const next = async (): Promise<Next<PositionItem>> => {
     if (!run.current) {
-      await fetchSets(training, [level.set], 'calc');
+      const standing = training.standing;
+      const level = calcLevel(standing, routine);
+      const mates = new CalcNew(training, level);
       const today = training.today();
+      let material = materialDue(standing, routine);
+      let fresh: Run['fresh'] = mates;
+      let note: string | undefined;
+      await fetchSets(training, [level.set, ...(material ? [routine.calc.win_material.set] : [])], 'calc');
+      if (material) {
+        // A win-material block needs the engine and positions near the wanted rating; without either it runs on mates.
+        const source = new MaterialNew(training);
+        const first = await engine()
+          .start()
+          .then(
+            () => source.next(),
+            (error: unknown) => {
+              note = `Today's block was to use win-material positions, but ${error instanceof Error ? error.message : 'the engine could not be started'}.`;
+              return undefined;
+            },
+          );
+        if (first) {
+          let given = false;
+          fresh = {
+            next: async () => {
+              if (!given) {
+                given = true;
+                return first;
+              }
+              return (await source.next()) ?? mates.next();
+            },
+          };
+        } else {
+          material = false;
+          note ??= `Today's block was to use win-material positions, but ${routine.calc.win_material.set} has none left that were not shown: add more with training import.`;
+        }
+      }
       run.current = {
         returning: await calcReturning(training),
-        fresh: new CalcNew(training, level),
+        fresh,
         done: training.attempts.filter((line) => line.day === today && line.block === 'calc').length,
+        material,
+        ...(note === undefined ? {} : { note }),
       };
     }
     const now = run.current;
@@ -36,22 +85,53 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
   const answer = (item: PositionItem, given: CalcAnswer) => {
     runner.answered();
     run.current!.done += 1;
+    const { position } = item;
     void training.attempt(
-      { block: 'calc', kind: item.kind, set: item.set, item: item.id, form: item.form, result: given.result, grade: '', ms: String(given.ms), moves: '', par: '', rating: '', rd: '', note: given.note },
-      `Calculation: no. ${item.position.number} ${given.result === 'unknown' ? 'not known' : given.result}`,
+      {
+        block: 'calc',
+        kind: item.kind,
+        set: item.set,
+        item: item.id,
+        form: item.form,
+        result: given.result,
+        grade: '',
+        ms: String(given.ms),
+        moves: '',
+        par: '',
+        rating: position.rating === undefined ? '' : String(position.rating),
+        rd: position.ratingDeviation === undefined ? '' : String(position.ratingDeviation),
+        note: given.note,
+      },
+      `Calculation: no. ${position.number} ${given.result === 'unknown' ? 'not known' : given.result}`,
     );
   };
 
   const done = run.current?.done ?? 0;
   const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
-  const head = <BlockHead title={BLOCK_NAMES.calc!} clock={clock} count={count} controls={controls} />;
+  const head = (
+    <>
+      <BlockHead title={run.current?.material ? `${BLOCK_NAMES.calc} · win material` : BLOCK_NAMES.calc!} clock={clock} count={count} controls={controls} />
+      {run.current?.note && <p className="problem small">{run.current.note}</p>}
+    </>
+  );
 
   if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. Lines not yet committed are lost; the position comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
   const item = runner.current.item;
-  // A position that returns from another level keeps its own depth.
+  // A position that returns from another level keeps its own depth and its own kind.
   const moves = calcMoves(item.set);
+  const level = calcLevel(training.standing, routine);
   const own = routine.calc.levels.find((entry) => entry.moves === moves) ?? level;
+  const { engine: budget } = routine.calc.win_material;
   return (
-    <CalcDrill key={runner.current.key} item={item} moves={moves} softLimitSeconds={own.soft_limit_minutes * 60} head={head} onAnswer={(given) => answer(item, given)} onNext={runner.advance} />
+    <CalcDrill
+      key={runner.current.key}
+      item={item}
+      moves={moves}
+      material={isMaterial(item.set) ? { engine: engine(), seconds: budget.seconds_per_reply, minPawns: budget.min_advantage_pawns } : undefined}
+      softLimitSeconds={own.soft_limit_minutes * 60}
+      head={head}
+      onAnswer={(given) => answer(item, given)}
+      onNext={runner.advance}
+    />
   );
 }

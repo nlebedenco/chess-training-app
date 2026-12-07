@@ -789,3 +789,41 @@ button.tiny {
 .day-table th:nth-child(3) {
   width: 26%;
 }
+
+/* Where the routine stands: one line per block that grows. */
+.levels dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+}
+
+.levels dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.levels dd {
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .levels dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .levels dd {
+    margin-bottom: 8px;
+  }
+}
+
+/* Reach: the pieces as text, large enough to read at a glance. */
+.piece-list p {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+
+.piece-list .prompt {
+  margin-top: 12px;
+}

@@ -8,7 +8,8 @@ import type { AttemptLine, SessionLine, VisionLine } from '../record/files.ts';
 import { historyLine } from '../session/history.ts';
 import { HISTORY_PATH, SCHEDULE_FOLDER, STATUS_PATH, historyText, itemsBySet, readStatus, schedulePath, scheduleText, statusText } from './checkpoint.ts';
 import type { HistoryLine } from './checkpoint.ts';
-import { replay, rulesOf } from './state.ts';
+import { replay } from './apply.ts';
+import { rulesOf } from './state.ts';
 import type { TrainingState } from './state.ts';
 
 export interface RecordLines {
@@ -76,11 +77,9 @@ export function checkpointDrift(lines: RecordLines, config: Config, stored: Read
   if (!known) return status === undefined ? [] : [STATUS_PATH];
   const through = known.state.through;
   const covered = <T extends { time: string; device: string }>(all: T[]): T[] => all.filter((line) => line.time <= (through.get(line.device) ?? ''));
-  const latest = [...through.values()].reduce((a, b) => (a > b ? a : b), '');
-  const { state } = rebuild(
-    { attempts: covered(lines.attempts), vision: covered(lines.vision), sessions: lines.sessions.filter((line) => (line.ended || line.started) <= latest) },
-    config,
-  );
+  // A sitting belongs to the checkpoint if it had begun when the checkpoint was written.
+  const { written } = known.status;
+  const { state } = rebuild({ attempts: covered(lines.attempts), vision: covered(lines.vision), sessions: lines.sessions.filter((line) => line.started <= written) }, config);
 
   const differing: string[] = [];
   const expected = new Map([...itemsBySet(state)].map(([set, items]) => [schedulePath(set), scheduleText(items)]));

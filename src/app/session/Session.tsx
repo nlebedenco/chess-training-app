@@ -113,6 +113,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
       // A block under its backlog guard takes no new items until the backlog clears.
       reviewsOnly: block.reviewsOnly === true || guarded,
       ...(block.block === 'mates1' ? { newLimit: guardedLimit(matesNewPerDay(training.state, routine), guards, routine) } : {}),
+      ...(block.block === 'tactics' ? { newLimit: guardedLimit(routine.tactics.mix.per_day.max, guards, routine) } : {}),
       line,
       clock,
       usedBefore,
@@ -307,7 +308,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     let block: ReactNode = null;
     switch (sitting.block) {
       case 'vision':
-        block = <VisionBlock training={training} {...props} />;
+        block = <VisionBlock training={training} sessionType={view.type} {...props} />;
         break;
       case 'knight':
         block = <KnightBlock training={training} {...props} />;

@@ -1,0 +1,274 @@
+import { Board } from 'chessops/board';
+import { Chess } from 'chessops/chess';
+import { SquareSet } from 'chessops/squareSet';
+import type { Color, Role, Square } from 'chessops/types';
+import { parseSquare, squareFile, squareRank } from 'chessops/util';
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../config/load.ts';
+import { addDays } from '../record/files.ts';
+import type { VisionLine } from '../record/files.ts';
+import { emptyState, hasPassed, hasSlipped, settled } from '../state/state.ts';
+import type { GatedDrill, TrainingState } from '../state/state.ts';
+import { sampleFiles, seeded } from '../testSupport.ts';
+import type { PlannedRun } from './vision.ts';
+import { VISION_LEVELS, boardLines, itemWeights, knightRetired, lineKey, makeReach, pickWeighted, planVision, runKey, targetSeconds, visionLevel } from './vision.ts';
+
+const files = sampleFiles();
+const { routine } = loadConfig({
+  routine: files['config/routine.yaml'],
+  blocks: files['config/blocks.yaml'],
+  profile: files['config/profile.yaml'],
+  scheduler: files['config/scheduler.yaml'],
+}).config!;
+const DAY = '2026-12-07';
+const day = (offset: number): string => addDays(DAY, offset);
+const three = (from: number): string[] => [day(from), day(from + 1), day(from + 2)];
+
+/** A state in which the drills of the first `levels` levels have passed, each on these days. */
+function passedState(levels: number, days: (key: string) => GatedDrill = () => ({ passed: three(0) })): TrainingState {
+  const state = emptyState();
+  for (const run of VISION_LEVELS.slice(0, levels).flat()) state.gated.set(runKey(run), days(runKey(run)));
+  return state;
+}
+
+const keys = (plan: PlannedRun[]): string[] => plan.map((entry) => `${runKey(entry.run)} ${entry.reason}`);
+
+describe('the Vision levels', () => {
+  it('work on the lowest level with a drill not yet passed', () => {
+    expect(visionLevel(emptyState(), routine)).toBe(0);
+    expect(visionLevel(passedState(1), routine)).toBe(1);
+    const state = passedState(1);
+    state.gated.set('colours', { passed: [day(0), day(1)] });
+    expect(visionLevel(state, routine)).toBe(0);
+    expect(visionLevel(passedState(3), routine)).toBe(3);
+    // Past the last level that is built, Vision stays on it.
+    expect(visionLevel(passedState(4), routine)).toBe(3);
+  });
+
+  it('retire the Knight routes block when hidden knight routes come', () => {
+    expect(knightRetired(passedState(2), routine)).toBe(false);
+    expect(knightRetired(passedState(3), routine)).toBe(true);
+  });
+
+  it('give a standard block to the current level, its open drills taking turns', () => {
+    expect(keys(planVision(passedState(1), routine, 5, 'standard'))).toEqual(['diagonals:white level', 'diagonals:black level', 'ranks:white level', 'ranks:black level', 'diagonals:white level']);
+    const state = passedState(1);
+    state.gated.set('diagonals:white', { passed: three(3) });
+    state.gated.set('ranks:black', { passed: three(3) });
+    expect(keys(planVision(state, routine, 3, 'standard'))).toEqual(['diagonals:black level', 'ranks:white level', 'diagonals:black level']);
+    expect(keys(planVision(passedState(3), routine, 2, 'standard'))).toEqual(['hidden-knight level', 'hidden-knight level']);
+  });
+
+  it('check passed drills on a consolidation day, the one seen longest ago first, in at most half the block', () => {
+    const state = passedState(1, (key) => {
+      if (key === 'find:white') return { passed: three(0) };
+      if (key === 'find:black') return { passed: three(1) };
+      if (key === 'name:white') return { passed: three(0), checked: day(9) };
+      return { passed: three(3) };
+    });
+    expect(keys(planVision(state, routine, 6, 'consolidation'))).toEqual([
+      'find:white check',
+      'find:black check',
+      'name:black check',
+      'diagonals:white level',
+      'diagonals:black level',
+      'ranks:white level',
+    ]);
+    expect(keys(planVision(state, routine, 5, 'consolidation')).filter((key) => key.endsWith('check'))).toHaveLength(2);
+    expect(keys(planVision(state, routine, 1, 'consolidation'))).toEqual(['diagonals:white level']);
+    // Nothing is checked while Vision is on its first level.
+    expect(keys(planVision(emptyState(), routine, 2, 'consolidation'))).toEqual(['find:white level', 'find:black level']);
+  });
+
+  it('bring a drill that slipped at its check back every day until it has passed again', () => {
+    const state = passedState(1);
+    state.gated.set('colours', { passed: three(0), checked: day(8), slip: [] });
+    expect(keys(planVision(state, routine, 3, 'standard'))).toEqual(['colours slipped', 'diagonals:white level', 'diagonals:black level']);
+    // On a consolidation day it takes the place of a check.
+    expect(keys(planVision(state, routine, 4, 'consolidation'))).toEqual(['colours slipped', 'find:white check', 'diagonals:white level', 'diagonals:black level']);
+  });
+});
+
+describe('a check of a passed drill', () => {
+  const times = Array.from({ length: 20 }, () => 1000);
+  const good = (on: string) => ({ day: on, right: 20, wrong: 0, times, complete: true });
+  const poor = (on: string) => ({ day: on, right: 10, wrong: 10, times, complete: true });
+
+  it('leaves the drill passed when the gate is met, and makes it slip when not', () => {
+    const met = settled({ passed: three(0), run: good(day(6)) }, 'find:white', routine);
+    expect(met).toEqual({ passed: three(0), checked: day(6) });
+    const missed = settled({ passed: three(0), run: poor(day(6)) }, 'find:white', routine);
+    expect(missed).toEqual({ passed: three(0), checked: day(6), slip: [] });
+    const state = emptyState();
+    state.gated.set('find:white', { passed: three(0), run: poor(day(6)) });
+    expect(hasSlipped(state, 'find:white', routine)).toBe(true);
+    // Slipped or not, the level it belongs to stays passed.
+    expect(hasPassed(state, 'find:white', routine)).toBe(true);
+  });
+
+  it('is made up for by meeting the gate on the routine\'s number of days', () => {
+    const once = settled({ passed: three(0), checked: day(6), slip: [], run: good(day(7)) }, 'find:white', routine);
+    expect(once).toEqual({ passed: three(0), checked: day(7), slip: [day(7)] });
+    const missedAgain = settled({ ...once, run: poor(day(8)) }, 'find:white', routine);
+    expect(missedAgain.slip).toEqual([day(7)]);
+    const twice = settled({ ...once, run: good(day(8)) }, 'find:white', routine);
+    expect(twice).toEqual({ passed: three(0), checked: day(8) });
+  });
+});
+
+describe('the lines of level 2', () => {
+  it('are every rank and every diagonal long enough, each in both directions', () => {
+    const ranks = boardLines('ranks', 3);
+    expect(ranks).toHaveLength(16);
+    expect(ranks.map(lineKey)).toContain('a1-h1');
+    expect(ranks.map(lineKey)).toContain('h8-a8');
+    const diagonals = boardLines('diagonals', routine.vision.lines.min_diagonal_squares);
+    // Of the 15 diagonals each way, the two of one square and the two of two squares are left out.
+    expect(diagonals).toHaveLength(44);
+    expect(new Set(diagonals.map(lineKey)).size).toBe(44);
+    for (const key of ['a1-h8', 'h8-a1', 'a8-h1', 'c1-a3', 'a3-c1', 'f8-h6']) expect(diagonals.map(lineKey)).toContain(key);
+    expect(diagonals.map(lineKey)).not.toContain('a2-b1');
+    expect(boardLines('diagonals', 1)).toHaveLength(60);
+  });
+
+  it('run square by square from edge to edge', () => {
+    const onEdge = (square: Square) => squareFile(square) === 0 || squareFile(square) === 7 || squareRank(square) === 0 || squareRank(square) === 7;
+    for (const line of boardLines('diagonals', 3)) {
+      expect(onEdge(line.squares[0]!)).toBe(true);
+      expect(onEdge(line.squares.at(-1)!)).toBe(true);
+      for (let index = 1; index < line.squares.length; index++) {
+        expect(Math.abs(squareFile(line.squares[index]!) - squareFile(line.squares[index - 1]!))).toBe(1);
+        expect(Math.abs(squareRank(line.squares[index]!) - squareRank(line.squares[index - 1]!))).toBe(1);
+      }
+    }
+  });
+});
+
+describe('the questions of Reach', () => {
+  const ROLES: Record<string, Role> = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
+
+  /** The board a question's record text describes. */
+  function boardOf(asked: string): { board: Board; turn: Color; pieces: number; question: string } {
+    const [head, black, turn, question] = asked.split(' / ') as [string, string, string, string];
+    const [step, white] = [head.slice(0, head.indexOf(':')), head.slice(head.indexOf(':') + 2)];
+    const board = Board.empty();
+    const place = (list: string, color: Color) => {
+      for (const name of list.split(' ')) {
+        const role = ROLES[name[0]!] ?? 'pawn';
+        board.set(parseSquare(role === 'pawn' ? name : name.slice(1))!, { role, color });
+      }
+    };
+    place(white, 'white');
+    place(black, 'black');
+    return { board, turn: turn === 'w' ? 'white' : 'black', pieces: Number.parseInt(step, 10), question };
+  }
+
+  /** Whether the piece on `from` attacks `to`, worked out by walking the board. */
+  function reaches(board: Board, from: Square, to: Square): boolean {
+    const piece = board.get(from)!;
+    const at = (file: number, rank: number): Square | undefined => (file < 0 || file > 7 || rank < 0 || rank > 7 ? undefined : rank * 8 + file);
+    const file = squareFile(from);
+    const rank = squareRank(from);
+    const jumps = (steps: [number, number][]) => steps.some(([df, dr]) => at(file + df, rank + dr) === to);
+    const slides = (steps: [number, number][]) =>
+      steps.some(([df, dr]) => {
+        for (let far = 1; far < 8; far++) {
+          const square = at(file + df * far, rank + dr * far);
+          if (square === undefined) return false;
+          if (square === to) return true;
+          if (board.occupied.has(square)) return false;
+        }
+        return false;
+      });
+    const straight: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const diagonal: [number, number][] = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    switch (piece.role) {
+      case 'pawn':
+        return jumps(piece.color === 'white' ? [[1, 1], [-1, 1]] : [[1, -1], [-1, -1]]);
+      case 'knight':
+        return jumps([[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]);
+      case 'king':
+        return jumps([...straight, ...diagonal]);
+      case 'rook':
+        return slides(straight);
+      case 'bishop':
+        return slides(diagonal);
+      case 'queen':
+        return slides([...straight, ...diagonal]);
+    }
+  }
+
+  it('describe legal positions and have the answer the board gives', () => {
+    const random = seeded(7);
+    let yes = 0;
+    const kinds = new Set<string>();
+    for (let round = 0; round < 300; round++) {
+      const pieces = 1 + (round % 6);
+      const made = makeReach(random, pieces);
+      const { board, turn, question } = boardOf(made.asked);
+      expect(made.asked.startsWith(`${pieces}p: `)).toBe(true);
+      expect(board.occupied.size()).toBe(pieces + 2);
+      expect(made.asked).toContain(`${made.white} / ${made.black}`);
+      const pos = Chess.fromSetup({ board, pockets: undefined, turn, castlingRights: SquareSet.empty(), epSquare: undefined, remainingChecks: undefined, halfmoves: 0, fullmoves: 1 });
+      expect(pos.isOk, made.asked).toBe(true);
+      const [kind, first, second] = question.split(' ') as [string, string?, string?];
+      kinds.add(kind);
+      let answer: boolean;
+      if (kind === 'check') answer = pos.unwrap().isCheck();
+      else if (kind === 'attack') answer = reaches(board, parseSquare(first!)!, parseSquare(second!)!);
+      else {
+        const square = parseSquare(first!)!;
+        const { color } = board.get(square)!;
+        answer = [...board[color]].some((from) => from !== square && reaches(board, from, square));
+      }
+      expect(made.answer, made.asked).toBe(answer);
+      if (kind === 'attack') expect(made.question).toContain(`attack ${second}`);
+      if (made.answer) yes += 1;
+    }
+    expect(kinds).toEqual(new Set(['check', 'attack', 'defended']));
+    // Yes and no come about equally often.
+    expect(yes).toBeGreaterThan(105);
+    expect(yes).toBeLessThan(195);
+  });
+});
+
+describe('which item comes next', () => {
+  const line = (asked: string, ok: boolean, ms: number): VisionLine => ({ time: '', day: DAY, drill: 'diagonals', side: 'white', run: '1', gate: '', asked, answer: '', ok: ok ? '1' : '0', ms: String(ms), device: 'PC' });
+
+  it('weighs an item by how often it was missed and how slow it was', () => {
+    const weights = itemWeights([line('a1-h8', true, 2000), line('a1-h8', true, 2000), line('c1-a3', false, 2000), line('c1-a3', true, 2000), line('h1-a8', true, 12000), { ...line('a1-h8', false, 2000), side: 'black' }], { drill: 'diagonals', side: 'white' }, 4000);
+    expect(weights.get('a1-h8')).toBe(1);
+    expect(weights.get('c1-a3')).toBe(3);
+    expect(weights.get('h1-a8')).toBe(3);
+    expect(weights.has('a8-h1')).toBe(false);
+  });
+
+  it('never asks the same item twice in a row, and asks weak ones more often', () => {
+    const items = ['a', 'b', 'c', 'd'];
+    const random = seeded(3);
+    const counts = new Map<string, number>();
+    let previous: string | undefined;
+    for (let round = 0; round < 2000; round++) {
+      const next = pickWeighted(items, (item) => item, random, previous, new Map([['a', 1], ['b', 1], ['c', 7]]));
+      expect(next).not.toBe(previous);
+      counts.set(next, (counts.get(next) ?? 0) + 1);
+      previous = next;
+    }
+    expect(counts.get('c')!).toBeGreaterThan(counts.get('a')! * 2);
+    // An item never asked counts as somewhat weak.
+    expect(counts.get('d')!).toBeGreaterThan(counts.get('a')!);
+    const even = new Map<string, number>();
+    for (let round = 0; round < 2000; round++) {
+      const next = pickWeighted(items, (item) => item, random);
+      even.set(next, (even.get(next) ?? 0) + 1);
+    }
+    for (const item of items) expect(even.get(item)!).toBeGreaterThan(400);
+  });
+
+  it('measures each drill against its own time', () => {
+    expect(targetSeconds('find', routine)).toBe(1.5);
+    expect(targetSeconds('ranks', routine)).toBe(4);
+    expect(targetSeconds('reach', routine)).toBe(6);
+    expect(targetSeconds('hidden-knight', routine)).toBe(5);
+  });
+});

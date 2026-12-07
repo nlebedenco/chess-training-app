@@ -34,6 +34,8 @@ export interface FindTask {
   moves: number;
   /** The moves that lead here. */
   path: string[];
+  /** Win material: this is the reply the puzzle itself gives. */
+  puzzle?: boolean;
 }
 
 export type PlanCheck =
@@ -55,7 +57,7 @@ export function resolveHop(pos: Position, hop: Hop): NormalMove | undefined {
   return pos.isLegal(move) ? move : undefined;
 }
 
-const sameSquares = (pos: Position, hop: Hop, move: NormalMove): boolean => {
+export const sameSquares = (pos: Position, hop: Hop, move: NormalMove): boolean => {
   const meant = normalizeMove(pos, { from: hop.from, to: hop.to }) as NormalMove;
   return meant.from === move.from && meant.to === move.to && (hop.promotion === undefined || move.promotion === undefined || hop.promotion === move.promotion);
 };

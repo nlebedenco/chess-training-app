@@ -1,6 +1,7 @@
 // Calculation: the board is locked and nothing moves until you commit. You
 // write your first move, one general answer and specific answers to single
-// replies, each by tapping two squares; then every legal reply is checked.
+// replies, each by tapping two squares; then every legal reply is checked:
+// by the mate solver for a mate, by the engine for a win of material.
 
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
@@ -12,7 +13,9 @@ import type { ReactNode } from 'react';
 import { checkPlan, emptyPlan, findStep, resolveHop } from '../../core/drills/calc.ts';
 import type { FindTask, Hop, PlanCheck, PlanNode } from '../../core/drills/calc.ts';
 import type { CalcResult } from '../../core/drills/grading.ts';
-import { solutionText, startOf } from '../../core/sets/solution.ts';
+import { answerHolds, checkMaterial } from '../../core/drills/material.ts';
+import type { Engine, MaterialLine, MaterialRules } from '../../core/drills/material.ts';
+import { mainLine, solutionText, startOf } from '../../core/sets/solution.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
 import { Board } from '../Board.tsx';
 import type { DrawShape, Key } from '../Board.tsx';
@@ -27,8 +30,10 @@ export interface CalcAnswer {
 
 export interface CalcDrillProps {
   item: PositionItem;
-  /** The moves of the mate: 2 or 3. */
+  /** The moves of the mate: 2 or 3. A win of material has 2. */
   moves: number;
+  /** Win material: the line wins material instead of mating, and the engine judges the answers. */
+  material?: (MaterialRules & { engine: Engine }) | undefined;
   /** After this long a nudge to commit appears. */
   softLimitSeconds: number;
   head?: ReactNode;
@@ -105,10 +110,17 @@ const PIECES: [Role, string][] = [
   ['bishop', 'Bishop'],
 ];
 
-export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNext }: CalcDrillProps) {
+export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAnswer, onNext }: CalcDrillProps) {
   const { position } = item;
   const start = useMemo(() => startOf(position), [position]);
-  const [phase, setPhase] = useState<'write' | 'find' | 'solution'>('write');
+  // Win material: the puzzle's own line of your move, the reply and your second move.
+  const puzzle = useMemo((): MaterialLine | undefined => {
+    const [first, reply, second] = mainLine(position);
+    return first && reply && second ? { first: first.move, reply: reply.move, second: second.move } : undefined;
+  }, [position]);
+  const [phase, setPhase] = useState<'write' | 'checking' | 'find' | 'solution' | 'failed'>('write');
+  const [progress, setProgress] = useState<{ done: number; of: number }>();
+  const [judging, setJudging] = useState(false);
   const [plan, setPlan] = useState<PlanNode>(emptyPlan);
   const [slot, setSlot] = useState<Slot | undefined>({ kind: 'move', path: [] });
   const [pick, setPick] = useState<number>();
@@ -203,8 +215,20 @@ export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNex
     choose({ kind: 'reply', path: [...path] });
   };
 
+  /** The engine could not be asked: the position is set aside without a result and comes back. */
+  const fail = (error: unknown) => {
+    setHint(error instanceof Error ? error.message : 'the engine could not be asked');
+    setPhase('failed');
+  };
+
   const commit = () => {
-    const checked = checkPlan(start, plan, moves);
+    if (!material) return settle(checkPlan(start, plan, moves));
+    if (!puzzle) return finish('missed', 'the set gives no line of two moves for this position');
+    setPhase('checking');
+    checkMaterial(start, plan, puzzle, material.engine, material, (done, of) => setProgress({ done, of })).then(settle, fail);
+  };
+
+  const settle = (checked: PlanCheck) => {
     setCheck(checked);
     if (checked.missed) return finish('missed', `${checked.path.join(' ')}${checked.refutation ? `; refuted by ${checked.refutation}` : ''}`);
     if (checked.finds.length === 0) return finish('calculated', '');
@@ -217,9 +241,23 @@ export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNex
 
   const first = plan.move ? moveText(start, plan.move) : '';
   const playFind = (move: NormalMove) => {
-    if (!found || !check || check.missed) return;
-    const step = findStep(found.pos, move, found.moves);
+    if (!found || !check || check.missed || judging) return;
     const task = finds[0]!;
+    if (material && puzzle) {
+      // One move answers the reply; whether it keeps the advantage is the engine's to say.
+      const san = makeSan(found.pos, move);
+      setJudging(true);
+      answerHolds(found.pos, move, task.puzzle === true, puzzle, material.engine, material).then((ok) => {
+        setJudging(false);
+        if (!ok) return finish('missed', `${[...task.path, san].join(' ')}; does not keep the advantage`);
+        const rest = finds.slice(1);
+        setFinds(rest);
+        if (rest.length === 0) return finish('found', `${first}; ${check.finds.length} ${check.finds.length === 1 ? 'reply' : 'replies'} unanswered`);
+        setFound({ pos: rest[0]!.pos, moves: rest[0]!.moves });
+      }, fail);
+      return;
+    }
+    const step = findStep(found.pos, move, found.moves);
     if (!step.ok) return finish('missed', `${[...task.path, makeSan(found.pos, move)].join(' ')}; does not mate`);
     const after = found.pos.clone();
     after.play(move);
@@ -319,7 +357,9 @@ export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNex
         )}
       </div>
     ) : phase === 'find' && found ? (
-      <PlayBoard pos={found.pos} orientation={turn} lastMove={found.lastMove} canMove onPlay={playFind} />
+      <PlayBoard pos={found.pos} orientation={turn} lastMove={found.lastMove} canMove={!judging} onPlay={playFind} />
+    ) : phase === 'checking' || phase === 'failed' ? (
+      <Board fen={makeFen(start.toSetup())} orientation={turn} turn={turn} check={start.isCheck()} />
     ) : (
       <PlayBoard pos={replay.pos} orientation={turn} lastMove={replay.lastMove} canMove={!replay.waiting && !replay.done} onPlay={replay.play} />
     );
@@ -329,9 +369,7 @@ export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNex
       {head}
       {phase === 'write' && (
         <section className="panel">
-          <p className="prompt">
-            {sideName(turn)} mates in {moves}
-          </p>
+          <p className="prompt">{material ? `${sideName(turn)} wins material in ${moves} moves` : `${sideName(turn)} mates in ${moves}`}</p>
           <p className="muted small">The board is locked. Tap two squares to write a move; tap a line to change it.</p>
           <div className="plan">
             <span className="line-lead">your first move</span>
@@ -352,11 +390,34 @@ export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNex
           </div>
         </section>
       )}
+      {phase === 'checking' && (
+        <section className="panel">
+          <p className="prompt">The engine is checking your lines…</p>
+          {progress && (
+            <p className="digits muted">
+              {progress.done} of {progress.of} replies
+            </p>
+          )}
+        </section>
+      )}
+      {phase === 'failed' && (
+        <section className="panel">
+          <p className="problem">The engine could not judge this position: {hint}.</p>
+          <p className="muted">It is set aside without a result and comes back.</p>
+          <div className="actions">
+            <button type="button" onClick={onNext}>
+              Next
+            </button>
+          </div>
+        </section>
+      )}
       {phase === 'find' && task && found && check && !check.missed && (
         <section className="panel">
-          <p className="prompt">Find the mate now</p>
+          <p className="prompt">{material ? 'Find the move now' : 'Find the mate now'}</p>
           <p>
-            After <span className="moves">{task.path.join(' ')}</span> nothing you wrote mates. {sideName(turn)} to move and mate in {found.moves}.
+            After <span className="moves">{task.path.join(' ')}</span>{' '}
+            {material ? `nothing you wrote keeps the advantage. ${sideName(turn)} to move.` : `nothing you wrote mates. ${sideName(turn)} to move and mate in ${found.moves}.`}
+            {judging && ' The engine is judging your move…'}
           </p>
           <p className="muted small">
             {check.finds.length - finds.length + 1} of {check.finds.length} unanswered {check.finds.length === 1 ? 'reply' : 'replies'}.
@@ -368,7 +429,7 @@ export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNex
           <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
             {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Not known: missed' }[result]}
           </p>
-          <p>{explain(result, check, moves)}</p>
+          <p>{explain(result, check, moves, material !== undefined)}</p>
           <p className="moves solution">{solutionText(position)}</p>
           <p className="muted">{replay.done ? 'Played through.' : 'Play the full solution on the board.'}</p>
           <div className="actions">
@@ -382,7 +443,15 @@ export function CalcDrill({ item, moves, softLimitSeconds, head, onAnswer, onNex
   );
 }
 
-function explain(result: CalcResult, check: PlanCheck | undefined, moves: number): string {
+function explain(result: CalcResult, check: PlanCheck | undefined, moves: number, material: boolean): string {
+  if (material) {
+    if (result === 'calculated') return 'Your first move is right and your written lines keep the winning advantage against every reply.';
+    if (result === 'found') return 'Your first move is right, but at least one reply needed an answer you found only on the board.';
+    if (result === 'unknown') return 'Not answered, which counts as a miss.';
+    if (!check || !check.missed) return 'Your first move is right, but the move you played on the board does not keep the winning advantage.';
+    if (check.why === 'first') return check.path.length > 0 ? `${check.path.join(' ')} is not the move that wins material here.` : 'No first move was written.';
+    return `The written line ${check.path.join(' ')} does not keep the winning advantage.`;
+  }
   if (result === 'calculated') return 'Your first move is right and your written lines mate against every reply.';
   if (result === 'found') return 'Your first move is right, but at least one reply needed an answer you found only on the board.';
   if (result === 'unknown') return 'Not answered, which counts as a miss.';

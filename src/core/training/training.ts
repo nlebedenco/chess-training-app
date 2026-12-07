@@ -39,7 +39,8 @@ import {
 } from '../state/checkpoint.ts';
 import type { HistoryLine } from '../state/checkpoint.ts';
 import { checkpointFiles, recordLines } from '../state/rebuild.ts';
-import { applyAttempt, applySession, applyVision, emptyState, replay, rulesOf } from '../state/state.ts';
+import { applyAttempt, applySession, applyVision, replay, stateOn } from '../state/apply.ts';
+import { emptyState, rulesOf } from '../state/state.ts';
 import type { Rules, TrainingState } from '../state/state.ts';
 import type { DataStore } from '../store/dataStore.ts';
 
@@ -89,6 +90,7 @@ export class Training {
   /** Whether anything was recorded that the checkpoint does not cover. */
   private uncovered = false;
   private askedFrom: string | undefined;
+  private standingAt: { revision: number; today: string; state: TrainingState } | undefined;
 
   constructor(options: TrainingOptions) {
     this.store = options.store;
@@ -104,6 +106,28 @@ export class Training {
 
   today(): string {
     return dayOf(this.now());
+  }
+
+  /**
+   * The state as today's session finds it. Until today's first line is
+   * written the last training day is still open in `state`; here it is closed,
+   * so that what was decided at its end (a theme added, the next kind of
+   * Calculation block) already holds.
+   */
+  get standing(): TrainingState {
+    const rules = this.currentRules();
+    if (!rules) return this.state;
+    const today = this.today();
+    const at = this.standingAt;
+    if (at && at.revision === this.revision && at.today === today) return at.state;
+    const state = stateOn(this.state, today, rules);
+    this.standingAt = { revision: this.revision, today, state };
+    return state;
+  }
+
+  /** The routine's rules as the replay uses them, once the config is loaded. */
+  get replayRules(): Rules | undefined {
+    return this.currentRules();
   }
 
   subscribe(listener: () => void): () => void {

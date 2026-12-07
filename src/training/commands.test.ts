@@ -3,6 +3,7 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { zstdCompressSync } from 'node:zlib';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { parseSetFile } from '../core/pgn/setFile.ts';
 import { tagValue } from '../core/pgn/tags.ts';
@@ -12,6 +13,7 @@ import type { AddOptions } from './add.ts';
 import { runCheck } from './check.ts';
 import { DataRepo } from './dataRepo.ts';
 import { runFix } from './fix.ts';
+import { databaseLines, runImport } from './import.ts';
 import { runRebuild } from './rebuild.ts';
 
 let folder: string;
@@ -248,4 +250,71 @@ test('rebuild writes the checkpoint from the record, and check says when the two
   output = [];
   expect(runCheck(repo, {}, out)).toBe(0);
   expect(output.join('\n')).not.toContain('training rebuild');
+});
+
+// Lines as the Lichess puzzle database has them: the position before the opponent's move, then that move and the solution.
+const PUZZLES = [
+  'PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags',
+  'aaaaa,1r2k3/8/8/3N4/8/8/8/3K4 b - - 0 1,b8a8 d5c7 e8d7 c7a8,1050,76,95,1200,crushing endgame fork short,https://lichess.org/x#1,',
+  'bbbbb,1r2k3/8/8/3N4/8/8/8/4K3 b - - 0 1,b8a8 d5c7 e8d7 c7a8,1150,80,90,900,crushing endgame fork short,https://lichess.org/y#1,',
+  'ccccc,1r2k3/8/8/3N4/8/8/8/5K2 b - - 0 1,b8a8 d5c7 e8d7 c7a8,1650,80,90,900,crushing endgame fork short,https://lichess.org/z#1,',
+  'ddddd,3q4/8/8/2k5/8/8/6K1/R7 b - - 0 1,c5d5 a1d1 d5e6 d1d8,1080,75,60,400,crushing endgame skewer short,https://lichess.org/w#1,',
+  'eeeee,1r2k3/8/8/3N4/8/8/8/6K1 b - - 0 1,b8a8 d5c7 e8d7 c7a8,1090,75,-20,400,crushing endgame fork short,https://lichess.org/v#1,',
+];
+async function* puzzleLines() {
+  yield* PUZZLES;
+}
+const lichessRefs = (path: string) => records(path).filter((record) => tagValue(record.tags, 'SourceName') === 'Lichess puzzle database').map((record) => tagValue(record.tags, 'SourceRef'));
+
+test('import takes matching puzzles from the Lichess table and files them by rating', async () => {
+  expect(await runImport(repo, { target: 'tactics/fork', rating: '1000-1400', count: '10', minPopularity: '0' }, out, puzzleLines())).toBe(0);
+  expect(output[0]).toBe('2 puzzles taken (10 were asked for)');
+  expect(lichessRefs('tactics/fork/1000-1099.pgn')).toEqual(['aaaaa']);
+  expect(lichessRefs('tactics/fork/1100-1199.pgn')).toEqual(['bbbbb']);
+  const added = records('tactics/fork/1000-1099.pgn').find((record) => tagValue(record.tags, 'SourceRef') === 'aaaaa')!;
+  expect(isUuidV7(tagValue(added.tags, 'Id')!)).toBe(true);
+  expect(tagValue(added.tags, 'FEN')).toBe('r3k3/8/8/3N4/8/8/8/3K4 w - - 1 2');
+  expect(tagValue(added.tags, 'LastMove')).toBe('b8a8');
+  expect(tagValue(added.tags, 'Rating')).toBe('1050');
+  expect(tagValue(added.tags, 'RatingDeviation')).toBe('76');
+  expect(added.movetext.trim()).toBe('2. Nc7+ Kd7 3. Nxa8 *');
+  expect(runCheck(repo, {}, out)).toBe(0);
+
+  // A second run skips what is there.
+  output = [];
+  expect(await runImport(repo, { target: 'tactics/fork', rating: '1000-1400', count: '10', minPopularity: '0' }, out, puzzleLines())).toBe(1);
+  expect(output[0]).toBe('training import: no puzzle matched among 6 lines; 2 matching ones are already in the data store');
+});
+
+test('import chooses by themes, keeps the benchmark apart, and can write a file instead', async () => {
+  // Win material: short puzzles that win material, whatever their motif.
+  expect(await runImport(repo, { target: 'win-material', theme: 'short', anyTheme: 'advantage,crushing', notTheme: 'mate', rating: '1000-1099', count: '1' }, out, puzzleLines())).toBe(0);
+  expect(lichessRefs('win-material/1000-1099.pgn')).toEqual(['aaaaa']);
+
+  // The benchmark never takes a puzzle that is in another set.
+  output = [];
+  expect(await runImport(repo, { target: 'benchmark', rating: '1000-1099', count: '5' }, out, puzzleLines())).toBe(0);
+  expect(output[0]).toBe('2 puzzles taken (5 were asked for); 1 already in the data store were skipped');
+  expect(lichessRefs('benchmark/1000-1099.pgn')).toEqual(['ddddd', 'eeeee']);
+
+  // And no other set takes one that is in the benchmark.
+  output = [];
+  const file = join(folder, 'batch.pgn');
+  expect(await runImport(repo, { target: 'tactics/skewer', rating: '1000-1099', count: '5', out: file }, out, puzzleLines())).toBe(1);
+  expect(await runImport(repo, { target: 'tactics/fork', rating: '1600-1700', count: '5', out: file }, out, puzzleLines())).toBe(0);
+  expect(readFileSync(file, 'utf8')).toContain('[SourceRef "ccccc"]');
+  expect(repo.read('sets/tactics/fork/1600-1699.pgn')).toBeUndefined();
+
+  output = [];
+  expect(await runImport(repo, { target: 'mates-in-1/sample.pgn', rating: '1000-1099', count: '5' }, out, puzzleLines())).toBe(1);
+  expect(await runImport(repo, { target: 'tactics/fork', count: '5' }, out, puzzleLines())).toBe(1);
+  expect(output).toContain('training import: give the rating range with --rating, as in --rating 1000-1400');
+});
+
+test('the puzzle database is read as it is unpacked', async () => {
+  const file = join(folder, 'puzzles.csv.zst');
+  writeFileSync(file, zstdCompressSync(PUZZLES.join('\n') + '\n'));
+  const lines: string[] = [];
+  for await (const line of databaseLines(file)) lines.push(line);
+  expect(lines).toEqual(PUZZLES);
 });

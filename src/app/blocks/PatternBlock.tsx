@@ -3,7 +3,7 @@
 
 import { useRef } from 'react';
 import { gradeTimed } from '../../core/drills/grading.ts';
-import { fetchSets, matesQueue, tacticsQueue, targetSecondsOf } from '../../core/training/queues.ts';
+import { fetchSets, matesQueue, tacticsPlan, targetSecondsOf, themeName } from '../../core/training/queues.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { LineDrill } from '../drills/LineDrill.tsx';
@@ -19,7 +19,7 @@ interface Shown {
 export interface PatternBlockProps extends BlockProps {
   training: Training;
   block: 'mates1' | 'tactics';
-  /** Today's limit for new mates in 1, after the guards. */
+  /** Today's limit for new mates in 1, or for new theme puzzles, after the guards. */
   newLimit?: number | undefined;
 }
 
@@ -31,7 +31,7 @@ const GRADE_NAMES = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' }
 export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, clock, paused, controls, onEnd }: PatternBlockProps) {
   const routine = training.config!.routine;
   const title = BLOCK_NAMES[block]!;
-  const run = useRef<{ queue: PositionItem[]; retries: PositionItem[]; done: number } | undefined>(undefined);
+  const run = useRef<{ queue: PositionItem[]; retries: PositionItem[]; done: number; short: string[] } | undefined>(undefined);
 
   const next = async (): Promise<Next<Shown>> => {
     if (!run.current) {
@@ -42,7 +42,8 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
       const done = mine.filter((line) => line.kind !== 'retry').length;
       const max = (limits.positions ?? READ_AHEAD) - done;
       const options = { max, ...(reviewsOnly ? { reviewsOnly } : {}), ...(newLimit === undefined ? {} : { newLimit }) };
-      const queue = max <= 0 ? [] : block === 'mates1' ? await matesQueue(training, options) : await tacticsQueue(training, options);
+      const plan = max <= 0 ? { queue: [], short: [] } : block === 'mates1' ? { queue: await matesQueue(training, options), short: [] } : await tacticsPlan(training, options);
+      const { queue, short } = plan;
       // Positions missed earlier today that have not had their second try yet.
       const retried = new Set(mine.filter((line) => line.kind === 'retry').map((line) => line.item));
       const retries: PositionItem[] = [];
@@ -51,7 +52,7 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
         const position = await training.store.position(line.item);
         if (position) retries.push({ id: line.item, set: line.set, kind: 'review', form: '', position });
       }
-      run.current = { queue, retries, done };
+      run.current = { queue, retries, done, short };
     }
     const now = run.current;
     if (clock.expired()) return { end: 'time' };
@@ -95,12 +96,24 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
       `${title}: no. ${position.number}${retry ? ' second try' : ''} ${given.answer === 'unknown' ? 'not known' : given.answer}`,
     );
     if (retry) return undefined;
-    return given.answer === 'right' ? `Grade: ${GRADE_NAMES[grade as keyof typeof GRADE_NAMES]}` : 'It comes back at the end of the block for one more try.';
+    // In Mix, in reviews and in probes the theme is named only now.
+    const theme = item.theme !== undefined && item.label === undefined ? ` Theme: ${themeName(item.theme)}.` : '';
+    return (given.answer === 'right' ? `Grade: ${GRADE_NAMES[grade as keyof typeof GRADE_NAMES]}.` : 'It comes back at the end of the block for one more try.') + theme;
   };
 
   const done = run.current?.done ?? 0;
   const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
-  const head = <BlockHead title={title} clock={clock} count={runner.current?.item.retry ? 'second tries' : count} controls={controls} />;
+  const short = run.current?.short ?? [];
+  const head = (
+    <>
+      <BlockHead title={title} clock={clock} count={runner.current?.item.retry ? 'second tries' : count} controls={controls} />
+      {short.length > 0 && (
+        <p className="problem small">
+          Too few unseen puzzles for {short.map(themeName).join(', ')}: add more with training import.
+        </p>
+      )}
+    </>
+  );
 
   if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
   const shown = runner.current.item;

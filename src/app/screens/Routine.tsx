@@ -3,6 +3,7 @@
 // has the screen.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { knightRetired } from '../../core/drills/vision.ts';
 import type { ReactNode } from 'react';
 import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
 import type { Guards } from '../../core/session/guards.ts';
@@ -15,6 +16,7 @@ import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { clockText, useTick } from '../drills/shared.tsx';
 import { CycleReview } from '../session/CycleReview.tsx';
+import { Levels } from '../session/Levels.tsx';
 import { Session } from '../session/Session.tsx';
 import { savedSitting } from '../session/sitting.ts';
 import { useStore } from '../store/StoreContext.tsx';
@@ -68,7 +70,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   const { revision } = training;
 
   const view: SessionView = useMemo(
-    () => sessionView(config, today, training.sessionsOf(today), { ...training.sessionOn(today), length }),
+    () => sessionView(config, today, training.sessionsOf(today), { ...training.sessionOn(today), length }, { knightRetired: knightRetired(training.standing, routine) }),
     [config, today, length, revision, training],
   );
   const held = holding(view, training.label);
@@ -253,6 +255,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
       </section>
 
       {view.type === 'consolidation' && finished && <CycleReview training={training} day={today} />}
+      <Levels training={training} />
     </div>
   );
 }

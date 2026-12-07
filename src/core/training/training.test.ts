@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../config/load.ts';
-import { addDays, attemptsPath, visionPath } from '../record/files.ts';
+import { ATTEMPT_COLUMNS, addDays, attemptsPath, formatLine, mergeRecord, visionPath } from '../record/files.ts';
 import type { AttemptLine, SessionLine, VisionLine } from '../record/files.ts';
 import { makeScheduler } from '../schedule/scheduler.ts';
-import { daysPassed, hasPassed, isMastered, replay, rulesOf } from '../state/state.ts';
+import { replay } from '../state/apply.ts';
+import { daysPassed, hasPassed, isMastered, rulesOf } from '../state/state.ts';
 import { DataStore } from '../store/dataStore.ts';
 import { MemoryDevice } from '../store/device.ts';
 import { MemoryProvider } from '../store/memoryProvider.ts';
 import { sampleFiles, seeded } from '../testSupport.ts';
-import { CalcNew, calcLevel, calcReturning, endingQueue, endingsProgress, matesNewPerDay, matesQueue, tacticsQueue, targetSecondsOf } from './queues.ts';
+import { CalcNew, calcLevel, calcReturning, endingQueue, endingsProgress, matesNewPerDay, matesQueue, tacticsPlan, tacticsQueue, targetSecondsOf } from './queues.ts';
 import { Training } from './training.ts';
 import type { AttemptFields } from './training.ts';
 
@@ -269,9 +270,36 @@ describe('training against a data store', () => {
     expect(targetSecondsOf('tactics/deflection/1000-1099.pgn', config.routine)).toBe(30);
   });
 
+  it('names the theme of the Learn puzzles once tactics have started, and says which themes run short', async () => {
+    // Five days of new mates in 1, all right, open the tactics gate.
+    const record: Record<string, string> = {};
+    for (let offset = 0; offset < 5; offset++) {
+      const day = addDays(DAY, offset);
+      const lines = Array.from({ length: 20 }, (_, index) =>
+        formatLine(ATTEMPT_COLUMNS, attempt({ day, time: `${day}T18:00:${String(index).padStart(2, '0')}.000Z`, item: `made-up-${offset}-${index}` })),
+      );
+      record[attemptsPath(day)] = mergeRecord('attempts', undefined, lines);
+    }
+    const { training } = await open(new MemoryProvider({ ...files, ...record }), addDays(DAY, 5));
+    const plan = await tacticsPlan(training, { max: 25 });
+    expect(plan.queue.map((item) => [item.set, item.kind, item.label ?? ''])).toEqual([
+      ['own-games/sample.pgn', 'new', ''],
+      ['own-games/sample.pgn', 'new', ''],
+      // The puzzle rating starts at 1400 and Learn asks for puzzles 400 below it: the file that holds 1000 comes first.
+      ['tactics/fork/1000-1099.pgn', 'new', 'Fork'],
+      ['tactics/fork/1100-1199.pgn', 'new', 'Fork'],
+      ['tactics/pin/1000-1099.pgn', 'new', 'Pin'],
+    ]);
+    expect(plan.queue[2]!.theme).toBe('fork');
+    expect(plan.short).toEqual(['fork', 'pin']);
+    // A day earlier the gate's fifth day was not over, and there were no themes.
+    const before = await open(new MemoryProvider({ ...files, ...record }), addDays(DAY, 4));
+    expect((await tacticsPlan(before.training, { max: 25 })).queue.map((item) => item.set)).toEqual(['own-games/sample.pgn', 'own-games/sample.pgn']);
+  });
+
   it('takes new Calculation positions in sequence, and checking first moves first while below the band', async () => {
     const { provider, training } = await open();
-    const level = calcLevel(config.routine);
+    const level = calcLevel(training.state, config.routine);
     const source = new CalcNew(training, level);
     const first = (await source.next())!;
     expect(first.position.number).toBe(1);

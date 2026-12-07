@@ -130,6 +130,9 @@ const statusSchema = z.object({
     z.object({
       passed: z.array(day),
       run: z.object({ day, right: z.number(), wrong: z.number(), times: z.array(z.number()), complete: z.boolean() }).optional(),
+      /** A passed drill: the day of its latest check, and when it slipped there, the days it has met its gate since. */
+      checked: day.optional(),
+      slip: z.array(day).optional(),
     }),
   ),
   day_ends: z.array(z.object({ day, left: z.record(z.string(), z.number()) })),
@@ -175,7 +178,7 @@ export function statusText(state: TrainingState, facts: { written: string; sessi
     mates1_raised: state.mates1Raised,
     tallies: Object.fromEntries([...state.tallies].sort().map(([name, tallies]) => [name, packTallies(tallies)])),
     gated: Object.fromEntries(
-      [...state.gated].sort().map(([key, drill]) => [key, { passed: drill.passed, ...(drill.run ? { run: { ...drill.run } } : {}) }]),
+      [...state.gated].sort().map(([key, drill]) => [key, { passed: drill.passed, ...(drill.run ? { run: { ...drill.run } } : {}), ...(drill.checked === undefined ? {} : { checked: drill.checked }), ...(drill.slip ? { slip: drill.slip } : {}) }]),
     ),
     day_ends: state.dayEnds,
     ...(state.more.size > 0 ? { more: Object.fromEntries([...state.more].sort()) } : {}),
@@ -199,7 +202,7 @@ export function readStatus(text: string): { state: TrainingState; status: Status
   state.mates1Raised = status.mates1_raised;
   for (const [device, time] of Object.entries(status.through)) state.through.set(device, time);
   for (const [name, packed] of Object.entries(status.tallies)) state.tallies.set(name, unpackTallies(packed));
-  for (const [key, drill] of Object.entries(status.gated)) state.gated.set(key, { passed: [...drill.passed], ...(drill.run ? { run: { ...drill.run } } : {}) });
+  for (const [key, drill] of Object.entries(status.gated)) state.gated.set(key, { passed: [...drill.passed], ...(drill.run ? { run: { ...drill.run } } : {}), ...(drill.checked === undefined ? {} : { checked: drill.checked }), ...(drill.slip ? { slip: [...drill.slip] } : {}) });
   state.dayEnds = status.day_ends;
   for (const [key, value] of Object.entries(status.more ?? {})) state.more.set(key, value);
   return { state, status };

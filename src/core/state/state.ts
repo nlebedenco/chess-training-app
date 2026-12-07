@@ -4,8 +4,7 @@
 
 import type { Config, Routine } from '../config/schema.ts';
 import { addDays } from '../record/files.ts';
-import type { AttemptLine, SessionLine, VisionLine } from '../record/files.ts';
-import { isGrade, makeScheduler } from '../schedule/scheduler.ts';
+import { makeScheduler } from '../schedule/scheduler.ts';
 import type { Card, Scheduler } from '../schedule/scheduler.ts';
 
 /** The drills that keep a schedule of positions. */
@@ -81,6 +80,10 @@ export interface GatedDrill {
   /** The days on which the target was met. */
   passed: string[];
   run?: GateRun;
+  /** A passed drill: the day of its latest run that counted, which is a check. */
+  checked?: string;
+  /** A passed drill that missed its gate at a check: the days it has met the gate since. Absent while it has not slipped. */
+  slip?: string[];
 }
 
 /** The drills whose due reviews the backlog guard watches. */
@@ -126,9 +129,11 @@ export const emptyState = (): TrainingState => ({
 export interface Rules {
   routine: Routine;
   scheduler: Scheduler;
+  /** Where the puzzle rating starts. */
+  puzzleRating: { start: number; deviation: number };
 }
 
-export const rulesOf = (config: Config): Rules => ({ routine: config.routine, scheduler: makeScheduler(config) });
+export const rulesOf = (config: Config): Rules => ({ routine: config.routine, scheduler: makeScheduler(config), puzzleRating: config.profile.puzzle_rating });
 
 // Rolling counts
 
@@ -137,14 +142,14 @@ export const newCalc = (set: string): string => `new:calc:${set.split('/')[0]}`;
 export const newTheme = (theme: string): string => `new:theme:${theme}`;
 
 /** How many results a rolling count keeps: the longest window any rule looks at. */
-function tallyLength(name: string, routine: Routine): number {
+export function tallyLength(name: string, routine: Routine): number {
   if (name === NEW_MATES) return routine.tactics.start.last;
   if (name.startsWith('new:calc:')) return Math.max(routine.calc.band.last, routine.calc.climb.last);
   if (name.startsWith('new:theme:')) return Math.max(routine.tactics.add_theme.last, routine.tactics.fading.min_puzzles);
   return routine.tactics.start.last;
 }
 
-function count(state: TrainingState, name: string, tally: Tally, routine: Routine): Tally[] {
+export function count(state: TrainingState, name: string, tally: Tally, routine: Routine): Tally[] {
   const list = [...(state.tallies.get(name) ?? []), tally].slice(-tallyLength(name, routine));
   state.tallies.set(name, list);
   return list;
@@ -202,13 +207,36 @@ export function meetsGate(run: Pick<GateRun, 'right' | 'wrong' | 'times'>, gate:
   return gate.medianSeconds === undefined || median(run.times) < gate.medianSeconds * 1000;
 }
 
+/**
+ * A gated drill as it stands once the run in hand is counted. Until the drill
+ * has passed, a run that meets the gate adds its day. Once it has passed, a
+ * run is a check: missing the gate there makes the drill slip, and it stays
+ * slipped until it has met the gate on the routine's number of days.
+ */
+export function settled(drill: GatedDrill, key: string, routine: Routine): GatedDrill {
+  const next: GatedDrill = { passed: [...drill.passed], ...(drill.checked === undefined ? {} : { checked: drill.checked }), ...(drill.slip ? { slip: [...drill.slip] } : {}) };
+  const gate = gateOf(key, routine);
+  const { run } = drill;
+  if (!run || !gate || !run.complete) return next;
+  const met = meetsGate(run, gate);
+  if (next.passed.length < gate.days) {
+    if (met && !next.passed.includes(run.day)) next.passed.push(run.day);
+    return next;
+  }
+  next.checked = run.day;
+  if (!next.slip) {
+    if (!met) next.slip = [];
+  } else if (met) {
+    if (!next.slip.includes(run.day)) next.slip.push(run.day);
+    if (next.slip.length >= routine.vision.slipped_pass_days) delete next.slip;
+  }
+  return next;
+}
+
 /** The days on which a drill met its gate, the day in progress included once its run is complete. */
 export function daysPassed(state: TrainingState, key: string, routine: Routine): string[] {
   const drill = state.gated.get(key);
-  const gate = gateOf(key, routine);
-  if (!drill || !gate) return [];
-  const { run } = drill;
-  return run && run.complete && !drill.passed.includes(run.day) && meetsGate(run, gate) ? [...drill.passed, run.day] : drill.passed;
+  return drill ? settled(drill, key, routine).passed : [];
 }
 
 /** Whether a drill has met its gate on as many days as it asks for. */
@@ -217,150 +245,10 @@ export function hasPassed(state: TrainingState, key: string, routine: Routine): 
   return gate !== undefined && daysPassed(state, key, routine).length >= gate.days;
 }
 
-/** Closes the run of an earlier day: it counts if it met the gate. */
-function settle(drill: GatedDrill, key: string, routine: Routine): void {
-  const gate = gateOf(key, routine);
-  const { run } = drill;
-  if (run && gate && run.complete && !drill.passed.includes(run.day) && meetsGate(run, gate)) drill.passed.push(run.day);
-  delete drill.run;
-}
-
-// Applying the record's lines
-
-const seenBy = (state: TrainingState, device: string, time: string): void => {
-  if (time > (state.through.get(device) ?? '')) state.through.set(device, time);
-};
-
-/** When the first line of a later day arrives, the day before it is over: what it left undone is noted for the backlog guard. */
-function turnDay(state: TrainingState, day: string, rules: Rules): void {
-  if (day <= state.day) return;
-  if (state.day !== '') {
-    const left: Record<string, number> = {};
-    for (const drill of GUARDED_DRILLS) left[drill] = 0;
-    for (const item of state.items.values()) {
-      if (item.due !== undefined && item.due <= state.day && item.drill in left) left[item.drill]! += 1;
-    }
-    state.dayEnds = [...state.dayEnds, { day: state.day, left }].slice(-rules.routine.guards.backlog.unfinished_days);
-  }
-  state.day = day;
-}
-
-/** `retry` is the ungraded second try, `extra` a fresh ending position, `practice` never reaches the record. */
-const GRADED_KINDS = new Set(['new', 'review', 'test', 'probe']);
-
-export function applyAttempt(state: TrainingState, line: AttemptLine, rules: Rules): void {
-  seenBy(state, line.device, line.time);
-  turnDay(state, line.day, rules);
-  const drill = drillOfSet(line.set);
-  if (!drill || !GRADED_KINDS.has(line.kind) || line.result === 'skipped') return;
-
-  const known = state.items.get(line.item);
-  // A position is graded once a day: a second line, from another device that held the session too, counts like a retry.
-  // A line older than the position's latest one was counted before.
-  if (known && known.last >= line.day) return;
-  const item: ItemState = known ?? { drill, set: line.set, first: line.day, last: line.day, seen: 0, streak: 0, result: '', grade: '' };
-  item.set = line.set;
-  item.last = line.day;
-  item.seen += 1;
-  item.result = line.result;
-  item.grade = line.grade;
-  state.items.set(line.item, item);
-
-  if (drill === 'calc') {
-    const calculated = line.result === 'calculated';
-    item.streak = calculated ? item.streak + 1 : 0;
-    if (calculated) {
-      item.done = true;
-      delete item.due;
-    } else {
-      delete item.done;
-      item.due = addDays(line.day, rules.routine.calc.return_after_days);
-    }
-    if (line.kind === 'new') count(state, newCalc(line.set), { day: line.day, ok: calculated }, rules.routine);
-    return;
-  }
-
-  const grade = isGrade(line.grade) ? line.grade : 'again';
-  const inTime = grade === 'good' || grade === 'easy';
-  item.streak = inTime ? item.streak + 1 : 0;
-
-  const theme = themeOfSet(line.set);
-  // A puzzle solved first try within its target is retired; a missed or slow one goes on the schedule.
-  if (theme !== undefined && inTime && (known === undefined || known.retired === true)) {
-    item.retired = true;
-    delete item.due;
-    delete item.card;
-  } else {
-    delete item.retired;
-    const next = rules.scheduler.next(item.card, grade, line.time, line.day);
-    item.card = next.card;
-    item.due = next.due;
-  }
-
-  if (line.kind === 'new' && drill === 'mates1') {
-    const tallies = count(state, NEW_MATES, { day: line.day, ok: line.result === 'right' }, rules.routine);
-    const limits = rules.routine.mates1.new_per_day;
-    const now = share(tallies, rules.routine.tactics.start.last);
-    if (now.results >= limits.normal && now.share >= limits.raise_at) state.mates1Raised = true;
-    else if (now.share < limits.drop_below) state.mates1Raised = false;
-  }
-  if (line.kind === 'new' && theme !== undefined) count(state, newTheme(theme), { day: line.day, ok: inTime }, rules.routine);
-}
-
-/** The key of a gated drill for a line of the Vision record. */
-export const gatedKey = (line: Pick<VisionLine, 'drill' | 'side'>): string => (line.side === '' ? line.drill : `${line.drill}:${line.side}`);
-
-export function applyVision(state: TrainingState, line: VisionLine, rules: Rules): void {
-  seenBy(state, line.device, line.time);
-  turnDay(state, line.day, rules);
-  if (line.gate !== '1') return;
-  const key = gatedKey(line);
-  const drill = state.gated.get(key) ?? { passed: [] };
-  state.gated.set(key, drill);
-  if (drill.run && drill.run.day !== line.day) settle(drill, key, rules.routine);
-  // A Vision run is written when it is over, so its lines are a whole run. A day of knight routes is whole once its block ended by itself.
-  drill.run ??= { day: line.day, right: 0, wrong: 0, times: [], complete: line.drill !== 'knight' };
-  if (line.ok === '1') drill.run.right += 1;
-  else drill.run.wrong += 1;
-  drill.run.times.push(Number(line.ms));
-}
-
-/** A session line changes one thing in the state: a day's knight routes count toward the gate once their block ended by itself. */
-export function applySession(state: TrainingState, line: SessionLine, _rules: Rules): void {
-  if (line.block === 'knight' && ['time', 'count', 'empty'].includes(line.ended_by)) {
-    const run = state.gated.get('knight')?.run;
-    if (run && run.day === line.day) run.complete = true;
-  }
-}
-
-/**
- * The state that follows from these lines alone. Each list is in time order
- * already. `onDayEnd` is told when the last line of a training day was
- * applied, with the state as it stood then.
- */
-export function replay(
-  lines: { attempts: readonly AttemptLine[]; vision: readonly VisionLine[]; sessions: readonly SessionLine[] },
-  rules: Rules,
-  onDayEnd?: (day: string, state: TrainingState) => void,
-  from: TrainingState = emptyState(),
-): TrainingState {
-  const state = from;
-  const all: { time: string; day: string; apply: () => void }[] = [
-    ...lines.attempts.map((line) => ({ time: line.time, day: line.day, apply: () => applyAttempt(state, line, rules) })),
-    ...lines.vision.map((line) => ({ time: line.time, day: line.day, apply: () => applyVision(state, line, rules) })),
-    ...lines.sessions.map((line) => ({ time: line.ended || line.started, day: line.day, apply: () => applySession(state, line, rules) })),
-  ];
-  all.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
-  let day = '';
-  for (const line of all) {
-    if (line.day > day) {
-      if (day !== '') onDayEnd?.(day, state);
-      day = line.day;
-    }
-    line.apply();
-  }
-  if (day !== '') onDayEnd?.(day, state);
-  return state;
+/** Whether a passed drill missed its gate at a check and has not made up for it yet. */
+export function hasSlipped(state: TrainingState, key: string, routine: Routine): boolean {
+  const drill = state.gated.get(key);
+  return drill !== undefined && settled(drill, key, routine).slip !== undefined;
 }
 
 // Reading the state

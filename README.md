@@ -6,15 +6,16 @@ The app holds logic and looks only. Positions, the routine's numbers and the tra
 
 ## What is built
 
-Stages 1 to 4 of the plan:
+Stages 1 to 5 of the plan:
 
 - the app shell: five destinations, a layout for phone, tablet and PC, and the board with the Merida pieces;
-- the `training` command with `check`, `add`, `fix` and `rebuild`, for looking after the data repo;
+- the `training` command with `check`, `add`, `fix`, `import` and `rebuild`, for looking after the data repo;
 - the format of the data repo's config files and position sets, with a made-up example in [sample-data/](sample-data);
 - the data store: the connect screen, reading with a copy kept on the device, the queue of changes waiting to be pushed, and the Sets screen;
 - the day-one drills, each writing to the record: Vision level 1 (Find square, Name square, Square colours), Knight routes, Mates in 1, Tactics for own-game positions, Calculation at mate in 2 with the line editor and the mate solver, and the five elementary mates against the Lichess tablebase with fresh extra positions;
 - review dates by the FSRS method, and reviews shown colour-swapped or mirrored;
 - the session: the day planned from the block limits for any day length, block clocks, pause and resuming on another device, the limits table in Settings, the recall and backlog guards, consolidation sessions with the mixed test and the cycle review, and the checkpoint under `state/` with Rebuild;
+- the later levels: Vision levels 2 to 4 (Lines, Reach, Hidden knight routes) with checks of passed drills and the retirement of the Knight routes block; tactics themes with Learn, Mix and Maintain, probes, fading, and puzzle ratings by the Glicko-2 method; Calculation at mate in 3, and win-material blocks judged by the Stockfish engine, which runs in the browser;
 - an installable app that works offline and updates itself at its next start.
 
 ## Setting up
@@ -49,6 +50,7 @@ Every push to `master` is tested, built and published to GitHub Pages by [.githu
 | `training check` | Reports every problem in the config and the position sets, and says when the checkpoint and the record disagree. Changes nothing |
 | `training add <set> <file.pgn>` | Checks the records of a PGN file and, if all pass, stamps their Ids and writes them into a set file |
 | `training fix` | Tidies set files edited by hand: missing Ids, tag order, `SetUp "1"`, records in the wrong rating range |
+| `training import <set> --rating <low>-<high> --count <n>` | Takes puzzles from the Lichess puzzle database, by theme and rating, and adds them to a rated set: `tactics/<theme>`, `win-material` or `benchmark`. The database is downloaded once, about 310 MB, into `.cache/` |
 | `training rebuild` | Replays the whole record under `log/` and rewrites the checkpoint under `state/` |
 
 `training help` lists the options. To try it without a data repo:
@@ -63,7 +65,7 @@ training check --data sample-data
 | --- | --- |
 | `src/core/` | The rules as plain TypeScript, with no screen or browser in them: set files, Ids, the mate solver, config, the record's files, the data store with its providers, the review schedule, the state worked out from the record, and what each drill asks and how it is graded. Used by both the app and the command, and covered by the tests |
 | `src/app/` | The app's screens (React), and what only a browser has: its storage and the background reader of set files |
-| `public/` | The installed app's icons |
+| `public/` | The installed app's icons. The engine's files are copied into `public/engine/` from the `stockfish` package when the app is served or built, and are not kept in git |
 | `src/training/` | The `training` command |
 | `sample-data/` | A small made-up data store, laid out like the real one, that the tests run against |
 | `scripts/`, `bin/` | The environment scripts and the `training` launchers |
@@ -79,4 +81,5 @@ The app includes work by others:
 | [Chessground](https://github.com/lichess-org/chessground), the board | Lichess | GPL-3.0-or-later |
 | [chessops](https://github.com/niklasf/chessops), the rules of chess | Niklas Fiekas | GPL-3.0-or-later |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs), the review schedule | Open Spaced Repetition | MIT |
+| [Stockfish.js](https://github.com/nmrugg/stockfish.js), the Stockfish engine built for browsers | The Stockfish developers; built by Nathan Rugg | GPL-3.0 |
 | Merida pieces (`src/app/assets/piece/merida/`), as shipped by Lichess | Armando Hernandez Marroquin | GPL-2.0-or-later |

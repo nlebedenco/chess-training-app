@@ -1,4 +1,6 @@
 import { execSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -24,6 +26,8 @@ function commit(): string {
 function contentPolicy(): Plugin {
   const policy = [
     "default-src 'self'",
+    // The engine is WebAssembly, which a page may compile only when its policy says so.
+    "script-src 'self' 'wasm-unsafe-eval'",
     "connect-src 'self' https://api.github.com https://tablebase.lichess.ovh",
     "img-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
@@ -39,6 +43,33 @@ function contentPolicy(): Plugin {
   };
 }
 
+/**
+ * The engine's files are taken from the stockfish package and served from
+ * engine/, next to the app: the small single-threaded build, which needs no
+ * special headers. The copy is made when the app is served or built and is
+ * not kept in git.
+ */
+function engineFiles(): Plugin {
+  const files = ['stockfish-19-lite-single.js', 'stockfish-19-lite-single.wasm'];
+  const copy = () => {
+    const from = join(import.meta.dirname, 'node_modules/stockfish/bin');
+    const to = join(import.meta.dirname, 'public/engine');
+    mkdirSync(to, { recursive: true });
+    for (const file of files) {
+      const source = join(from, file);
+      const target = join(to, file);
+      if (!existsSync(target) || statSync(target).size !== statSync(source).size) copyFileSync(source, target);
+    }
+  };
+  // Done while the config is read: the development server lists the public files once, when it starts.
+  return {
+    name: 'engine-files',
+    config() {
+      copy();
+    },
+  };
+}
+
 const build = commit();
 
 export default defineConfig({
@@ -47,6 +78,7 @@ export default defineConfig({
   plugins: [
     react(),
     contentPolicy(),
+    engineFiles(),
     VitePWA({
       // A new version is taken up only when the app says so: never in the middle of a session.
       registerType: 'prompt',

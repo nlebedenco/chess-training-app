@@ -135,6 +135,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
             <p className="prompt">
               {sideName(turn)} to move{retry ? ' · second try, not graded' : ''}
             </p>
+            {item.label && <p className="muted">Theme: {item.label}</p>}
             <p className="clock digits">{seconds(elapsed)}</p>
             <div className="actions">
               <button type="button" className="quiet" onClick={() => answer('unknown')} disabled={waiting}>
