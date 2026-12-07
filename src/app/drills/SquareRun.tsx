@@ -34,9 +34,9 @@ export interface SquareRunProps {
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const RANKS = ['1', '2', '3', '4', '5', '6', '7', '8'];
-/** How long a tapped square stays marked. */
+/** How long a square that was tapped rightly stays marked. */
 const TAPPED_MS = 500;
-/** How long a square that was named by mistake stays marked. */
+/** How long a square that was tapped or named by mistake stays marked. */
 const MISSED_MS = 3000;
 
 export function SquareRun({ run, seconds, number, gate, weights, random, head, onAnswer, onDone }: SquareRunProps) {
@@ -49,9 +49,9 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const [note, setNote] = useState<string>();
   /** Squares marked for a moment after an answer. */
   const [flash, setFlash] = useState<{ marks: Map<Key, string>; ms: number }>();
-  // Name square: a wrong name is a miss, and the right one is wanted before the next square comes.
+  // Find square and Name square: a wrong answer is a miss, and the right one is wanted before the next square comes.
   const correcting = useRef(false);
-  const { settings, changeSettings } = useStore();
+  const { settings } = useStore();
   const voice = settings.voice && canSpeak();
   const started = useRef(performance.now());
   const shown = useRef(performance.now());
@@ -95,16 +95,22 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
     if (over.current) return;
     const square = question.current!;
     const name = makeSquare(square);
+    /** Marks a wrong answer and says what it was; the square asked stays. */
+    const missed = () => {
+      setNote(run.drill === 'find' ? `That is ${given}, not ${name}` : `This is ${name} not ${given}`);
+      setFlash({ marks: new Map([[given as Key, run.drill === 'find' ? 'wrong' : 'missed']]), ms: MISSED_MS });
+      setFile(undefined);
+    };
+    /** Find square: a tap on the square asked shows green for a moment. */
+    const found = () => setFlash(run.drill === 'find' ? { marks: new Map([[name, 'right']]), ms: TAPPED_MS } : undefined);
     if (correcting.current) {
-      // The miss is counted already: only the right name moves on.
+      // The miss is counted already: only the right answer moves on.
       if (given === name) {
         setNote(undefined);
-        setFlash(undefined);
+        found();
         advance(square);
       } else {
-        setNote(`This is ${name} not ${given}`);
-        setFlash({ marks: new Map([[given as Key, 'missed']]), ms: MISSED_MS });
-        setFile(undefined);
+        missed();
       }
       return;
     }
@@ -123,20 +129,13 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
     };
     answers.current.push(fields);
     onAnswer?.(fields);
-    if (run.drill === 'name' && !ok) {
+    if (run.drill !== 'colors' && !ok) {
       correcting.current = true;
-      setNote(`This is ${name} not ${given}`);
-      setFlash({ marks: new Map([[given as Key, 'missed']]), ms: MISSED_MS });
-      setFile(undefined);
+      missed();
       return;
     }
-    if (run.drill === 'find') {
-      // Every tap shows where it landed: green when right, red beside the square that was asked when not.
-      const marks = new Map<Key, string>([[name, 'right']]);
-      if (!ok) marks.set(given as Key, 'wrong');
-      setFlash({ marks, ms: TAPPED_MS });
-    }
-    setNote(ok ? undefined : run.drill === 'find' ? `${name} was asked, ${given} tapped` : `${name} is ${right}, not ${given}`);
+    found();
+    setNote(ok ? undefined : `${name} is ${right}, not ${given}`);
     advance(square);
   };
 
@@ -161,19 +160,9 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const status = (
     <section className="panel">
       <h2>{RUN_NAMES[runKey(run)]}</h2>
-      {seconds !== undefined && (left > 0 ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up: this one is the last.</p>)}
+      {seconds !== undefined && (left > 0 ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
       {gate && <p className="muted small">Counts toward the gate.</p>}
       {note && <p className="verdict-wrong">{note}</p>}
-      {run.drill === 'find' && canSpeak() && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={voice}
-            onChange={(event) => changeSettings({ ...settings, voice: event.target.checked })}
-          />
-          <span>Say the square aloud</span>
-        </label>
-      )}
     </section>
   );
 

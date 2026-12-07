@@ -9,6 +9,7 @@ import type { StoredPosition } from '../../core/sets/readSet.ts';
 import { solutionText, startOf } from '../../core/sets/solution.ts';
 import { Board } from '../Board.tsx';
 import { Stage } from '../drills/shared.tsx';
+import { useMoveText } from '../moveText.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 
@@ -182,6 +183,7 @@ export function Sets() {
 /** One set file, position by position, on a board. A solution stays hidden until it is asked for. */
 function Browser({ file, onClose }: { file: string; onClose: () => void }) {
   const { store } = useStore();
+  const written = useMoveText();
   const [positions, setPositions] = useState<StoredPosition[]>();
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(false);
@@ -272,7 +274,7 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
           {position.kind === 'ending' ? (
             <p className="muted">An ending has no written solution: it is played against the tablebase.</p>
           ) : shown || opening ? (
-            <p className="moves">{solutionText(position)}</p>
+            <p className="moves">{written(solutionText(position))}</p>
           ) : (
             <p className="muted">The solution is hidden, so that browsing gives nothing away.</p>
           )}

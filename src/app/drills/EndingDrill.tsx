@@ -18,6 +18,7 @@ import type { Tablebase } from '../../core/drills/tablebase.ts';
 import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
 import type { Key } from '../Board.tsx';
+import { useMoveText } from '../moveText.ts';
 import { PlayBoard, Stage, keysOf, seconds, sideName, useKeys } from './shared.tsx';
 
 export interface EndingAnswer {
@@ -46,6 +47,7 @@ const RESULT_NAMES: Record<EndingResult, string> = { easy: 'Easy', good: 'Good',
 export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, onNext }: EndingDrillProps) {
   const start = useMemo(() => positionFromFen(item.fen).pos!, [item.fen]);
   const winner = start.turn;
+  const written = useMoveText();
   const [pos, setPos] = useState<Position>(start);
   const [lastMove, setLastMove] = useState<[Key, Key]>();
   const [par, setPar] = useState<number>();
@@ -216,7 +218,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
             </p>
             {line && (
               <>
-                <p className="moves solution">{line.text}</p>
+                <p className="moves solution">{written(line.text)}</p>
                 <div className="actions">
                   <button type="button" className="quiet" onClick={() => step(-1)} disabled={line.at === 0}>
                     Back

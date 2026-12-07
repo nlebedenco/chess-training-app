@@ -20,6 +20,7 @@ import type { PositionItem } from '../../core/training/queues.ts';
 import { Board } from '../Board.tsx';
 import type { DrawShape, Key } from '../Board.tsx';
 import { useReplay } from './replay.ts';
+import { useMoveText } from '../moveText.ts';
 import { PlayBoard, Stage, clockText, keysOf, sideName, useKeys, useTick } from './shared.tsx';
 
 export interface CalcAnswer {
@@ -112,6 +113,7 @@ const PIECES: [Role, string][] = [
 
 export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAnswer, onNext }: CalcDrillProps) {
   const { position } = item;
+  const written = useMoveText();
   const start = useMemo(() => startOf(position), [position]);
   // Win material: the puzzle's own line of your move, the reply and your second move.
   const puzzle = useMemo((): MaterialLine | undefined => {
@@ -298,7 +300,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     return (
       <>
         <button type="button" className={`slot${sameSlot(slot, moveSlot) ? ' active' : ''}`} onClick={() => choose(moveSlot)}>
-          {node?.move ? moveText(where, node.move) : 'tap two squares'}
+          {node?.move ? written(moveText(where, node.move)) : 'tap two squares'}
         </button>
         {depth > 1 && node?.move && (
           <ul className="lines">
@@ -313,7 +315,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             </li>
             {node.specific.map((entry, index) => (
               <li key={`${entry.reply.from}-${entry.reply.to}`}>
-                <span className="line-lead">…{moveText(after, entry.reply)}</span>
+                <span className="line-lead">…{written(moveText(after, entry.reply))}</span>
                 {lines([...path, index], depth - 1)}
                 <button type="button" className="quiet tiny" onClick={() => remove(path, index)} aria-label="Remove this line">
                   ×
@@ -322,7 +324,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             ))}
             <li>
               <button type="button" className={`slot${sameSlot(slot, replySlot) ? ' active' : ''}`} onClick={() => choose(replySlot)}>
-                {sameSlot(slot, replySlot) && reply ? `…${moveText(after, reply)}: now your answer` : '+ a line for one reply'}
+                {sameSlot(slot, replySlot) && reply ? `…${written(moveText(after, reply))}: now your answer` : '+ a line for one reply'}
               </button>
             </li>
           </ul>
@@ -425,7 +427,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       {phase === 'find' && task && found && check && !check.missed && (
         <section className="panel">
           <p>
-            After <span className="moves">{task.path.join(' ')}</span>{' '}
+            After <span className="moves">{written(task.path.join(' '))}</span>{' '}
             {material ? `nothing you wrote keeps the advantage. ${sideName(turn)} to move.` : `nothing you wrote mates. ${sideName(turn)} to move and mate in ${found.moves}.`}
             {judging && ' The engine is judging your move…'}
           </p>
@@ -436,8 +438,8 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       )}
       {phase === 'solution' && result && (
         <section className="panel">
-          <p>{explain(result, check, moves, material !== undefined)}</p>
-          <p className="moves solution">{solutionText(position)}</p>
+          <p>{written(explain(result, check, moves, material !== undefined))}</p>
+          <p className="moves solution">{written(solutionText(position))}</p>
           <p className="muted">{replay.done ? 'Played through.' : 'Play the full solution on the board.'}</p>
           <div className="actions">
             <button type="button" onClick={onNext} disabled={!replay.done}>

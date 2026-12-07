@@ -14,6 +14,7 @@ import type { BoardLine, ReachQuestion, VisionRun } from '../../core/drills/visi
 import type { VisionFields } from '../../core/training/training.ts';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Key } from '../Board.tsx';
+import { useMoveText } from '../moveText.ts';
 import { Stage, clockText, useKeys, useTick } from './shared.tsx';
 
 export interface ItemRunProps {
@@ -51,6 +52,7 @@ const askedOf = (item: Item): string =>
 
 export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, pieces, minJumps, random, head, onAnswer, onDone }: ItemRunProps) {
   const lines = useRef<BoardLine[] | undefined>(undefined);
+  const written = useMoveText();
   const make = (previous?: string): Item => {
     if (run.drill === 'reach') return { type: 'reach', question: makeReach(random, pieces) };
     if (run.drill === 'hidden-knight') return { type: 'route', route: randomRoute(random, minJumps) };
@@ -187,7 +189,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const status = (
     <section className="panel">
       <h2>{RUN_NAMES[runKey(run)]}</h2>
-      {seconds !== undefined && (left > 0 ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up: this one is the last.</p>)}
+      {seconds !== undefined && (left > 0 ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
       {gate && <p className="muted small">Counts toward the gate.</p>}
       {note && <p className="verdict-wrong">{note}</p>}
     </section>
@@ -221,10 +223,10 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
         {head}
         <section className="panel piece-list">
           <p>
-            <span className="line-lead">White</span> <span className="moves">{question.white}</span>
+            <span className="line-lead">White</span> <span className="moves">{written(question.white)}</span>
           </p>
           <p>
-            <span className="line-lead">Black</span> <span className="moves">{question.black}</span>
+            <span className="line-lead">Black</span> <span className="moves">{written(question.black)}</span>
           </p>
           <p className="prompt">{question.question}</p>
         </section>

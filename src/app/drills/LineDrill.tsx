@@ -10,6 +10,7 @@ import type { Answer } from '../../core/drills/grading.ts';
 import { acceptsMove, mainLine, solutionText, startOf } from '../../core/sets/solution.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
 import type { Key } from '../Board.tsx';
+import { useMoveText } from '../moveText.ts';
 import { PlayBoard, Stage, keysOf, keysOfText, seconds, sideName, useKeys, useTick } from './shared.tsx';
 
 export interface LineAnswer {
@@ -38,6 +39,7 @@ const REPLY_MS = 350;
 
 export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineDrillProps) {
   const { position } = item;
+  const written = useMoveText();
   const line = useMemo(() => mainLine(position), [position]);
   const start = useMemo(() => startOf(position), [position]);
   const [phase, setPhase] = useState<'solve' | 'right' | 'missed' | 'replay' | 'replayed'>('solve');
@@ -171,7 +173,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
             {outcome.shown && <p className="muted">{outcome.shown}</p>}
             {(phase === 'replay' || phase === 'replayed') && (
               <>
-                <p className="moves solution">{solutionText(position)}</p>
+                <p className="moves solution">{written(solutionText(position))}</p>
                 <p className="muted">{phase === 'replay' ? 'Play the solution once on the board.' : 'Played through.'}</p>
               </>
             )}

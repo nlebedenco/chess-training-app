@@ -25,11 +25,13 @@ export interface DeviceSettings {
   dragPieces: boolean;
   /** Whether the squares a picked piece may go to are marked. */
   showLegalMoves: boolean;
+  /** Whether moves are written with the pieces' symbols instead of their English initials. */
+  figurines: boolean;
 }
 
 const CONNECTION = 'chess-training.connection';
 const SETTINGS = 'chess-training.settings';
-const DEFAULTS: DeviceSettings = { backgroundSets: true, voice: false, dragPieces: false, showLegalMoves: false };
+const DEFAULTS: DeviceSettings = { backgroundSets: true, voice: false, dragPieces: false, showLegalMoves: false, figurines: false };
 
 /** The name of the device's database. */
 export const DEVICE_DATABASE = 'chess-training';

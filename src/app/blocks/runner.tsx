@@ -95,7 +95,7 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
 }
 
 /** The line above a drill: the block, its clock, how far it is, and the way out. */
-export function BlockHead({ title, clock, count, controls, runs = false }: { title: string; clock: BlockClock; count?: string | undefined; controls?: ReactNode; /** The block is made of whole timed runs, not of items. */ runs?: boolean }) {
+export function BlockHead({ title, clock, count, controls }: { title: string; clock: BlockClock; count?: string | undefined; controls?: ReactNode }) {
   useTick(500);
   const left = clock.left();
   return (
@@ -105,7 +105,7 @@ export function BlockHead({ title, clock, count, controls, runs = false }: { tit
           <h2>{title}</h2>
           <p className="digits">
             {count !== undefined && `${count} · `}
-            {!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? `${clockText(left)} left` : runs ? 'time is up' : 'time is up: this one is the last'}
+            {!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? `${clockText(left)} left` : 'time is up'}
           </p>
         </div>
         {controls && <div className="block-controls">{controls}</div>}
