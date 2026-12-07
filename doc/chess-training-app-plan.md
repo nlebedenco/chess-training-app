@@ -682,8 +682,9 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 ## 8. Progress, Sets and Practice
 
-**Progress** shows one card per line of the routine's "What to watch" table:
+**Progress** opens with where the routine stands, and then shows one card per line of the routine's "What to watch" table:
 
+- Levels: the Vision level of the routine's seven, the tactics themes opened of all in the waves, the Calculation level of its four, and the ending in hand of the routine's order
 - Training time: active minutes per session against the daily figure, the current cycle against 11.5 hours, sessions done in the cycle, sessions until consolidation
 - Recall on reviews over 30 days against 90%, with its trend, and how the misses split between wrong moves and "I don't know"
 - Positions mastered, by collection, with the change since the last cycle

@@ -11,7 +11,7 @@ import { emptyState, hasPassed, hasSlipped, settled } from '../state/state.ts';
 import type { GatedDrill, TrainingState } from '../state/state.ts';
 import { sampleFiles, seeded } from '../testSupport.ts';
 import type { PlannedRun } from './vision.ts';
-import { VISION_LEVELS, boardLines, itemWeights, knightRetired, lineKey, makeReach, pickWeighted, planVision, runKey, targetSeconds, visionLevel, visionShares } from './vision.ts';
+import { VISION_LEVELS, boardLines, itemWeights, knightRetired, lineKey, makeReach, pickWeighted, planVision, runKey, targetSeconds, visionLevel, visionLevelCount, visionShares } from './vision.ts';
 
 const files = sampleFiles();
 const { routine } = loadConfig({
@@ -34,6 +34,11 @@ function passedState(levels: number, days: (key: string) => GatedDrill = () => (
 const keys = (plan: PlannedRun[]): string[] => plan.map((entry) => `${runKey(entry.run)} ${entry.reason}`);
 
 describe('the Vision levels', () => {
+  it('are counted from the routine, the ones not built yet included', () => {
+    expect(visionLevelCount(routine)).toBe(7);
+    expect(VISION_LEVELS.length).toBeLessThanOrEqual(visionLevelCount(routine));
+  });
+
   it('work on the lowest level with a drill not yet passed', () => {
     expect(visionLevel(emptyState(), routine)).toBe(0);
     expect(visionLevel(passedState(1), routine)).toBe(1);

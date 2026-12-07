@@ -158,7 +158,7 @@ export function Targets({ training }: { training: Training }) {
         </dd>
         <dt>Calculation</dt>
         <dd>
-          Level {calcIndex + 1}, {CALC_NAMES[calc.name] ?? calc.name}.{' '}
+          Level {calcIndex + 1} of {routine.calc.levels.length}, {CALC_NAMES[calc.name] ?? calc.name}.{' '}
           {next
             ? next.hide_board_after_seconds === undefined
               ? `${percent(routine.calc.climb.calculated)} of the last ${routine.calc.climb.last} new positions calculated, on ${days(routine.calc.climb.days)} or more, opens ${CALC_NAMES[next.name] ?? next.name}`

@@ -52,6 +52,10 @@ export const DRILL_NAMES: Record<VisionDrill, string> = {
 
 export const LEVEL_NAMES = ['Squares', 'Lines', 'Reach', 'Hidden knight routes'];
 
+/** How many Vision levels the routine has: the parts of its Vision settings that have a gate of their own. Not all of them are built. */
+export const visionLevelCount = (routine: Routine): number =>
+  Object.values(routine.vision).filter((part) => typeof part === 'object' && part !== null && 'gate' in part).length;
+
 /** The level at which the Knight routes block retires: hidden knight routes, counted from 0. */
 const HIDDEN_KNIGHT_LEVEL = 3;
 

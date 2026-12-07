@@ -3,15 +3,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { RUN_NAMES, VISION_LEVELS, knightRetired, runKey, targetSeconds } from '../../core/drills/vision.ts';
+import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, knightRetired, runKey, targetSeconds, visionLevel, visionLevelCount } from '../../core/drills/vision.ts';
 import type { VisionRun } from '../../core/drills/vision.ts';
 import { LOAD_DRILLS, RATINGS_PATH, calcSplit, drillFigures, masteredByCollection, readRatings, recallTrend, reviewLoad, squareStats, trainingTime, weakness } from '../../core/progress/progress.ts';
 import type { CalcSplit, GameRating, SquareStat } from '../../core/progress/progress.ts';
 import { addDays } from '../../core/record/files.ts';
 import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
 import { planDay } from '../../core/session/plan.ts';
-import { calcLevelIndex, climbGate, tacticsOf } from '../../core/state/levels.ts';
-import { endingsProgress, matesNewPerDay } from '../../core/training/queues.ts';
+import { calcLevelIndex, climbGate, tacticsOf, themeOrder } from '../../core/state/levels.ts';
+import { endingsProgress, matesNewPerDay, themeName } from '../../core/training/queues.ts';
 import type { EndingProgress } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
@@ -128,10 +128,40 @@ function Cards({ training }: { training: Training }) {
   const ratingDue = latestRating !== undefined && addDays(latestRating.date, routine.progress.game_rating_every_months * 30) < today;
   const current = endings?.find((ending) => !ending.passed);
 
+  // Levels
+  const visionNow = visionLevel(state, routine);
+  const themes = tacticsOf(state).themes.length;
+  const endingsPassed = endings?.filter((ending) => ending.passed).length ?? 0;
+
   return (
     <div className="page progress">
       <Head />
       {history.length === 0 && <p className="muted">No sessions recorded yet: the cards fill as you train.</p>}
+
+      <Card title="Levels">
+        <dl className="facts">
+          <dt>Vision</dt>
+          <dd>
+            Level {visionNow + 1} of {visionLevelCount(routine)}, {LEVEL_NAMES[visionNow]}
+          </dd>
+          <dt>Tactics</dt>
+          <dd>{themesOpen ? `${themes} of ${themeOrder(routine).length} themes opened` : 'Own-game positions only: no theme opened yet'}</dd>
+          <dt>Calculation</dt>
+          <dd>
+            Level {calcIndex + 1} of {routine.calc.levels.length}, {CALC_NAMES[level.name] ?? level.name}
+          </dd>
+          <dt>Endings</dt>
+          <dd>
+            {!endings ? (
+              <span className="muted">Reading…</span>
+            ) : current ? (
+              `Ending ${endingsPassed + 1} of ${endings.length}, ${themeName(current.name.replaceAll('-', ' '))}`
+            ) : (
+              `All ${endings.length} passed`
+            )}
+          </dd>
+        </dl>
+      </Card>
 
       <Card title="Training time">
         <p className="figure digits">
@@ -212,7 +242,7 @@ function Cards({ training }: { training: Training }) {
         <p className="figure digits">
           {climb.results === 0 ? '–' : percent(climb.share)}{' '}
           <span className="muted">
-            {climb.results === 0 ? 'no new positions at this level yet' : `of the last ${plural(climb.results, 'new position')} fully calculated`} · level {calcIndex + 1}, {CALC_NAMES[level.name] ?? level.name}
+            {climb.results === 0 ? 'no new positions at this level yet' : `of the last ${plural(climb.results, 'new position')} fully calculated`} · level {calcIndex + 1} of {routine.calc.levels.length}, {CALC_NAMES[level.name] ?? level.name}
           </span>
         </p>
         <Split split={split} />
