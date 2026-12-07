@@ -41,7 +41,7 @@ export interface SessionView {
 const byStart = (lines: readonly SessionLine[]): SessionLine[] => [...lines].sort((a, b) => (a.started < b.started ? -1 : a.started > b.started ? 1 : 0));
 
 /**
- * Calculation's time: its own, plus the minutes Mates in 1 and Tactics left
+ * Calculation's time: its own, plus the minutes Mate in 1 and Tactics left
  * unused whichever way they ended, up to the routine's cap.
  */
 export function calcSeconds(blocks: readonly BlockProgress[], config: Config): number | undefined {

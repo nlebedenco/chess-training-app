@@ -14,9 +14,9 @@ import { SyncStatus } from '../SyncStatus.tsx';
 
 /** The collections in the order the routine meets them, by their folder under sets/. */
 const COLLECTIONS: [folder: string, title: string][] = [
-  ['mates-in-1', 'Mates in 1'],
-  ['mates-in-2', 'Mates in 2'],
-  ['mates-in-3', 'Mates in 3'],
+  ['mates-in-1', 'Mate in 1'],
+  ['mates-in-2', 'Mate in 2'],
+  ['mates-in-3', 'Mate in 3'],
   ['own-games', 'Own games'],
   ['endings', 'Endings'],
   ['tactics', 'Tactics'],

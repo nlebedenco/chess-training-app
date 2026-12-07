@@ -383,7 +383,7 @@ function Cards({ training }: { training: Training }) {
         {notes.length > 0 ? <ul className="guard-notes">{notes}</ul> : <p>No guard is active.</p>}
         <p className="digits">
           <span className="muted">New items today: </span>
-          up to {newMates} mates in 1{themesOpen ? ` · up to ${newPuzzles} theme puzzles` : ''}
+          Mate in 1 up to {newMates}{themesOpen ? ` · theme puzzles up to ${newPuzzles}` : ''}
         </p>
       </Card>
 

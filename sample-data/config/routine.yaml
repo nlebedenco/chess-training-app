@@ -12,7 +12,7 @@ session:
   short_day_drop_below_share: 0.5       # a block that would get less than this share of its minutes is dropped
   counts_after_minutes: 30              # active minutes before a session takes its place in the sequence
   consolidation_every: 6                # every 6th counted session is a consolidation session
-  calculation_max_minutes: 45           # with minutes freed by Mates in 1 and Tactics
+  calculation_max_minutes: 45           # with minutes freed by Mate in 1 and Tactics
   standup_required_after_calc_minutes: 30
 
 grading:                                # mates in 1, tactics, own-game positions

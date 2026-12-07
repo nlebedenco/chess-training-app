@@ -153,7 +153,7 @@ export interface PatternOptions {
   newLimit?: number;
 }
 
-/** Mates in 1: reviews due, then new mates up to today's limit. */
+/** Mate in 1: reviews due, then new mates up to today's limit. */
 export async function matesQueue(training: Training, options: PatternOptions): Promise<PositionItem[]> {
   const routine = training.config!.routine;
   const reviews = await dueQueue(training, 'mates1');

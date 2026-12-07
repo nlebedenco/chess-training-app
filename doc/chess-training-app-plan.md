@@ -201,8 +201,8 @@ Move text is the solution from that position, in normal notation, ending with th
 - A corrected record takes over the place of the one it replaces.
 
 **Per drill.**
-- **Mates in 1.** Any move that mates is accepted, as the routine defines it; the written move is there for you and for `training check`.
-- **Mates in 2 (and 3).** Only the first move matters; the app works out every reply and every mate itself. A fuller line is allowed.
+- **Mate in 1.** Any move that mates is accepted, as the routine defines it; the written move is there for you and for `training check`.
+- **Mate in 2 (and 3).** Only the first move matters; the app works out every reply and every mate itself. A fuller line is allowed.
 - **Tactics and own-game positions.** The whole main line; the app plays the opponent's moves.
 - **Endings.** Position only. Par is not stored: it comes from the tablebase and is written into the log with each attempt. The standard `Result` tag states the task: `1-0` or `0-1` means you play the winning side, `1/2-1/2` means you defend a drawn position. Without it the position is taken as a win for the side to move. `check` asks the tablebase whether each new position really is what its `Result` says.
 - **Win material.** The whole main line, like tactics; the `Rating` is required.
@@ -259,8 +259,8 @@ What a file needs for that:
 
 | Set | How the drill picks new positions | Files | What the app fetches for a block |
 | --- | --- | --- | --- |
-| Mates in 1 | In the set's sequence | One file per collection, named by you: `polgar.pgn` | The set's files, if new or changed |
-| Mates in 2, mates in 3 | In the set's sequence; while you are below the band, the next one in sequence whose first move is a check | One file per collection | The set's files, if new or changed |
+| Mate in 1 | In the set's sequence | One file per collection, named by you: `polgar.pgn` | The set's files, if new or changed |
+| Mate in 2, Mate in 3 | In the set's sequence; while you are below the band, the next one in sequence whose first move is a check | One file per collection | The set's files, if new or changed |
 | Tactics | By theme and by rating near a target; within a rating range, in that file's sequence | A folder per theme, in it one file per range of 100 rating points: `tactics/fork/1200-1299.pgn` | The files of the active themes at the wanted ranges |
 | Benchmark | Within the fixed rating range, in each file's sequence | One file per range of 100 rating points | The files of the chosen ranges |
 | Endings | Each ending's positions in its file's sequence | One small file per ending | The current ending's file |
@@ -314,7 +314,7 @@ session:
   lengths: [150, 120, 90, 60, 30]     # minutes offered at the start of a day
   counts_after_minutes: 30
   consolidation_every: 6
-  calculation_max_minutes: 45         # with minutes freed by Mates in 1 and Tactics
+  calculation_max_minutes: 45         # with minutes freed by Mate in 1 and Tactics
   short_day_priority: [mates1, tactics, calc, endings, vision, knight]
 
 mates1:
@@ -403,11 +403,11 @@ Where it runs:
 ## 4. Sync
 
 - **Device first.** Every answer is written to the device's own storage the moment it is given, then queued for the data store. Nothing is lost if the connection drops or the tab closes.
-- **When it pushes.** After every completed step: each Vision run (Find, Name and Colors from each side), the Knight routes block, and each position in Mates in 1, Tactics, Calculation, Endings and the mixed test. Also at the start and end of each block, on pause, when the app goes to the background, and on a "Sync now" button.
+- **When it pushes.** After every completed step: each Vision run (Find, Name and Colors from each side), the Knight routes block, and each position in Mate in 1, Tactics, Calculation, Endings and the mixed test. Also at the start and end of each block, on pause, when the app goes to the background, and on a "Sync now" button.
 - **Never in the way.** Pushes run in the background and the next position appears at once. If you answer faster than a push completes, the next push carries everything since. If GitHub is unreachable or asks the app to slow down, answers wait on the device and go with the next push.
 - **What a push contains.** The day's attempt or Vision file and, at block boundaries, the month's session file. The checkpoint in `state/` is written once per session, at its end, or at the next start if the session was closed by midnight.
 - **Whose commits.** The token is yours, so by default GitHub would record every commit under your name and email. The app instead names the author itself, which GitHub allows for commits made this way: a name such as `Chess Training (iPad)`, so that the app's commits and your own are told apart at a glance and with `git log --author`. The email with that name belongs to no GitHub account, so the commits show only the app's name: no avatar, no link to your profile, nothing added to your contribution graph. The address ends in `.invalid`, an ending reserved so that it can never be a real mailbox (for example `app@chess-training.invalid`); name and address are set in `config/profile.yaml`. The push itself is still yours: only your token can write to the repo.
-- **Commit messages** say what happened, such as `2026-12-07 #14 Mates in 1: no. 243 miss` or `2026-12-07 #14 Vision: Find, White side, 61 answers`.
+- **Commit messages** say what happened, such as `2026-12-07 #14 Mate in 1: no. 243 miss` or `2026-12-07 #14 Vision: Find, White side, 61 answers`.
 - **When it pulls.** On start, on resuming, when a push is refused because the other device pushed first, and on request from the Sets screen after you push new positions.
 - **Status.** A small indicator in the header: synced, n waiting, offline, or needs a new token.
 - **Two devices.** Meant to be used one at a time. If both wrote, lines from both are kept; nothing is overwritten.
@@ -479,7 +479,7 @@ Phone, portrait: a short reading area on top (the block's line and what is asked
 
 ```
 +--------------------------------+
-| Mates in 1 12/30 07:42 II 38:10|  block, positions done of the maximum, time left, pause, session clock
+| Mate in 1 12/30 07:42 II 38:10|  block, positions done of the maximum, time left, pause, session clock
 | White to move                  |  what is asked; the verdict after the answer
 +--------------------------------+
 |                                |
@@ -498,7 +498,7 @@ Tablet in landscape and PC: a narrow navigation rail on the left, then the readi
 
 ```
 +----+--------------------------+-------------------------------+
-| R  | Mates in 1 7/15  07:42 II|                               |
+| R  | Mate in 1 7/15  07:42 II|                               |
 | P  | White to move            |                               |
 | Pr +--------------------------+                               |
 | S  | 4.2 s                    |        board                  |
@@ -506,7 +506,7 @@ Tablet in landscape and PC: a narrow navigation rail on the left, then the readi
 |    +--------------------------+         window allows)        |
 |    | Session 14               |                               |
 |    | Vision        10/10  ok  |                               |
-| St | > Mates in 1   7/15      |                               |
+| St | > Mate in 1   7/15      |                               |
 |    |   Tactics      0/25      |                               |
 |    |   Break · Calculation …  |                               |
 +----+--------------------------+-------------------------------+
@@ -546,7 +546,7 @@ If the guess is already used by another device in the record, a number is added 
 
 - **Start.** The screen shows what today is (standard or consolidation, session number, reviews due per block, whether any guard is active) and offers the day lengths from the config, 120 preselected. Blocks are scaled or dropped by the routine's rules for other lengths and short days.
 - **Vision by drill.** The day's list, here and beside the board during the session, does not show Vision as one line. It names each drill the Vision block holds today (on day one Find square, Name square and Square colors) with the minutes its runs take. The config keeps one total for the block, because the split is not fixed: a drill that has passed gives its runs to the ones still open, and a new level brings new drills.
-- **Running.** Blocks follow in order. Vision is a fixed number of timed runs. Every other block ends at its time limit or its maximum number of positions, whichever comes first. Time never cuts an item off, in a block or in a Vision run: the item open when the time runs out is still solved or given up, and the block or run ends after it, before the next one. A block with nothing left ends early. Minutes freed by Mates in 1 and Tactics, including minutes left when they stop on their position count, move to Calculation up to the configured cap.
+- **Running.** Blocks follow in order. Vision is a fixed number of timed runs. Every other block ends at its time limit or its maximum number of positions, whichever comes first. Time never cuts an item off, in a block or in a Vision run: the item open when the time runs out is still solved or given up, and the block or run ends after it, before the next one. A block with nothing left ends early. Minutes freed by Mate in 1 and Tactics, including minutes left when they stop on their position count, move to Calculation up to the configured cap.
 - **What counts as a position.** Each position shown for the first time in the block, whether a review or a new one. The ungraded retries of missed positions come after the maximum is reached and do not count toward it, but they do stop at the time limit.
 - **Reviews keep their priority.** Reviews due come first, so the maximum is filled with reviews before any new position; today's limit for new positions still applies inside it.
 - **Block limits in Settings.** A table of the blocks of each session type with two fields each, minutes and maximum positions. A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
@@ -563,7 +563,7 @@ A session can be interrupted on one device and resumed on another the same day. 
 
 - **What a pause is.** Three things pause a session: tapping Pause; the app leaving the foreground (home screen, another app, screen lock, another browser tab); and the app being closed or killed. On the device itself all three are the same: every answer was saved when it was given and the clock is saved every few seconds, so the session is found paused at that moment when the app is next opened.
 - **What reaches the other device.** Only what was pushed. Tapping Pause pushes and shows when it is done, so it is the reliable way to hand over. Because the app pushes after every completed step, a session interrupted in any way has already sent everything up to the last finished step, provided the device was online. When the app leaves the foreground it tries one more push, but iOS may suspend it first. When the app is killed from the app switcher, iOS gives it no dependable moment to send anything; at worst the step just finished stays on that device until the app is opened there again.
-- **How.** Pause on the first device; pausing pushes at once. Open the app on the second: it pulls, shows "Session 14, paused in Mates in 1 on iPad at 18:40", and offers Continue here.
+- **How.** Pause on the first device; pausing pushes at once. Open the app on the second: it pulls, shows "Session 14, paused in Mate in 1 on iPad at 18:40", and offers Continue here.
 - **What carries over.** The session number and type, the day length chosen, the block you are in, minutes used and positions done in every block, the session clock, the misses still waiting for their ungraded retry, and minutes already freed for Calculation.
 - **What does not.** Whatever was unfinished when you paused starts again: a position being solved returns to the queue, Calculation lines not yet committed are lost, an ending in play restarts with no grade, a Vision run restarts.
 - **First device still open.** If the first device shows an open sitting with no pause (left running, or it lost its connection), the second says so and asks before taking over. When the first device next syncs it sees the later sitting, closes its own as moved, and stops.
@@ -583,7 +583,7 @@ One device holds the session at a time: the one whose sitting is the latest in t
 
 Each drill is one component used by both the session and Practice; Practice simply switches recording off.
 
-**"I don't know."** Every position drill (Knight routes, Mates in 1, Tactics, Calculation, Endings, the mixed test) has this button, so that you never have to guess. It is a miss, as the routine treats a solution looked at, and is recorded as `unknown` so that honest blanks and wrong moves can be told apart. What follows is the same as after a wrong move: the solution is shown, you play it once, and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
+**"I don't know."** Every position drill (Knight routes, Mate in 1, Tactics, Calculation, Endings, the mixed test) has this button, so that you never have to guess. It is a miss, as the routine treats a solution looked at, and is recorded as `unknown` so that honest blanks and wrong moves can be told apart. What follows is the same as after a wrong move: the solution is shown, you play it once, and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
 
 **Vision, level 1.** Five 2-minute runs.
 - *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if the device's "Say the square aloud" option is on; tap the square. Every tap is marked for a moment: green on the square asked, and red on the one tapped when it was another.
@@ -594,7 +594,7 @@ Each drill is one component used by both the session and Practice; Practice simp
 
 **Knight routes.** A white knight stands on the start square and the target square has a green contour; both are also named. Tap each square the knight jumps to, in order; each tap gets its number (1, 2, 3, …). The app checks each jump is legal and the route is shortest, and records the time. After a miss one shortest route is shown, all its numbers at once, and you play it once by tapping its squares in order. After the gate is met, only routes of 4 or more jumps are set.
 
-**Mates in 1.** Reviews due today first (oldest first, unlabeled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. Each graded answer sets the next review date.
+**Mate in 1.** Reviews due today first (oldest first, unlabeled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. Each graded answer sets the next review date.
 
 **Tactics.** Same mechanics over whole lines; the app plays the opponent's moves, one wrong move is a miss, the clock stops on your last move. Until the tactics gate opens the block holds only own-game positions, and its spare minutes go to Calculation. From then on it also runs the themes as the routine sets them out: Learn, Mix and Maintain, probes and fading, with your puzzle rating and each theme's rating worked out by the Glicko-2 method.
 
@@ -697,7 +697,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 **Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and the findings of `training check`. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask.
 
-**Practice** is a selection screen with one tile per drill, under four headings. Vision: Find square, Name square, Square colors, each later Vision drill already opened, and Knight routes (a block of its own in the routine; here it stands with the other board-vision drills). Patterns: Mates in 1 and Tactics. Calculation: each level already opened. Endings: every elementary mate of the routine's order, open from the first day whatever the routine has reached. A heading with nothing opened yet shows one grayed-out tile, so that every drill of the routine can be seen from the first day.
+**Practice** is a selection screen with one tile per drill, under four headings. Vision: Find square, Name square, Square colors, each later Vision drill already opened, and Knight routes (a block of its own in the routine; here it stands with the other board-vision drills). Patterns: Mate in 1 and Tactics. Calculation: each level already opened. Endings: every elementary mate of the routine's order, open from the first day whatever the routine has reached. A heading with nothing opened yet shows one grayed-out tile, so that every drill of the routine can be seen from the first day.
 
 A tile opens the drill's own screen, which holds its options and Start: a duration, a count or no limit at all (a run without a limit goes on until you stop it), the side at the bottom for the drills trained from both sides, and for positions the collection or theme. Once the drill starts, the options give way to it. When the run is over the same screen shows its summary above the options, ready to start again; the summary is dropped when you leave. On a wide screen the board is in its place the whole time; on a phone it appears when the drill starts. Set positions come only from those the routine has already shown you, so that Practice never spoils a first try. The endings need none: each practice position is new, a random placement of the ending's pieces that is won and among the hardest, made the way the routine makes its fresh extras, with either side as the winner, so there is no end to them. The pieces are read from the ending's name in the config (`two-rooks`, `bishop-knight`), so no set file is needed. Nothing is recorded.
 
@@ -774,7 +774,7 @@ Counted in sessions from your first one, for someone who passes every gate at th
 
 | Earliest session | What can open | What sets the minimum |
 | --- | --- | --- |
-| 1 | Vision level 1, Knight routes, Mates in 1, own-game positions, Calculation at mate in 2, the first ending | |
+| 1 | Vision level 1, Knight routes, Mate in 1, own-game positions, Calculation at mate in 2, the first ending | |
 | 2 | Flipped and mirrored repeats | The first reviews fall due |
 | 4, 7, 10 | Vision levels 2, 3 and 4; level 4 retires the Knight routes block | Each level is passed on 3 separate days |
 | 6 | Consolidation: mixed test, cycle review, checks of passed Vision drills | Every 6th session |
@@ -793,7 +793,7 @@ Almost everything can open within the first four weeks, so there is no small cor
 
 1. **Foundations.** License changed to GPL-3.0-or-later; project set up with tests and automatic publishing (the Python environment with nodeenv and its `env` scripts are already in place); app shell, navigation and the board with Merida pieces; the `training` command with `check`, `add` and `fix`, and the data repo's Action; the data repo's config files and README; a few made-up positions per drill as test material in the app repo.
 2. **Data store.** The connect screen (provider, repo, token, device label) behind a provider interface with GitHub as its one implementation, reading with the device cache, the write queue and sync, the Sets screen, app updates and the data format number.
-3. **Day-one drills.** Vision level 1, Knight routes, Mates in 1, Tactics for own-game positions, Calculation at mate in 2 with the line editor and mate solver, the five elementary mates with the tablebase and fresh extras, flipped and mirrored repeats; all writing to the record.
+3. **Day-one drills.** Vision level 1, Knight routes, Mate in 1, Tactics for own-game positions, Calculation at mate in 2 with the line editor and mate solver, the five elementary mates with the tablebase and fresh extras, flipped and mirrored repeats; all writing to the record.
 4. **Session.** Day planner, clocks and pause, block limits by time and by positions with their Settings table, day lengths and short days, scheduling, guards, gates, consolidation with the mixed test and cycle review, resuming on another device.
 5. **Levels that can open by session 12.** Vision levels 2 to 4 and the retirement of the Knight routes block; tactics themes with Learn, Mix and Maintain, probes, fading, your puzzle rating and theme ratings, and the `import` command; Calculation at mate in 3; win-material blocks with the engine.
 6. **Progress and Practice.** The dashboard and the Practice screen.
@@ -835,8 +835,8 @@ None of these came from you, except where an item says so. Items 1 to 37 were ac
 About the block limits and "I don't know":
 
 14. **Knight routes.** You said it benefits from a time limit and also that everything outside the Vision block gets both limits. The plan gives it both (5 minutes, 30 routes); leaving its positions field empty in Settings makes it time only.
-15. **Starting maximums.** Only the 30 for Mates in 1 is yours. Tactics 25, Calculation 10, Endings 10, Knight routes 30, and the consolidation figures are my proposals, sized so that the time limit and the maximum are reached at about the same moment at the routine's target pace.
-16. **Maximum against new positions.** With a maximum of 30 in Mates in 1, a day with 20 reviews leaves room for 10 new positions even when the new-position limit is 15 or 30. Raise the maximum if new material should not be squeezed.
+15. **Starting maximums.** Only the 30 for Mate in 1 is yours. Tactics 25, Calculation 10, Endings 10, Knight routes 30, and the consolidation figures are my proposals, sized so that the time limit and the maximum are reached at about the same moment at the routine's target pace.
+16. **Maximum against new positions.** With a maximum of 30 in Mate in 1, a day with 20 reviews leaves room for 10 new positions even when the new-position limit is 15 or 30. Raise the maximum if new material should not be squeezed.
 17. **Retries.** Ungraded retries do not count toward the maximum.
 18. **Other day lengths.** For a 90- or 150-minute day both limits are scaled in proportion; on short days too.
 19. **Backlog guard.** Unchanged: it still estimates review time against the block's minutes. Reviews cut off by the maximum are caught by its other rule, reviews left unfinished 2 days running.
@@ -860,7 +860,7 @@ About the position files:
 31. **One input format, no adapters for PGN.** The tools accept only the format of section 3. The one converter in the project is for Lichess, because it is used for every new batch.
 32. **Tag names stay as in section 3** (`Id`, `Rating`, `Themes`). A file that uses other tag names, or carries Ids that are not version 7, is brought to the format by you before it is handed to `add`: unknown tags are removed or renamed, and `add` gives every record without a valid Id a new one. The records must already be in the order you want.
 33. **Settled: the `training` command is written in this project,** in TypeScript on the app's own code. Nothing from outside the app repo and the data repo is used: no code, tools or files from other projects on your machines.
-34. **Mates in 1 last two to three weeks.** 306 positions at 15 to 30 new ones a day; after that the block is reviews only.
+34. **Mate in 1 lasts two to three weeks.** 306 positions at 15 to 30 new ones a day; after that the block is reviews only.
 35. **No random picks from sets.** Every drill takes new positions in its set's sequence, Calculation included, and the routine document now says so. The check-first rule takes the next check in sequence and leaves the others in place.
 36. **Every tactics position has a rating,** as the routine requires: it chooses puzzles by rating and computes your puzzle and theme ratings from them. A position whose source gives none gets your estimate: `--rating` writes it with a `RatingDeviation` of 350, so the position is chosen like any other and counts about half as much toward your puzzle rating. The benchmark accepts measured ratings only.
 37. **`training` runs from the app repo.** One environment, in the app repo; the command works on the data repo in the current folder, or on the one named with `--data`. The data repo's Action checks out the app repo at a pinned version and runs its `env` script.

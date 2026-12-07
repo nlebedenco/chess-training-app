@@ -76,7 +76,7 @@ export interface PracticeTile {
 
 /**
  * The tiles of the Practice screen: the square drills, the later Vision drills
- * already opened, Knight routes, Mates in 1, Tactics, each Calculation level
+ * already opened, Knight routes, Mate in 1, Tactics, each Calculation level
  * the routine has already opened, and every ending of the routine's order. A drill that is
  * trained from both sides is one tile; the side is chosen on its screen.
  */
@@ -89,7 +89,7 @@ export function practiceTiles(state: TrainingState, routine: Routine): PracticeT
   tiles.push({ key: 'knight', group: 'Vision', name: 'Knight routes', kind: 'knight', sources: [], available: true });
 
   const mates = shownSources(state, 'mates1');
-  tiles.push({ key: 'mates1', group: 'Patterns', name: 'Mates in 1', kind: 'mates1', sources: mates, available: mates.length > 0 });
+  tiles.push({ key: 'mates1', group: 'Patterns', name: 'Mate in 1', kind: 'mates1', sources: mates, available: mates.length > 0 });
   const tactics = shownSources(state, 'tactics');
   tiles.push({ key: 'tactics', group: 'Patterns', name: 'Tactics', kind: 'tactics', sources: tactics, available: tactics.length > 0 });
 

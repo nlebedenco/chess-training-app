@@ -1,4 +1,4 @@
-// Mates in 1 and Tactics: find the move, or the whole line. The clock starts
+// Mate in 1 and Tactics: find the move, or the whole line. The clock starts
 // when the position appears; one wrong move is a miss. After a miss the
 // solution is shown and played once on the board.
 

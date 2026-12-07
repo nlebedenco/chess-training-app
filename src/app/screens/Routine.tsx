@@ -185,7 +185,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
           </p>
         ) : (
           <>
-            <p className="muted">{view.type === 'consolidation' ? 'No new pattern or ending material today: reviews, the mixed test, and a look back at the cycle.' : 'How long is today?'}</p>
+            {view.type === 'consolidation' && <p className="muted">No new pattern or ending material today: reviews, the mixed test, and a look back at the cycle.</p>}
             <div className="choices" role="radiogroup" aria-label="Day length in minutes">
               {routine.session.lengths.map((minutes) => (
                 <button type="button" key={minutes} role="radio" aria-checked={minutes === length} className={minutes === length ? 'chosen' : 'quiet'} onClick={() => setLength(minutes)}>
@@ -238,7 +238,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
           </tbody>
         </table>
         {!finished && view.blocks.some((block) => block.block === 'mates1' && !block.reviewsOnly) && (
-          <p className="muted small">New mates in 1 today: up to {newMates}.</p>
+          <p className="muted small">Mate in 1: up to {newMates} new positions today.</p>
         )}
         {notes.length > 0 && <ul className="guard-notes">{notes}</ul>}
 

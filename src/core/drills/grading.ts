@@ -6,7 +6,7 @@ import type { Grade } from '../schedule/scheduler.ts';
 /** How an attempt on a pattern position ended. `unknown` is "I don't know": a miss, kept apart from a wrong move. */
 export type Answer = 'right' | 'wrong' | 'unknown';
 
-/** Mates in 1, tactics and own-game positions: by the answer and its time against the target. */
+/** Mate in 1, tactics and own-game positions: by the answer and its time against the target. */
 export function gradeTimed(answer: Answer, ms: number, targetSeconds: number, rules: Routine['grading']): Grade {
   if (answer !== 'right') return 'again';
   const target = targetSeconds * 1000;

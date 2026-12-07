@@ -1,4 +1,4 @@
-// Mates in 1 and Tactics: reviews due first, then new positions, then one
+// Mate in 1 and Tactics: reviews due first, then new positions, then one
 // ungraded second try of each position missed today.
 
 import { useRef } from 'react';

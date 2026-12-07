@@ -1,40 +1,102 @@
-// Where the routine stands: the level of each block that grows, and how far
-// its next gate is. Shown under the day's plan, and on the Progress screen.
+// Where the routine stands: for each row of the day's table that grows, its
+// level and how far its next gate is. Shown under the day's plan, and on the
+// Progress screen.
 
-import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, knightRetired, reachPieces, runKey, visionLevel } from '../../core/drills/vision.ts';
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { DRILL_NAMES, LEVEL_NAMES, VISION_LEVELS, knightRetired, reachPieces, runKey, visionLevel } from '../../core/drills/vision.ts';
+import type { VisionDrill, VisionRun } from '../../core/drills/vision.ts';
 import { calcLevelIndex, climbGate, materialDue, ratingBehind, ratingsOf, tacticsGate, tacticsOf, themeGate } from '../../core/state/levels.ts';
 import type { ThemeState } from '../../core/state/levels.ts';
 import { daysPassed, gateOf, hasPassed, hasSlipped, share, newCalc } from '../../core/state/state.ts';
-import { themeName } from '../../core/training/queues.ts';
+import type { Gate } from '../../core/state/state.ts';
+import { endingsProgress, themeName } from '../../core/training/queues.ts';
+import type { EndingProgress } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
+const days = (count: number): string => `${count} ${count === 1 ? 'day' : 'days'}`;
 
 const PHASES: Record<ThemeState['phase'], string> = { learn: 'Learn', refresh: 'refresher', mix: 'Mix', maintain: 'Maintain' };
 export const CALC_NAMES: Record<string, string> = { mate2: 'mate in 2', mate3: 'mate in 3', 'mate2-blindfold': 'mate in 2, blindfold', 'mate3-blindfold': 'mate in 3, blindfold' };
+const SIDES: Record<string, string> = { white: 'White’s side', black: 'Black’s side' };
+
+/** What a day must show to count toward a gate. */
+const gateText = (gate: Gate): string => `a day counts at ${percent(gate.correct)} right${gate.medianSeconds === undefined ? '' : ` with a median under ${gate.medianSeconds} s`}`;
+
+const endingName = (name: string): string => themeName(name.replaceAll('-', ' '));
 
 export function Levels({ training }: { training: Training }) {
   const config = training.config!;
   const { routine } = config;
   const rules = training.replayRules!;
   const state = training.standing;
+  const { revision } = training;
 
+  const [endings, setEndings] = useState<EndingProgress[]>();
+  useEffect(() => {
+    let alive = true;
+    void endingsProgress(training).then((progress) => alive && setEndings(progress));
+    return () => {
+      alive = false;
+    };
+  }, [training, revision]);
+
+  // Vision: the drills of the level in hand, and any earlier one that is back after a missed check.
   const level = visionLevel(state, routine);
-  const drills = VISION_LEVELS[level]!;
-  const allPassed = drills.every((run) => hasPassed(state, runKey(run), routine));
   const slipped = VISION_LEVELS.slice(0, level)
     .flat()
     .filter((run) => hasSlipped(state, runKey(run), routine));
+  const byDrill = new Map<VisionDrill, VisionRun[]>();
+  for (const run of [...slipped, ...VISION_LEVELS[level]!]) byDrill.set(run.drill, [...(byDrill.get(run.drill) ?? []), run]);
+  const allPassed = VISION_LEVELS[level]!.every((run) => hasPassed(state, runKey(run), routine));
+  const nextLevel = LEVEL_NAMES[level + 1];
 
+  /** How far one run is: its days toward the gate, or what became of it. */
+  const standing = (run: VisionRun): string => {
+    const key = runKey(run);
+    const gate = gateOf(key, routine)!;
+    if (hasSlipped(state, key, routine)) return 'back after a missed check';
+    if (hasPassed(state, key, routine)) return 'passed';
+    return `${Math.min(daysPassed(state, key, routine).length, gate.days)} of ${days(gate.days)}`;
+  };
+
+  const visionRows: [string, ReactNode][] = [...byDrill].map(([drill, runs]) => {
+    const open = runs.some((run) => !hasPassed(state, runKey(run), routine) || hasSlipped(state, runKey(run), routine));
+    const parts = runs.map((run) => (run.side === '' ? standing(run) : `${SIDES[run.side]} ${standing(run)}`));
+    if (drill === 'reach') parts.push(`${reachPieces(state, routine)} of ${routine.vision.reach.pieces.max} pieces`);
+    const text = parts.join(' · ');
+    return [
+      DRILL_NAMES[drill],
+      <>
+        {text.charAt(0).toUpperCase() + text.slice(1)}
+        {open && <span className="muted"> · {gateText(gateOf(runKey(runs[0]!), routine)!)}</span>}
+      </>,
+    ];
+  });
+
+  // Mate in 1
+  const mates = routine.mates1.new_per_day;
+  const firstTry = tacticsGate(state, routine);
+  const firstTryNow = firstTry.results === 0 ? 'none shown yet' : `now ${percent(firstTry.share)} over the last ${firstTry.results}`;
+
+  // Tactics
   const tactics = tacticsOf(state);
-  const gate = tacticsGate(state, routine);
   const ratings = ratingsOf(state, rules);
 
+  // Calculation
   const calcIndex = calcLevelIndex(state, routine);
   const calc = routine.calc.levels[calcIndex]!;
   const climb = climbGate(state, calc, routine);
   const next = routine.calc.levels[calcIndex + 1];
   const material = share(state.tallies.get(newCalc('win-material/')), routine.calc.band.last);
+
+  // Endings: the first one not passed is the one in hand.
+  const endingIndex = endings?.findIndex((ending) => !ending.passed) ?? -1;
+  const ending = endings?.[endingIndex];
+  const played = ending?.positions.filter((position) => position.grade !== undefined).length ?? 0;
+  const good = ending?.positions.filter((position) => position.grade === 'good' || position.grade === 'easy').length ?? 0;
+  const later = endings?.slice(endingIndex + 1).filter((item) => !item.passed) ?? [];
 
   return (
     <section className="panel levels">
@@ -43,27 +105,44 @@ export function Levels({ training }: { training: Training }) {
         <dt>Vision</dt>
         <dd>
           Level {level + 1}, {LEVEL_NAMES[level]}.{' '}
-          {allPassed
-            ? 'Every drill built so far is passed; the next level comes with release 2.'
-            : drills.map((run) => `${RUN_NAMES[runKey(run)]}: ${Math.min(daysPassed(state, runKey(run), routine).length, gateOf(runKey(run), routine)!.days)} of ${gateOf(runKey(run), routine)!.days} days`).join(' · ')}
-          {drills.some((run) => run.drill === 'reach') && ` · ${reachPieces(state, routine)} of ${routine.vision.reach.pieces.max} pieces`}
-          {slipped.length > 0 && ` · back after a missed check: ${slipped.map((run) => RUN_NAMES[runKey(run)]).join(', ')}`}
+          {allPassed ? 'Every drill built so far is passed; the next level comes with release 2.' : nextLevel ? `${nextLevel} opens once every drill here is passed.` : ''}
         </dd>
+        {visionRows.map(([name, text]) => (
+          <Entry key={name} name={name}>
+            {text}
+          </Entry>
+        ))}
         <dt>Knight routes</dt>
         <dd>
-          {knightRetired(state, routine)
-            ? 'The block has retired: its minutes are Vision’s.'
-            : hasPassed(state, 'knight', routine)
-              ? `Gate met: routes of ${routine.knight.min_jumps_after_gate} jumps or more.`
-              : `${daysPassed(state, 'knight', routine).length} of ${routine.knight.gate.days} days at the target.`}
+          {knightRetired(state, routine) ? (
+            'The block has retired: its minutes are Vision’s.'
+          ) : hasPassed(state, 'knight', routine) ? (
+            `Passed: routes of ${routine.knight.min_jumps_after_gate} jumps or more.`
+          ) : (
+            <>
+              {Math.min(daysPassed(state, 'knight', routine).length, routine.knight.gate.days)} of {days(routine.knight.gate.days)}
+              <span className="muted"> · {gateText(gateOf('knight', routine)!)}</span>
+            </>
+          )}
+        </dd>
+        <dt>Mate in 1</dt>
+        <dd>
+          {state.mates1Raised
+            ? `Up to ${mates.raised} new positions a day while first-try success on new positions stays at ${percent(mates.drop_below)} or more; below that, ${mates.normal}`
+            : `Up to ${mates.normal} new positions a day; ${mates.raised} once first-try success on new positions is at ${percent(mates.raise_at)} or more`}
+          <span className="muted"> · {firstTryNow}</span>
         </dd>
         <dt>Tactics</dt>
         <dd>
           {tactics.started === '' ? (
             <>
-              Own-game positions only. Themes open at {percent(routine.tactics.start.mates1_success)} first-try success over the last {routine.tactics.start.last} new mates in 1, on{' '}
-              {routine.tactics.start.days} days or more: now {gate.results === 0 ? 'no new mates yet' : `${percent(gate.share)} over ${gate.results} on ${gate.days} ${gate.days === 1 ? 'day' : 'days'}`}
-              {gate.recall ? '' : ', and recall on reviews is below its line'}.
+              Own-game positions only. Themes open at {percent(routine.tactics.start.mates1_success)} first-try success over the last {routine.tactics.start.last} new Mate in 1 positions, on{' '}
+              {days(routine.tactics.start.days)} or more
+              <span className="muted">
+                {' '}
+                · {firstTry.results === 0 ? 'none shown yet' : `now ${percent(firstTry.share)} over ${firstTry.results} on ${days(firstTry.days)}`}
+                {firstTry.recall ? '' : ', and recall on reviews is below its line'}
+              </span>
             </>
           ) : (
             <>
@@ -87,15 +166,46 @@ export function Levels({ training }: { training: Training }) {
         <dt>Calculation</dt>
         <dd>
           Level {calcIndex + 1}, {CALC_NAMES[calc.name] ?? calc.name}.{' '}
-          {climb.results === 0 ? 'No new positions at this level yet.' : `${percent(climb.share)} of the last ${climb.results} new positions calculated, on ${climb.days} ${climb.days === 1 ? 'day' : 'days'}.`}{' '}
           {next
             ? next.hide_board_after_seconds === undefined
-              ? `${percent(routine.calc.climb.calculated)} over ${routine.calc.climb.last} on ${routine.calc.climb.days} days opens ${CALC_NAMES[next.name] ?? next.name}.`
-              : 'The blindfold levels come with release 2.'
-            : ''}
+              ? `${percent(routine.calc.climb.calculated)} of the last ${routine.calc.climb.last} new positions calculated, on ${days(routine.calc.climb.days)} or more, opens ${CALC_NAMES[next.name] ?? next.name}`
+              : 'The blindfold levels come with release 2'
+            : 'The last level'}
+          <span className="muted"> · {climb.results === 0 ? 'none shown yet' : `now ${percent(climb.share)} over ${climb.results} on ${days(climb.days)}`}</span>
           {calcIndex >= 1 && ` Win material: ${material.results === 0 ? 'none shown yet' : `${percent(material.share)} of the last ${material.results} calculated`}.${materialDue(state, routine) ? ' The next block is a win-material block.' : ''}`}
+        </dd>
+        <dt>Endings</dt>
+        <dd>
+          {endings === undefined ? (
+            <span className="muted">Reading…</span>
+          ) : ending === undefined ? (
+            `All ${endings.length} are passed: the block is reviews only.`
+          ) : (
+            <>
+              {endingName(ending.name)}, ending {endingIndex + 1} of {endings.length}
+              {later.length > 0 && `, then ${later.map((item) => endingName(item.name)).join(', ')}`}.{' '}
+              {ending.positions.length === 0
+                ? 'It has no positions in the data store yet.'
+                : `Passed once every position is played and ${percent(routine.endings.pass_share)} of them are Good or better`}
+              {ending.positions.length > 0 && (
+                <span className="muted">
+                  {' '}
+                  · now {played} of {ending.positions.length} played, {good} Good or better
+                </span>
+              )}
+            </>
+          )}
         </dd>
       </dl>
     </section>
+  );
+}
+
+function Entry({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{name}</dt>
+      <dd>{children}</dd>
+    </>
   );
 }

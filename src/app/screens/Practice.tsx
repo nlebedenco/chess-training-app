@@ -123,7 +123,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
     return (
       <div className="page">
         <h1>Practice</h1>
-        <p className="muted">Extra work on any drill, with the positions the routine has already shown you; the endings make fresh ones. Nothing is recorded, and review dates do not move.</p>
+        <p className="muted">Choose a drill for free practice. Results will not affect the training routine.</p>
         {GROUPS.map((group) => {
           const mine = tiles.filter((item) => item.group === group);
           if (mine.length === 0) return null;
@@ -144,8 +144,8 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
                     }}
                   >
                     <span>{item.name}</span>
-                    {item.kind !== 'vision' && item.kind !== 'knight' && (
-                      <small>{item.ending ? 'fresh positions' : item.available ? plural(item.sources.reduce((sum, entry) => sum + entry.ids.length, 0), 'position') : 'nothing shown yet'}</small>
+                    {item.kind !== 'vision' && item.kind !== 'knight' && !item.ending && (
+                      <small>{item.available ? plural(item.sources.reduce((sum, entry) => sum + entry.ids.length, 0), 'position') : 'nothing shown yet'}</small>
                     )}
                   </button>
                 ))}

@@ -162,8 +162,8 @@ describe('the data store', () => {
     const provider = new MemoryProvider(sampleFiles());
     const store = open(provider, 'iPad');
     await store.sync();
-    await store.addLine(attemptsPath(DAY), attempt('2026-12-07T18:21:40.000Z', 'a', 'iPad'), '2026-12-07 #1 Mates in 1: no. 1 right');
-    await store.addLine(attemptsPath(DAY), attempt('2026-12-07T18:22:05.000Z', 'b', 'iPad'), '2026-12-07 #1 Mates in 1: no. 2 right');
+    await store.addLine(attemptsPath(DAY), attempt('2026-12-07T18:21:40.000Z', 'a', 'iPad'), '2026-12-07 #1 Mate in 1: no. 1 right');
+    await store.addLine(attemptsPath(DAY), attempt('2026-12-07T18:22:05.000Z', 'b', 'iPad'), '2026-12-07 #1 Mate in 1: no. 2 right');
     expect(store.state.waiting).toBe(2);
     // The device sees its own lines at once, before any push.
     expect((await store.read(attemptsPath(DAY)))!.trim().split('\n').length).toBe(3);
@@ -172,7 +172,7 @@ describe('the data store', () => {
     expect(store.state.waiting).toBe(0);
     const commit = provider.commits.at(-1)!;
     expect(commit.paths).toEqual(['log/attempts/2026-12/07.csv']);
-    expect(commit.message).toBe('2026-12-07 #1 Mates in 1: no. 2 right (and 1 earlier)');
+    expect(commit.message).toBe('2026-12-07 #1 Mate in 1: no. 2 right (and 1 earlier)');
     expect(commit.author).toEqual({ name: 'Chess Training (iPad)', email: 'app@chess-training.invalid' });
     expect(provider.files.get('log/attempts/2026-12/07.csv')!.trim().split('\n').length).toBe(3);
   });

@@ -49,7 +49,7 @@ A standard day is about 120 minutes in seven blocks. The fast, timed work comes 
 | --- | --- | --- | --- | --- |
 | 1 | Vision | 10 | – | Find square and Name square from each side, then square colors |
 | 2 | Knight routes | 5 | 30 | Shortest knight routes, board in view |
-| 3 | Mates in 1 | 15 | 30 | Mates in 1 due today, then new ones |
+| 3 | Mate in 1 | 15 | 30 | Positions due today, then new ones |
 | 4 | Tactics | 25 | 25 | Tactics and own-game positions due today, probes, then new ones |
 | 5 | Break | 5 | – | Away from the board and screens |
 | 6 | Calculation | 30 | 10 | Mate in 2 on a locked board |
@@ -61,11 +61,11 @@ Running the day:
 
 - **One session per day.** A session may be split into several sittings, but only on the day it started. At midnight an unfinished session closes as it stands, and the next sitting starts a new session.
 - **Only active time counts.** The session clock runs only while you are training: pause it for any interruption (a phone call, leaving the board), and do not count breaks. A session counts once it reaches 30 active minutes.
-- **Ending a block.** Vision ends when its time is up. Every other block ends when its time is up or its maximum number of positions is reached, whichever comes first: finish the current item and start no new one. A block that runs out of items ends early. Minutes freed by Mates in 1 or Tactics, whichever way they ended, go to Calculation, up to 45 minutes in all; beyond that the day is simply shorter.
+- **Ending a block.** Vision ends when its time is up. Every other block ends when its time is up or its maximum number of positions is reached, whichever comes first: finish the current item and start no new one. A block that runs out of items ends early. Minutes freed by Mate in 1 or Tactics, whichever way they ended, go to Calculation, up to 45 minutes in all; beyond that the day is simply shorter.
 - **Counting positions.** A position counts once, when it is first shown in the block, review or new. Reviews come first, so they fill the maximum before any new position. The ungraded retries of missed positions do not count toward the maximum, but they stop when the block's time is up.
 - **Stand-up.** A 1–2 minute stand-up between Calculation and Endings, off the clock: optional, and required when Calculation runs past 30 minutes.
 - **Other day lengths.** For a 90- or 150-minute day, scale the minutes and the maximum positions of every block except the break in proportion.
-- **Short days.** With only 60 or 30 minutes, drop the breaks and fill the time in this priority: Mates in 1, Tactics, Calculation, Endings, Vision, Knight routes, with Mates in 1 and Tactics taking due reviews only. A block that would get less than half its minutes is dropped, and its time goes to the block before it.
+- **Short days.** With only 60 or 30 minutes, drop the breaks and fill the time in this priority: Mate in 1, Tactics, Calculation, Endings, Vision, Knight routes, with Mate in 1 and Tactics taking due reviews only. A block that would get less than half its minutes is dropped, and its time goes to the block before it.
 - **Cycles and rest days.** Sessions run in cycles of six: five standard sessions, then a consolidation session. The intended pace is one cycle a week with one rest day, but only the order of the sessions matters, never the weekday. A day without a session is a rest day, a rest day may be skipped, and there are no make-up sessions. A figure given per cycle covers those six sessions, however many days they took.
 - **Practice.** Extra drills outside the routine are fine, but they never change any review date or the day's plan.
 
@@ -94,7 +94,7 @@ The side makes no difference to route finding, so always use a white knight with
 
 **Target:** 95% shortest routes with a median under 10 seconds, over 3 days. Once it is met, use only routes of 4 or more jumps.
 
-### 3. Mates in 1 (15 min or 30 positions)
+### 3. Mate in 1 (15 min or 30 positions)
 
 1. First the mates in 1 due today, oldest due first, in mixed order with no labels or hints.
 2. Then new mates in 1, in book order so similar patterns come together: 15 a day, or 30 while first-try success on new mates stays at 90% or more with no backlog, back to 15 below 85%. A batch added later joins the end of the queue.
@@ -110,12 +110,12 @@ A position counts as a mate in 1 when the side to move mates in one move, whatev
 2. Then any theme probes due today (see How the routine grows).
 3. Then new items: own-game positions (the position before each mistake from your recent games, as you add them), then new puzzles for the active themes.
 4. Find the whole line: a wrong move at any point is a miss, and the clock stops on your last move. Targets: the wave's target for a puzzle, 60 seconds for an own-game position.
-5. Treat right answers, wrong answers and "I don't know" as in Mates in 1, including the ungraded retry at the end of the block.
+5. Treat right answers, wrong answers and "I don't know" as in Mate in 1, including the ungraded retry at the end of the block.
 6. A puzzle solved first try within its target is retired; a missed or slow one goes on the review schedule. Own-game positions always stay on the schedule.
 
 A tactics puzzle ends either in mate or in a clearly winning position, and it is solved only when the whole line is found to that end.
 
-Until tactics start, this block holds only own-game positions, and its unused minutes go to Calculation. Once tactics have started, the two pattern blocks run independently: a new batch of mates in 1 goes to the Mates in 1 block and never delays tactics.
+Until tactics start, this block holds only own-game positions, and its unused minutes go to Calculation. Once tactics have started, the two pattern blocks run independently: a new batch of mates in 1 goes to the Mate in 1 block and never delays tactics.
 
 ### 5. Break (5 min)
 
@@ -158,10 +158,10 @@ Every mate-in-1 and ending position gets a grade after each attempt, and a space
 
 - "I don't know" is graded like a wrong answer, and the record keeps the two apart.
 - A skipped ending position gets no grade and stays in the queue. Skipping sets a position aside untried; "I don't know" gives it up as Failed.
-- A tactics puzzle solved first try within its target is retired; only missed or slow puzzles are scheduled. Mates in 1 and own-game positions always stay on the schedule.
+- A tactics puzzle solved first try within its target is retired; only missed or slow puzzles are scheduled. Mate in 1 and own-game positions always stay on the schedule.
 - Calculation positions are not graded this way: each is used until calculated, coming back 14 days after a found or missed result.
 - Vision and knight routes are not scheduled; Vision simply favors weak squares.
-- **Backlog guard.** Each of Mates in 1, Tactics and Endings checks its own load. Estimate the time its due reviews will take as their number × your median time per review over the last 14 days. When that is more than two-thirds of the block's minutes (10 of 15, 17 of 25, 20 of 30), or the block's due reviews were left unfinished 2 days running, the block takes no new items until its backlog clears. Calculation has no guard.
+- **Backlog guard.** Each of Mate in 1, Tactics and Endings checks its own load. Estimate the time its due reviews will take as their number × your median time per review over the last 14 days. When that is more than two-thirds of the block's minutes (10 of 15, 17 of 25, 20 of 30), or the block's due reviews were left unfinished 2 days running, the block takes no new items until its backlog clears. Calculation has no guard.
 - **Recall guard.** If recall on reviews over the last 30 days falls below 85%, halve the daily limits for new items (never below 3) until it recovers.
 
 ## Consolidation every 6th session
@@ -172,7 +172,7 @@ After every five standard sessions, the sixth is a consolidation session: no new
 | --- | --- | --- | --- |
 | 1 | Vision (checks of passed drills first) | 10 | – |
 | 2 | Knight routes | 5 | 30 |
-| 3 | Mates in 1, reviews only | 10 | 20 |
+| 3 | Mate in 1, reviews only | 10 | 20 |
 | 4 | Tactics, reviews only | 15 | 15 |
 | 5 | Mixed test | 20 | 20 |
 | 6 | Break | 5 | – |
@@ -216,7 +216,7 @@ The day keeps the same blocks; what grows is the material inside them, each step
 
 ### Tactics themes
 
-Rated tactics puzzles fill the Tactics block, one theme at a time, once mates in 1 are mastered. From then on the Tactics and Mates in 1 blocks run independently, so a new batch of mates never holds tactics back.
+Rated tactics puzzles fill the Tactics block, one theme at a time, once mates in 1 are mastered. From then on the Tactics and Mate in 1 blocks run independently, so a new batch of mates never holds tactics back.
 
 | Wave | Themes | Target time |
 | --- | --- | --- |

@@ -220,14 +220,14 @@ describe('training against a data store', () => {
     expect(queue.map((item) => item.position.number)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(queue.every((item) => item.kind === 'new' && item.form === '')).toBe(true);
 
-    await training.attempt(right(queue[0]!, 'mates1'), 'Mates in 1: no. 1 right');
-    await training.attempt(right(queue[1]!, 'mates1', { result: 'wrong', grade: 'again', note: 'Rd2' }), 'Mates in 1: no. 2 wrong');
+    await training.attempt(right(queue[0]!, 'mates1'), 'Mate in 1: no. 1 right');
+    await training.attempt(right(queue[1]!, 'mates1', { result: 'wrong', grade: 'again', note: 'Rd2' }), 'Mate in 1: no. 2 wrong');
     await store.push();
     expect(store.state.waiting).toBe(0);
     const text = provider.files.get(attemptsPath(DAY))!;
     expect(text.split('\n')[0]).toBe('time,day,block,kind,set,item,form,result,grade,ms,moves,par,rating,rd,note,device');
     expect(text.trim().split('\n')).toHaveLength(3);
-    expect(provider.commits.at(-1)!.message).toContain(`${DAY} Mates in 1: no. 2 wrong`);
+    expect(provider.commits.at(-1)!.message).toContain(`${DAY} Mate in 1: no. 2 wrong`);
     expect((await matesQueue(training, { max: 30 })).map((item) => item.position.number)).toEqual([3, 4, 5, 6]);
 
     // The next day, on another device: the missed one is due, then the new ones go on.
@@ -244,7 +244,7 @@ describe('training against a data store', () => {
   it('shows a review in a form the position allows, with its solution transformed', async () => {
     const { provider, training } = await open();
     const [first] = await matesQueue(training, { max: 30 });
-    await training.attempt(right(first!, 'mates1', { result: 'wrong', grade: 'again' }), 'Mates in 1: no. 1 wrong');
+    await training.attempt(right(first!, 'mates1', { result: 'wrong', grade: 'again' }), 'Mate in 1: no. 1 wrong');
     await training.store.push();
     const forms = new Set<string>();
     for (let seed = 1; seed <= 12; seed++) {

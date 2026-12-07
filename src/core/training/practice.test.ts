@@ -100,7 +100,7 @@ describe('the tiles', () => {
     ]);
     expect(tiles.filter((tile) => tile.kind !== 'vision').map((tile) => [tile.group, tile.name, tile.available])).toEqual([
       ['Vision', 'Knight routes', true],
-      ['Patterns', 'Mates in 1', false],
+      ['Patterns', 'Mate in 1', false],
       ['Patterns', 'Tactics', false],
       ['Calculation', 'Calculation', false],
       ['Endings', 'Queen', true],
@@ -116,7 +116,7 @@ describe('the tiles', () => {
     const tiles = practiceTiles(shown, routine);
     const of = (group: string) => tiles.filter((tile) => tile.group === group);
     expect(of('Patterns').map((tile) => [tile.name, tile.available, tile.sources.length])).toEqual([
-      ['Mates in 1', true, 2],
+      ['Mate in 1', true, 2],
       ['Tactics', true, 3],
     ]);
     expect(of('Calculation').map((tile) => [tile.name, tile.kind, tile.sources.length])).toEqual([
@@ -168,7 +168,7 @@ describe('a practice queue', () => {
     for (const item of seen) {
       await training.attempt(
         { block: 'mates1', kind: item.kind, set: item.set, item: item.id, form: item.form, result: 'right', grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '' },
-        `Mates in 1: no. ${item.position.number}`,
+        `Mate in 1: no. ${item.position.number}`,
       );
     }
     await store.sync();

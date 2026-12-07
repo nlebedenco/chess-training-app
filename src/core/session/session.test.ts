@@ -58,7 +58,7 @@ describe('the day plan', () => {
   it('drops a block that would get less than half its minutes and gives its time to the one before', () => {
     const tight = structuredClone(config);
     tight.routine.session.short_day_at_most = 60;
-    // 50 minutes: Mates in 1 15, Tactics 25, and 10 of Calculation's 30, which is too little.
+    // 50 minutes: Mate in 1 15, Tactics 25, and 10 of Calculation's 30, which is too little.
     expect(minutes(planDay(tight, 'standard', 50))).toEqual([['mates1', 15], ['tactics', 35]]);
   });
 
@@ -106,13 +106,13 @@ describe('the session as its lines tell it', () => {
     expect(holding(view, 'iPad')).toMatchObject({ by: 'other', open: true });
   });
 
-  it('gives the minutes Mates in 1 and Tactics left to Calculation, up to the cap', () => {
+  it('gives the minutes Mate in 1 and Tactics left to Calculation, up to the cap', () => {
     const lines = [
       done(sitting('vision', 'PC', '18:00:00'), 600, 'time'),
       done(sitting('knight', 'PC', '18:10:00'), 300, 'time'),
       done(sitting('mates1', 'PC', '18:15:00'), 480, 'empty', 12),
     ];
-    // Mates in 1 left 7 of its 15 minutes.
+    // Mate in 1 left 7 of its 15 minutes.
     expect(sessionView(config, DAY, lines, start).blocks.find((block) => block.block === 'calc')!.seconds).toBe(37 * 60);
     lines.push(done(sitting('tactics', 'PC', '18:23:00'), 60, 'empty', 1));
     const view = sessionView(config, DAY, lines, start);
