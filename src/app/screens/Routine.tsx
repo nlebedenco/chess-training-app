@@ -19,6 +19,7 @@ import { guardNotes } from '../session/GuardNotes.tsx';
 import { Levels } from '../session/Levels.tsx';
 import { Session } from '../session/Session.tsx';
 import { savedSitting } from '../session/sitting.ts';
+import { visionRows } from '../session/visionRows.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { useTraining } from '../TrainingContext.tsx';
@@ -205,12 +206,24 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
             </tr>
           </thead>
           <tbody>
-            {view.blocks.map((block) => {
+            {view.blocks.flatMap((block) => {
+              // Vision is listed as its drills, each with the minutes it gets today.
+              if (block.block === 'vision') {
+                const here = block === view.current && view.started;
+                return visionRows(training, view).map((row) => (
+                  <tr key={`vision ${row.drill}`} className={row.over ? 'over' : here && row.next ? 'here' : undefined}>
+                    <td>{row.name}</td>
+                    <td className="digits">{view.started ? `${row.usedSeconds / 60}/${row.seconds / 60}` : row.seconds / 60}</td>
+                    <td className="digits">–</td>
+                    <td className="digits">{block.ended === 'skipped' ? 'skipped' : row.over ? 'done' : ''}</td>
+                  </tr>
+                ));
+              }
               const drill = DRILLS[block.block];
               const due = drill ? dueItems(training.state, drill, today).length : undefined;
               const used = Math.floor(block.usedSeconds / 60);
               const planned = Math.round((block.seconds / 60) * 10) / 10;
-              return (
+              return [
                 <tr key={block.block} className={block.ended ? 'over' : block === view.current && view.started ? 'here' : undefined}>
                   <td>
                     {BLOCK_NAMES[block.block]}
@@ -219,8 +232,8 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
                   <td className="digits">{view.started && block.block !== 'break' ? `${used}/${planned}` : planned}</td>
                   <td className="digits">{block.positions === undefined ? '–' : view.started ? `${block.items}/${block.positions}` : block.positions}</td>
                   <td className="digits">{block.ended ? (block.ended === 'skipped' ? 'skipped' : 'done') : (due ?? '')}</td>
-                </tr>
-              );
+                </tr>,
+              ];
             })}
           </tbody>
         </table>

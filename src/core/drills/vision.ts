@@ -112,6 +112,31 @@ export function planVision(state: TrainingState, routine: Routine, count: number
   return plan;
 }
 
+/** A drill's part of a day's Vision block: how many runs it has, and how many of them are done. */
+export interface DrillShare {
+  drill: VisionDrill;
+  runs: number;
+  done: number;
+}
+
+/**
+ * A day's Vision block by drill, whatever the side: the runs already done,
+ * then what the plan holds for the runs still to come. A drill comes where
+ * its first run does.
+ */
+export function visionShares(plan: readonly PlannedRun[], done: readonly VisionDrill[]): DrillShare[] {
+  const shares = new Map<VisionDrill, DrillShare>();
+  const add = (drill: VisionDrill, isDone: boolean) => {
+    const share = shares.get(drill) ?? { drill, runs: 0, done: 0 };
+    share.runs += 1;
+    if (isDone) share.done += 1;
+    shares.set(drill, share);
+  };
+  for (const drill of done) add(drill, true);
+  for (const { run } of plan.slice(done.length)) add(run.drill, false);
+  return [...shares.values()];
+}
+
 /** The time a drill's answers are measured against, in seconds. */
 export function targetSeconds(drill: VisionDrill, routine: Routine): number {
   const { vision } = routine;

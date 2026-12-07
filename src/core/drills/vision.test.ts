@@ -11,7 +11,7 @@ import { emptyState, hasPassed, hasSlipped, settled } from '../state/state.ts';
 import type { GatedDrill, TrainingState } from '../state/state.ts';
 import { sampleFiles, seeded } from '../testSupport.ts';
 import type { PlannedRun } from './vision.ts';
-import { VISION_LEVELS, boardLines, itemWeights, knightRetired, lineKey, makeReach, pickWeighted, planVision, runKey, targetSeconds, visionLevel } from './vision.ts';
+import { VISION_LEVELS, boardLines, itemWeights, knightRetired, lineKey, makeReach, pickWeighted, planVision, runKey, targetSeconds, visionLevel, visionShares } from './vision.ts';
 
 const files = sampleFiles();
 const { routine } = loadConfig({
@@ -86,6 +86,31 @@ describe('the Vision levels', () => {
     expect(keys(planVision(state, routine, 3, 'standard'))).toEqual(['colors slipped', 'diagonals:white level', 'diagonals:black level']);
     // On a consolidation day it takes the place of a check.
     expect(keys(planVision(state, routine, 4, 'consolidation'))).toEqual(['colors slipped', 'find:white check', 'diagonals:white level', 'diagonals:black level']);
+  });
+});
+
+describe("a day's Vision block by drill", () => {
+  it('gives each drill of the first level its runs, the two sides together', () => {
+    expect(visionShares(planVision(emptyState(), routine, 5, 'standard'), [])).toEqual([
+      { drill: 'find', runs: 2, done: 0 },
+      { drill: 'name', runs: 2, done: 0 },
+      { drill: 'colors', runs: 1, done: 0 },
+    ]);
+  });
+
+  it('counts the runs already done and takes the rest from the plan', () => {
+    expect(visionShares(planVision(emptyState(), routine, 5, 'standard'), ['find', 'find', 'name'])).toEqual([
+      { drill: 'find', runs: 2, done: 2 },
+      { drill: 'name', runs: 2, done: 1 },
+      { drill: 'colors', runs: 1, done: 0 },
+    ]);
+  });
+
+  it('keeps a run that was done even if the plan no longer holds it', () => {
+    expect(visionShares(planVision(emptyState(), routine, 2, 'standard'), ['colors'])).toEqual([
+      { drill: 'colors', runs: 1, done: 1 },
+      { drill: 'find', runs: 1, done: 0 },
+    ]);
   });
 });
 

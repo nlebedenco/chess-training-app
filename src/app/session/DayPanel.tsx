@@ -4,6 +4,8 @@
 import { createContext, useContext } from 'react';
 import type { SessionView } from '../../core/session/session.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
+import { useTraining } from '../TrainingContext.tsx';
+import { visionRows } from './visionRows.ts';
 
 export interface DayNow {
   view: SessionView;
@@ -17,6 +19,7 @@ const minutes = (seconds: number): string => String(Math.floor(seconds / 60));
 
 export function DayPanel() {
   const day = useContext(DayContext);
+  const { training } = useTraining();
   if (!day) return null;
   const { view, running } = day;
   return (
@@ -26,18 +29,30 @@ export function DayPanel() {
         {view.type === 'consolidation' ? ' · consolidation' : ''}
       </h2>
       <ul>
-        {view.blocks.map((block) => {
+        {view.blocks.flatMap((block) => {
           const here = running?.block === block.block;
+          // Vision is listed as its drills, each with the minutes it gets today.
+          if (block.block === 'vision' && training) {
+            return visionRows(training, view).map((row) => (
+              <li key={`vision ${row.drill}`} className={row.over ? 'over' : here && row.next ? 'here' : undefined}>
+                <span>{row.name}</span>
+                <span className="digits">
+                  {minutes(row.usedSeconds)}/{minutes(row.seconds)}
+                  {row.over ? ' ✓' : ''}
+                </span>
+              </li>
+            ));
+          }
           const used = block.usedSeconds + (here ? running.seconds : 0);
-          return (
+          return [
             <li key={block.block} className={here ? 'here' : block.ended ? 'over' : undefined}>
               <span>{BLOCK_NAMES[block.block]}</span>
               <span className="digits">
                 {block.block === 'break' ? (block.ended ? 'done' : `${minutes(block.seconds)} min`) : `${minutes(used)}/${minutes(block.seconds)}`}
                 {block.ended && block.block !== 'break' ? ' ✓' : ''}
               </span>
-            </li>
-          );
+            </li>,
+          ];
         })}
       </ul>
     </section>

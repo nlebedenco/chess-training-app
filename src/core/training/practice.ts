@@ -93,7 +93,10 @@ export function practiceTiles(state: TrainingState, routine: Routine): PracticeT
   if (calc.length === 0) tiles.push({ key: 'calc', group: 'Calculation', name: 'Calculation', kind: 'calc', sources: [], available: false });
   for (const source of calc) tiles.push({ key: `calc:${source.key}`, group: 'Calculation', name: source.name, kind: 'calc', sources: [source], available: true });
 
-  for (const source of shownSources(state, 'endings')) {
+  // A group with nothing opened yet still shows, as one tile that cannot be started.
+  const endings = shownSources(state, 'endings');
+  if (endings.length === 0) tiles.push({ key: 'endings', group: 'Endings', name: 'Endings', kind: 'endings', sources: [], available: false });
+  for (const source of endings) {
     tiles.push({ key: source.key, group: 'Endings', name: source.name, kind: 'endings', sources: [source], available: true });
   }
   return tiles;

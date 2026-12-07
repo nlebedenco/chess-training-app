@@ -103,6 +103,7 @@ describe('the tiles', () => {
       ['Patterns', 'Mates in 1', false],
       ['Patterns', 'Tactics', false],
       ['Calculation', 'Calculation', false],
+      ['Endings', 'Endings', false],
     ]);
     expect(new Set(tiles.map((tile) => tile.key)).size).toBe(tiles.length);
   });
