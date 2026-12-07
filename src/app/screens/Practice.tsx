@@ -1,9 +1,10 @@
 // Practice: a tile per drill. A tile opens the drill's own screen, which holds
-// its options (a duration, a count or no limit, the side, the collection or
+// its options (a count, a duration or no limit, the side, the collection or
 // theme) and Start; they give way to the drill once it runs. Set positions come
-// only from those the routine has already shown, and an ending is practiced
-// on fresh positions made from its pieces; nothing is recorded; a summary is
-// shown at the end and then dropped.
+// only from those the routine has already shown. An ending is practiced on
+// fresh positions made from its pieces, one after the other until it is
+// stopped, each open to exploring. Nothing is recorded; a summary is shown at
+// the end and then dropped.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -27,7 +28,7 @@ import { BlockHead, BlockWait, useRunner } from '../blocks/runner.tsx';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Next } from '../blocks/runner.tsx';
 import { CalcDrill } from '../drills/CalcDrill.tsx';
-import { EndingDrill } from '../drills/EndingDrill.tsx';
+import { EndingPractice } from '../drills/EndingPractice.tsx';
 import { ItemRun } from '../drills/ItemRun.tsx';
 import { KnightDrill } from '../drills/KnightDrill.tsx';
 import { LineDrill } from '../drills/LineDrill.tsx';
@@ -46,6 +47,8 @@ interface Choice {
   /** For a Vision drill: the drill from the side chosen. */
   run?: VisionRun;
   limit: Limit;
+  /** For an ending: the seconds of thinking the first try at each position may take; none when left out. */
+  positionSeconds?: number;
   /** The sources to draw from: all of the tile's, or the one chosen. */
   sources: PracticeSource[];
 }
@@ -65,6 +68,8 @@ interface Summary {
 const GROUPS: TileGroup[] = ['Vision', 'Patterns', 'Calculation', 'Endings'];
 const MINUTES = { vision: [1, 2, 5, 10], other: [5, 10, 15, 30] };
 const COUNTS = [5, 10, 20, 30];
+/** The minutes offered for the first try at an ending's position. */
+const POSITION_MINUTES = [1, 2, 5, 10];
 /** Worth saying about how a run ended: only what the choice of limit does not already tell. */
 const ENDED: Record<string, string> = {
   empty: 'Every position the routine has shown you from this choice came once.',
@@ -98,6 +103,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const [by, setBy] = useState<Limit['by']>('count');
   const [minutes, setMinutes] = useState<number>();
   const [count, setCount] = useState(COUNTS[1]!);
+  const [positionMinutes, setPositionMinutes] = useState<number>();
   const [source, setSource] = useState('');
   const [side, setSide] = useState<'white' | 'black'>('white');
   const [running, setRunning] = useState<{ choice: Choice; key: number }>();
@@ -161,13 +167,15 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const isVision = tile.kind === 'vision';
   const minuteChoices = isVision ? MINUTES.vision : MINUTES.other;
   const chosenMinutes = minutes !== undefined && minuteChoices.includes(minutes) ? minutes : isVision ? routine.vision.run_minutes.quick : minuteChoices[1]!;
+  // An ending has no limit on the run: one position follows the other until it is stopped.
+  const isEnding = tile.ending !== undefined;
   // A timed Vision run has no count: its answers take a second or two each.
-  const limit: Limit = by === 'none' ? { by: 'none' } : isVision || by === 'minutes' ? { by: 'minutes', value: chosenMinutes } : { by: 'count', value: count };
+  const limit: Limit = isEnding || by === 'none' ? { by: 'none' } : isVision || by === 'minutes' ? { by: 'minutes', value: chosenMinutes } : { by: 'count', value: count };
   const sources = tile.sources.find((item) => item.key === source) ? tile.sources.filter((item) => item.key === source) : tile.sources;
   const positions = sources.reduce((sum, item) => sum + item.ids.length, 0);
   const sided = (tile.runs?.length ?? 0) > 1;
   const run = tile.runs?.find((item) => item.side === side) ?? tile.runs?.[0];
-  const choice: Choice = { tile, limit, sources, ...(run ? { run } : {}) };
+  const choice: Choice = { tile, limit, sources, ...(run ? { run } : {}), ...(isEnding && positionMinutes !== undefined ? { positionSeconds: positionMinutes * 60 } : {}) };
   const radio = (chosen: boolean, pick: () => void, label: string) => (
     <button type="button" key={label} role="radio" aria-checked={chosen} className={chosen ? 'chosen' : 'quiet'} onClick={pick}>
       {label}
@@ -218,7 +226,16 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
           </select>
         </label>
       )}
-      {!isVision && (
+      {isEnding && (
+        <div className="option-group">
+          <span>Time for each position</span>
+          <div className="choices" role="radiogroup" aria-label="Time for each position">
+            {radio(positionMinutes === undefined, () => setPositionMinutes(undefined), 'No limit')}
+            {POSITION_MINUTES.map((value) => radio(value === positionMinutes, () => setPositionMinutes(value), `${value} min`))}
+          </div>
+        </div>
+      )}
+      {!isVision && !isEnding && (
         <div className="option-group">
           <span>Limit</span>
           <div className="choices" role="radiogroup" aria-label="Limit">
@@ -228,7 +245,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
           </div>
         </div>
       )}
-      {isVision || limit.by === 'minutes' ? (
+      {isEnding ? null : isVision || limit.by === 'minutes' ? (
         <div className="option-group">
           <span>Time</span>
           <div className="choices" role="radiogroup" aria-label="Time">
@@ -466,7 +483,7 @@ const OUTCOMES: Record<string, string[]> = {
   mates1: ['Right', 'Wrong', 'Not known'],
   tactics: ['Right', 'Wrong', 'Not known'],
   calc: ['Calculated', 'Found on the board', 'Missed', 'Not known'],
-  endings: ['Easy', 'Good', 'Slower', 'Failed', 'Not known'],
+  endings: ['Easy', 'Good', 'Slower', 'Failed'],
 };
 const NAMES: Record<string, string> = {
   right: 'Right',
@@ -553,7 +570,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const shown = runner.current.item;
   const plain: ReactNode = head;
   if (shown.type === 'ending') {
-    return <EndingDrill key={runner.current.key} item={shown.item} tablebase={tablebase} rules={routine.endings} head={plain} onAnswer={(given) => count(given.result, given.ms)} onSkip={runner.advance} onNext={runner.advance} />;
+    return <EndingPractice key={runner.current.key} fen={shown.item.fen} tablebase={tablebase} rules={routine.endings} limitSeconds={choice.positionSeconds} head={plain} onResult={count} onNext={runner.advance} />;
   }
   const { item } = shown;
   if (tile.kind === 'calc') {

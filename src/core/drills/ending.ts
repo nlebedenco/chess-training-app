@@ -24,6 +24,17 @@ export function verdictOf(answer: TableAnswer): Verdict {
   return answer.category === 'loss' || answer.category === 'blessed-loss' || answer.category === 'maybe-loss' ? 'winning' : 'thrown';
 }
 
+/**
+ * What the tablebase says of a position, seen from the winner: whether the win
+ * is there, and in how many of the winner's moves the mate comes with best play.
+ */
+export function outlookOf(answer: TableAnswer, winnerToMove: boolean): { won: boolean; mateIn?: number } {
+  const winning = winnerToMove ? ['win', 'cursed-win', 'maybe-win'] : ['loss', 'blessed-loss', 'maybe-loss'];
+  const won = winning.includes(answer.category);
+  if (!won || answer.dtm === null) return { won };
+  return { won, mateIn: Math.ceil(Math.abs(answer.dtm) / 2) };
+}
+
 /** The defender's reply that resists longest: one that escapes the loss if there is any, else the one with the farthest mate. */
 export function bestDefense(answer: TableAnswer): TableMove | undefined {
   // Each move is valued for the side that moves next, the winner: anything but a win for it is an escape.
@@ -52,17 +63,17 @@ export function bestAttack(answer: TableAnswer): TableMove | undefined {
 }
 
 /**
- * The shortest mate from a won position with the winner to move, as moves in
- * UCI notation: the winner takes the nearest mate and the defender resists
- * longest. This is the line par is counted on. It costs one question to the
+ * The shortest mate from a won position, as moves in UCI notation: the winner
+ * takes the nearest mate and the defender resists longest. From a position
+ * with the winner to move this is the line par is counted on. It costs one question to the
  * tablebase for each half-move. The tablebase's own main line will not do: it
  * plays for the 50-move rule, and gives up a piece where that resets the count.
  */
-export async function shortestMate(fen: string, tablebase: Tablebase, maxPlies = 80): Promise<string[]> {
+export async function shortestMate(fen: string, tablebase: Tablebase, maxPlies = 80, winnerToMove = true): Promise<string[]> {
   const { pos } = positionFromFen(fen);
   if (!pos) return [];
   const line: string[] = [];
-  let winner = true;
+  let winner = winnerToMove;
   while (line.length < maxPlies) {
     const answer = await tablebase.probe(makeFen(pos.toSetup()));
     if (answer.checkmate || answer.stalemate) break;

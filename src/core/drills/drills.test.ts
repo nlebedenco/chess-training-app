@@ -9,7 +9,7 @@ import { acceptsMove, firstMoveChecks, mainLine, solutionText } from '../sets/so
 import { sampleFiles, seeded } from '../testSupport.ts';
 import { checkPlan, findStep } from './calc.ts';
 import type { Hop, PlanNode } from './calc.ts';
-import { bestAttack, bestDefense, exampleOf, freshExtra, shortestMate, lettersOfName, materialOf, parOf, randomPlacement, verdictOf } from './ending.ts';
+import { bestAttack, bestDefense, exampleOf, freshExtra, shortestMate, lettersOfName, materialOf, outlookOf, parOf, randomPlacement, verdictOf } from './ending.ts';
 import { formsFor, inForm, transformFen } from './forms.ts';
 import { endingLimits, gradeEnding, gradeTimed } from './grading.ts';
 import { isShortestRoute, knightDistance, randomRoute, shortestRoute } from './knight.ts';
@@ -305,6 +305,21 @@ describe('endings', () => {
     expect(await shortestMate('7k/1Q6/5K2/8/8/8/8/8 w - - 0 1', tablebase)).toEqual(['f6g6', 'h8g8', 'b7b8']);
     // One question for each half-move, and none after the mate.
     expect(asked).toEqual(['7k/1Q6/5K2/8/8/8/8/8', '7k/1Q6/6K1/8/8/8/8/8', '6k1/1Q6/6K1/8/8/8/8/8']);
+  });
+
+  it('say how far the mate is from either side to move, or that the win is gone', () => {
+    expect(outlookOf(answer({ category: 'win', dtm: 5 }), true)).toEqual({ won: true, mateIn: 3 });
+    expect(outlookOf(answer({ category: 'loss', dtm: -4 }), false)).toEqual({ won: true, mateIn: 2 });
+    expect(outlookOf(answer({ category: 'cursed-win', dtm: null }), true)).toEqual({ won: true });
+    expect(outlookOf(answer({ category: 'draw', dtm: null }), true)).toEqual({ won: false });
+    expect(outlookOf(answer({ category: 'draw', dtm: null }), false)).toEqual({ won: false });
+  });
+
+  it('build the shortest mate from a position with the defender to move', async () => {
+    const answers = [answer({ category: 'loss', dtm: -2, moves: [move('h8g8', 'win', 1)] }), answer({ dtm: 1, moves: [{ ...move('b7b8', 'loss', 0), checkmate: true }] })];
+    let asked = 0;
+    const tablebase: Tablebase = { probe: async () => answers[asked++]! };
+    expect(await shortestMate('7k/1Q6/6K1/8/8/8/8/8 b - - 1 1', tablebase, 80, false)).toEqual(['h8g8', 'b7b8']);
   });
 
   it('defend with the reply that resists longest, or one that escapes', () => {

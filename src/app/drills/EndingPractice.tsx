@@ -1,0 +1,337 @@
+// An ending in Practice. The first try at a position goes as in the routine:
+// you play the winning side, the tablebase answers with the defense that
+// resists longest, and your moves are counted against par. Once the try is
+// over, by its result or by stepping back, the position is there to explore:
+// every move made is kept as a line, any position of a line can be returned
+// to, and from there either side can be given another move. A move of yours
+// is still answered: by the reply already on the line, or else by the best
+// defense. Nothing is
+// recorded, so there is nothing to give up or skip: a new position can be
+// asked for at any time.
+
+import type { NormalMove } from 'chessops/types';
+import { parseUci } from 'chessops/util';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
+import type { ReactNode } from 'react';
+import type { Routine } from '../../core/config/schema.ts';
+import { bestDefense, outlookOf, parOf, shortestMate, verdictOf } from '../../core/drills/ending.ts';
+import { endingLimits, gradeEnding } from '../../core/drills/grading.ts';
+import type { EndingResult } from '../../core/drills/grading.ts';
+import { Lines } from '../../core/drills/lines.ts';
+import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
+import { useMoveText } from '../moveText.ts';
+import { PlayBoard, Stage, clockText, keysOfText, seconds, sideName, useKeys, useTick } from './shared.tsx';
+
+export interface EndingPracticeProps {
+  /** The position, with the winner to move. */
+  fen: string;
+  tablebase: Tablebase;
+  rules: Routine['endings'];
+  /** The seconds of thinking the first try may take; none when left out. */
+  limitSeconds?: number | undefined;
+  head?: ReactNode;
+  /** Called when the first try at the position has a result. */
+  onResult: (result: EndingResult, ms: number) => void;
+  /** Asks for another position. */
+  onNext: () => void;
+}
+
+/** How the first try at a position went. */
+interface Outcome {
+  result: EndingResult;
+  moves: number;
+  /** Thinking time over all your moves. */
+  ms: number;
+  note: string;
+}
+
+/** Everything that changes while a position is on the board. It is changed in place and the screen is then drawn again. */
+interface Play {
+  lines: Lines;
+  /** The position on the board. */
+  at: number;
+  par?: number;
+  /** Whether the first try is still on. */
+  trying: boolean;
+  outcome?: Outcome;
+  /** What the tablebase is being asked for; nothing when it is not being asked. */
+  waiting?: string;
+  problem?: string;
+  retry?: () => void;
+  /** What the tablebase has said, by position: no position is asked for twice. */
+  answers: Map<string, TableAnswer>;
+  thinking: { since: number; ms: number };
+}
+
+const RESULT_NAMES: Record<EndingResult, string> = { easy: 'Easy', good: 'Good', slower: 'Slower', failed: 'Failed', unknown: 'Failed' };
+
+export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onResult, onNext }: EndingPracticeProps) {
+  const written = useMoveText();
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const play = useRef<Play>(undefined);
+  play.current ??= { lines: new Lines(fen), at: 0, trying: true, waiting: 'par', answers: new Map(), thinking: { since: performance.now(), ms: 0 } };
+  const now = play.current;
+  const { lines } = now;
+  const winner = useMemo(() => lines.position(0).turn, [lines]);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const probe = async (position: string): Promise<TableAnswer> => {
+    const known = now.answers.get(position);
+    if (known) return known;
+    const answer = await tablebase.probe(position);
+    now.answers.set(position, answer);
+    return answer;
+  };
+
+  /** Asks the tablebase; a failure leaves the question to be asked again. */
+  const ask = <T,>(what: string, question: () => Promise<T>, then: (answer: T) => void) => {
+    now.waiting = what;
+    delete now.problem;
+    delete now.retry;
+    redraw();
+    question().then(
+      (answer) => {
+        if (!alive.current) return;
+        delete now.waiting;
+        then(answer);
+        redraw();
+      },
+      (error: unknown) => {
+        if (!alive.current) return;
+        delete now.waiting;
+        now.problem = error instanceof Error ? error.message : String(error);
+        now.retry = () => ask(what, question, then);
+        redraw();
+      },
+    );
+  };
+
+  useEffect(() => {
+    ask(
+      'par',
+      () => probe(fen),
+      (answer) => {
+        const found = parOf(answer);
+        if (found === undefined) now.problem = 'The tablebase does not call this position a win for the side to move, so it cannot be played.';
+        else now.par = found;
+        now.thinking.since = performance.now();
+      },
+    );
+    // Once per position.
+  }, []);
+
+  /** The thinking time of the try so far. The tablebase's time is not counted. */
+  const spent = (): number => now.thinking.ms + (now.waiting === undefined && now.par !== undefined ? performance.now() - now.thinking.since : 0);
+
+  /** Ends the first try with its result. Later calls change nothing: the first reason stands. */
+  const finish = (result: EndingResult, moves: number, note: string) => {
+    if (!now.trying) return;
+    now.trying = false;
+    now.outcome = { result, moves, ms: Math.round(now.thinking.ms), note };
+    onResult(result, now.outcome.ms);
+  };
+
+  const move = (made: NormalMove) => {
+    if (now.par === undefined || now.waiting !== undefined) return;
+    const { par } = now;
+    const byWinner = lines.position(now.at).turn === winner;
+    if (now.trying) now.thinking.ms += performance.now() - now.thinking.since;
+    const id = lines.add(now.at, made);
+    if (id === undefined) return;
+    now.at = id;
+    const after = lines.position(id);
+    const count = lines.moves(id);
+    if (after.isEnd()) {
+      if (after.isCheckmate()) finish(gradeEnding({ solved: true, moves: count, par, ms: now.thinking.ms }, rules), count, '');
+      else finish('failed', count, after.isStalemate() ? 'stalemate' : 'draw');
+      return redraw();
+    }
+    // A move made for the defender is answered by you.
+    if (!byWinner) return redraw();
+    // On a line already explored the defender stays on it: the reply made or visited last is played again.
+    const known = lines.node(id).next;
+    if (known !== undefined) {
+      now.at = known;
+      return redraw();
+    }
+    if (count >= endingLimits(par, rules).slower) finish('failed', count, 'too many moves');
+    ask(
+      'reply',
+      () => probe(lines.node(id).fen),
+      (answer) => {
+        if (verdictOf(answer) === 'thrown') finish('failed', count, 'the win is gone');
+        const reply = bestDefense(answer);
+        const replyMove = reply && (parseUci(reply.uci) as NormalMove | undefined);
+        const next = replyMove && lines.add(id, replyMove);
+        if (!replyMove || next === undefined) return finish('failed', count, 'the tablebase gave no reply');
+        if (now.at === id) now.at = next;
+        if (after.board.occupied.has(replyMove.to)) finish('failed', count, 'lost a piece');
+        now.thinking.since = performance.now();
+      },
+    );
+  };
+
+  /** Goes to a position of the lines. Leaving the place the try has reached ends the try, without a result. */
+  const go = (id: number) => {
+    if (now.waiting !== undefined || id === now.at) return;
+    now.trying = false;
+    now.at = id;
+    lines.follow(id);
+    redraw();
+  };
+  const step = (by: -1 | 1) => {
+    const to = by < 0 ? lines.node(now.at).parent : lines.node(now.at).next;
+    if (to !== undefined) go(to);
+  };
+
+  /** Adds the shortest mate from the position on the board as a line; the board stays where it is. */
+  const showLine = () => {
+    const from = now.at;
+    const start = lines.node(from).fen;
+    const winnerToMove = lines.position(from).turn === winner;
+    now.trying = false;
+    ask(
+      'line',
+      async () => (outlookOf(await probe(start), winnerToMove).won ? shortestMate(start, { probe }, 80, winnerToMove) : []),
+      (ucis) => {
+        let at = from;
+        for (const uci of ucis) {
+          const next = lines.add(at, parseUci(uci) as NormalMove);
+          if (next === undefined) break;
+          at = next;
+        }
+      },
+    );
+  };
+
+  const limited = limitSeconds !== undefined;
+  useTick(250, now.trying && limited);
+  useEffect(() => {
+    if (!now.trying || limitSeconds === undefined || now.par === undefined || now.waiting !== undefined) return;
+    if (spent() < limitSeconds * 1000) return;
+    now.thinking.ms = spent();
+    finish('failed', lines.moves(now.at), 'time is up');
+    redraw();
+  });
+
+  const node = lines.node(now.at);
+  const shown = useMemo(() => lines.position(node.id), [lines, node.id]);
+  const ended = shown.isEnd();
+  const exploring = !now.trying;
+  // While exploring, each position visited is put to the tablebase once, for what it says of it.
+  useEffect(() => {
+    if (!exploring || ended || now.answers.has(node.fen)) return;
+    probe(node.fen).then(
+      () => alive.current && redraw(),
+      () => undefined,
+    );
+  }, [exploring, ended, node.fen]);
+
+  useKeys((key) => {
+    if (key === 'ArrowLeft') step(-1);
+    else if (key === 'ArrowRight') step(1);
+  });
+
+  const answer = now.answers.get(node.fen);
+  const outlook = answer && !ended ? outlookOf(answer, shown.turn === winner) : undefined;
+  const standing = shown.isCheckmate()
+    ? 'Checkmate.'
+    : shown.isStalemate()
+      ? 'Stalemate: a draw.'
+      : ended
+        ? 'A draw: too few pieces are left to mate.'
+        : `${sideName(shown.turn)} to move${!outlook ? '' : !outlook.won ? ' · a draw with best play' : outlook.mateIn === undefined ? ' · won with best play' : ` · mate in ${outlook.mateIn} with best play`}.`;
+  const limits = now.par === undefined ? undefined : endingLimits(now.par, rules);
+  const { outcome } = now;
+  const busy = now.waiting !== undefined;
+  const tokens = lines.text();
+
+  return (
+    <Stage
+      board={
+        <PlayBoard
+          pos={shown}
+          orientation={winner}
+          lastMove={keysOfText(node.uci)}
+          canMove={!busy && now.par !== undefined && !ended && !(now.trying && now.problem !== undefined)}
+          onPlay={move}
+        />
+      }
+      head={head}
+      prompt={
+        outcome ? (
+          <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
+        ) : (
+          <p className="prompt">{sideName(winner)} to move and mate</p>
+        )
+      }
+    >
+      <section className="panel">
+        {now.trying && now.par !== undefined && limits && (
+          <p className="digits">
+            Move {lines.moves(now.at) + 1} · par {now.par} · Good up to {limits.good}, solved up to {limits.slower}
+            {limited && ` · ${clockText(limitSeconds - spent() / 1000)} left`}
+          </p>
+        )}
+        {outcome && (
+          <p className="digits">
+            {outcome.moves} {outcome.moves === 1 ? 'move' : 'moves'} against a par of {now.par}
+            {outcome.moves > 0 && `, ${seconds(outcome.ms / outcome.moves)} a move`}
+            {outcome.note && `: ${outcome.note}`}.
+          </p>
+        )}
+        {exploring && now.par !== undefined && <p className="digits">{standing}</p>}
+        {busy && <p className="muted">{now.waiting === 'par' ? 'Asking the tablebase for par…' : now.waiting === 'line' ? 'Asking the tablebase for its line…' : 'The tablebase is choosing the defense…'}</p>}
+        {now.problem !== undefined && (
+          <div className="problem" role="alert">
+            <p>{now.problem}</p>
+            {now.retry && (
+              <div className="actions">
+                <button type="button" onClick={() => now.retry?.()}>
+                  Try again
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {tokens.length > 0 && (
+          <>
+            <p className="moves solution lines">
+              {tokens.map((token, index) =>
+                token.node === undefined ? (
+                  <span key={index}>{token.text}</span>
+                ) : (
+                  <button type="button" key={index} className={token.node === now.at ? 'chosen' : undefined} aria-current={token.node === now.at} onClick={() => go(token.node!)}>
+                    {written(token.text)}
+                  </button>
+                ),
+              )}
+            </p>
+            <div className="actions">
+              <button type="button" className="quiet" onClick={() => step(-1)} disabled={busy || node.parent === undefined}>
+                Back
+              </button>
+              <button type="button" className="quiet" onClick={() => step(1)} disabled={busy || node.next === undefined}>
+                Forward
+              </button>
+            </div>
+          </>
+        )}
+        <div className="actions">
+          <button type="button" className={now.trying ? 'quiet' : undefined} onClick={onNext}>
+            New position
+          </button>
+          <button type="button" className="quiet" onClick={showLine} disabled={busy || now.par === undefined || ended || outlook?.won === false}>
+            Show the tablebase&apos;s line
+          </button>
+        </div>
+      </section>
+    </Stage>
+  );
+}
