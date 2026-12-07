@@ -22,6 +22,7 @@ import { savedSitting } from '../session/sitting.ts';
 import { visionRows } from '../session/visionRows.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
+import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 
 const DRILLS: Record<string, Drill> = { mates1: 'mates1', tactics: 'tactics', calc: 'calc', endings: 'endings' };
@@ -50,7 +51,7 @@ export function Routine() {
     return (
       <div className="page">
         <Head />
-        <p className="muted">Reading the record…</p>
+        <Throbber label="Reading the record" />
       </div>
     );
   }

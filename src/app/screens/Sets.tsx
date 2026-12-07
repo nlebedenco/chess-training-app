@@ -12,6 +12,7 @@ import { Stage } from '../drills/shared.tsx';
 import { useMoveText } from '../moveText.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
+import { Throbber } from '../Throbber.tsx';
 
 /** The collections in the order the routine meets them, by their folder under sets/. */
 const COLLECTIONS: [folder: string, title: string][] = [
@@ -151,7 +152,7 @@ export function Sets() {
       <section className="panel">
         <h2>Check</h2>
         {!overview ? (
-          <p className="muted">Checking&hellip;</p>
+          <Throbber label="Checking" />
         ) : overview.findings.length === 0 ? (
           <p>
             {all ? 'Nothing to report' : 'Nothing to report so far'}: the config and the {state.sets.read} set {state.sets.read === 1 ? 'file' : 'files'} on

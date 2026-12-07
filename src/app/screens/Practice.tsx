@@ -37,6 +37,7 @@ import { Stage, clockText, seconds as secondsText } from '../drills/shared.tsx';
 import { engine } from '../engine/stockfish.ts';
 import { keepScreenOn, setSessionOpen } from '../session/sitting.ts';
 import { useStore } from '../store/StoreContext.tsx';
+import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 
 /** What a practice run is limited by. */
@@ -88,7 +89,7 @@ export function Practice() {
     return (
       <div className="page">
         <h1>Practice</h1>
-        <p className="muted">{state.config ? 'Reading the record…' : 'The data store has not been read yet, or its config has errors: see the Sets screen.'}</p>
+        {state.config ? <Throbber label="Reading the record" /> : <p className="muted">The data store has not been read yet, or its config has errors: see the Sets screen.</p>}
       </div>
     );
   }
@@ -280,8 +281,6 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
         </div>
       )}
       {tile.kind !== 'vision' && tile.kind !== 'knight' && !tile.ending && <p className="muted small">{plural(positions, 'position')} to draw from, in mixed order, each once.</p>}
-      {tile.ending && <p className="muted small">Each position is new: a random placement of these pieces, won and among the hardest, with either side as the winner.</p>}
-      {tile.kind === 'endings' && <p className="muted small">Endings are played against the tablebase, which needs a connection.</p>}
       <div className="actions">
         <button
           type="button"

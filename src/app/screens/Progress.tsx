@@ -21,6 +21,7 @@ import { guardNotes } from '../session/GuardNotes.tsx';
 import { CALC_NAMES, Targets } from '../session/Targets.tsx';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
+import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
@@ -40,7 +41,7 @@ export function Progress() {
     return (
       <div className="page">
         <Head />
-        <p className="muted">{state.config ? 'Reading the record…' : 'The data store has not been read yet, or its config has errors: see the Sets screen.'}</p>
+        {state.config ? <Throbber label="Reading the record" /> : <p className="muted">The data store has not been read yet, or its config has errors: see the Sets screen.</p>}
       </div>
     );
   }
