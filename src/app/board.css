@@ -32,7 +32,7 @@
 .cg-wrap piece.queen.black { background-image: url('./assets/piece/merida/bQ.svg'); }
 .cg-wrap piece.king.black { background-image: url('./assets/piece/merida/bK.svg'); }
 
-/* Coordinates: rank numbers down the left edge, file letters along the bottom, each in the colour of the other squares. */
+/* Coordinates: rank numbers down the left edge, file letters along the bottom. */
 .cg-wrap coords {
   font-family: inherit;
   font-size: clamp(9px, 1.5vmin, 13px);
@@ -68,12 +68,17 @@
   padding: 0 3px 2px 0;
 }
 
-.cg-wrap coords coord:nth-child(odd),
-.cg-wrap coords.black coord:nth-child(even) {
+/* Each coordinate takes the colour of the other squares: light on a dark square,
+   dark on a light one. With White at the bottom, a1 is dark, so the odd ranks
+   (down the a-file) and the odd files (along the first rank) sit on dark squares;
+   with Black at the bottom it is the other way round.
+   The selectors carry .board so that they win over Chessground's own colours. */
+.board .cg-wrap.orientation-white coords coord:nth-child(odd),
+.board .cg-wrap.orientation-black coords coord:nth-child(even) {
   color: var(--board-light);
 }
 
-.cg-wrap coords coord:nth-child(even),
-.cg-wrap coords.black coord:nth-child(odd) {
+.board .cg-wrap.orientation-white coords coord:nth-child(even),
+.board .cg-wrap.orientation-black coords coord:nth-child(odd) {
   color: var(--board-dark);
 }
