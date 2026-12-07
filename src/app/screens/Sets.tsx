@@ -106,7 +106,7 @@ export function Sets() {
         </dl>
         <div className="actions">
           <button type="button" onClick={() => void sync(true)} disabled={state.busy}>
-            {state.busy ? 'Updating…' : 'Update sets now'}
+            {state.busy ? 'Updating…' : 'Update now'}
           </button>
         </div>
       </section>
