@@ -8,11 +8,11 @@ import type { VisionLine } from '../record/files.ts';
 import type { TrainingState } from '../state/state.ts';
 import { hasPassed } from '../state/state.ts';
 
-export const SQUARE_DRILLS = ['find', 'name', 'colours'] as const;
+export const SQUARE_DRILLS = ['find', 'name', 'colors'] as const;
 export type SquareDrill = (typeof SQUARE_DRILLS)[number];
 export type Side = 'white' | 'black';
 
-/** One run of the Vision block: a drill from one side. Square colours has no side. */
+/** One run of the Vision block: a drill from one side. Square colors has no side. */
 export interface VisionRun {
   drill: SquareDrill;
   side: Side | '';
@@ -24,7 +24,7 @@ export const SQUARE_RUNS: VisionRun[] = [
   { drill: 'find', side: 'black' },
   { drill: 'name', side: 'white' },
   { drill: 'name', side: 'black' },
-  { drill: 'colours', side: '' },
+  { drill: 'colors', side: '' },
 ];
 
 export const runKey = (run: VisionRun): string => (run.side === '' ? run.drill : `${run.drill}:${run.side}`);
@@ -34,7 +34,7 @@ export const RUN_NAMES: Record<string, string> = {
   'find:black': "Find square, Black's side",
   'name:white': "Name square, White's side",
   'name:black': "Name square, Black's side",
-  colours: 'Square colours',
+  colors: 'Square colors',
 };
 
 export const isLight = (square: Square): boolean => (squareFile(square) + squareRank(square)) % 2 === 1;

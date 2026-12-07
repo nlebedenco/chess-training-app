@@ -1,6 +1,8 @@
-// Practice: a tile per drill, a duration or a count, and for positions the
-// collection or theme. Positions come only from those the routine has already
-// shown; nothing is recorded; a summary is shown at the end and then dropped.
+// Practice: a tile per drill. A tile opens the drill's own screen, which holds
+// its options (a duration, a count or no limit, the side, the collection or
+// theme) and Start; they give way to the drill once it runs. Positions come
+// only from those the routine has already shown; nothing is recorded; a
+// summary is shown at the end and then dropped.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -39,6 +41,8 @@ type Limit = { by: 'minutes'; value: number } | { by: 'count'; value: number } |
 
 interface Choice {
   tile: PracticeTile;
+  /** For a Vision drill: the drill from the side chosen. */
+  run?: VisionRun;
   limit: Limit;
   /** The sources to draw from: all of the tile's, or the one chosen. */
   sources: PracticeSource[];
@@ -56,7 +60,7 @@ interface Summary {
   note?: string;
 }
 
-const GROUPS: TileGroup[] = ['Vision', 'Knight routes', 'Patterns', 'Calculation', 'Endings'];
+const GROUPS: TileGroup[] = ['Vision', 'Patterns', 'Calculation', 'Endings'];
 const MINUTES = { vision: [1, 2, 5, 10], other: [5, 10, 15, 30] };
 const COUNTS = [5, 10, 20, 30];
 /** Worth saying about how a run ended: only what the choice of limit does not already tell. */
@@ -93,6 +97,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const [minutes, setMinutes] = useState<number>();
   const [count, setCount] = useState(COUNTS[1]!);
   const [source, setSource] = useState('');
+  const [side, setSide] = useState<'white' | 'black'>('white');
   const [running, setRunning] = useState<{ choice: Choice; key: number }>();
   const [summary, setSummary] = useState<Summary>();
 
@@ -111,173 +116,193 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
     );
   }
 
-  const start = (choice: Choice) => {
-    setSummary(undefined);
-    setRunning({ choice, key: Date.now() });
-  };
-
-  if (summary) {
-    const answers = summary.results.reduce((sum, [, n]) => sum + n, 0);
-    const { tile: done } = summary.choice;
-    const said = [ENDED[summary.by], summary.note].filter((part) => part !== undefined).join(' ');
-    const result = (
-        <section className="panel">
-          <h2>{done.name}</h2>
-          <p className="prompt">
-            {plural(answers, 'answer')} in {clockText(summary.seconds)}
-          </p>
-          {said !== '' && <p className="muted">{said}</p>}
-          {answers > 0 && (
-            <dl className="facts">
-              {summary.results.map(([name, n]) => (
-                <FactRow key={name} name={name} value={`${n}${answers > 0 ? ` · ${Math.round((n / answers) * 100)}%` : ''}`} />
-              ))}
-              {summary.times.length > 0 && <FactRow name="Median time" value={secondsText(median(summary.times))} />}
-            </dl>
-          )}
-          <div className="actions">
-            <button type="button" onClick={() => start(summary.choice)}>
-              Again
-            </button>
-            <button type="button" className="quiet" onClick={() => setSummary(undefined)}>
-              Done
-            </button>
-          </div>
-        </section>
-    );
-    // A drill with a board keeps its screen: the result takes the place of the prompt, beside the board.
-    const boarded = done.kind === 'vision' ? BOARD_RUNS.includes(done.run!.drill) : true;
-    if (boarded) {
-      const bare = done.kind === 'vision' || done.kind === 'knight';
-      return (
-        <Stage result board={<Board fen={EMPTY_BOARD} orientation={done.run?.side === 'black' ? 'black' : 'white'} coordinates={!bare} />} head={<h1 className="stage-title">Practice</h1>}>
-          {result}
-        </Stage>
-      );
-    }
+  const tile = tiles.find((item) => item.key === picked);
+  if (!tile) {
     return (
       <div className="page">
         <h1>Practice</h1>
-        {result}
+        <p className="muted">Extra work on any drill, with the positions the routine has already shown you. Nothing is recorded, and review dates do not move.</p>
+        {GROUPS.map((group) => {
+          const mine = tiles.filter((item) => item.group === group);
+          if (mine.length === 0) return null;
+          return (
+            <section key={group} className="tile-group">
+              <h2>{group}</h2>
+              <div className="tiles">
+                {mine.map((item) => (
+                  <button
+                    type="button"
+                    key={item.key}
+                    className="tile"
+                    disabled={!item.available}
+                    onClick={() => {
+                      setPicked(item.key);
+                      setSource('');
+                      setSummary(undefined);
+                    }}
+                  >
+                    <span>{item.name}</span>
+                    {item.kind !== 'vision' && item.kind !== 'knight' && (
+                      <small>{item.available ? plural(item.sources.reduce((sum, entry) => sum + entry.ids.length, 0), 'position') : 'nothing shown yet'}</small>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
     );
   }
 
-  const tile = tiles.find((item) => item.key === picked);
-  const isVision = tile?.kind === 'vision';
+  // The drill's own screen: its options and Start, which give way to the drill once it runs, and the last run's result.
+  const isVision = tile.kind === 'vision';
   const minuteChoices = isVision ? MINUTES.vision : MINUTES.other;
   const chosenMinutes = minutes !== undefined && minuteChoices.includes(minutes) ? minutes : isVision ? routine.vision.run_minutes.quick : minuteChoices[1]!;
   // A timed Vision run has no count: its answers take a second or two each.
   const limit: Limit = by === 'none' ? { by: 'none' } : isVision || by === 'minutes' ? { by: 'minutes', value: chosenMinutes } : { by: 'count', value: count };
-  const sources = tile ? (tile.sources.find((item) => item.key === source) ? tile.sources.filter((item) => item.key === source) : tile.sources) : [];
+  const sources = tile.sources.find((item) => item.key === source) ? tile.sources.filter((item) => item.key === source) : tile.sources;
   const positions = sources.reduce((sum, item) => sum + item.ids.length, 0);
+  const sided = (tile.runs?.length ?? 0) > 1;
+  const run = tile.runs?.find((item) => item.side === side) ?? tile.runs?.[0];
+  const choice: Choice = { tile, limit, sources, ...(run ? { run } : {}) };
+  const radio = (chosen: boolean, pick: () => void, label: string) => (
+    <button type="button" key={label} role="radio" aria-checked={chosen} className={chosen ? 'chosen' : 'quiet'} onClick={pick}>
+      {label}
+    </button>
+  );
 
-  return (
-    <div className="page">
-      <h1>Practice</h1>
-      <p className="muted">Extra work on any drill, with the positions the routine has already shown you. Nothing is recorded, and review dates do not move.</p>
-      {GROUPS.map((group) => {
-        const mine = tiles.filter((item) => item.group === group);
-        if (mine.length === 0) return null;
-        return (
-          <section key={group} className="tile-group">
-            <h2>{group}</h2>
-            <div className="tiles">
-              {mine.map((item) => (
-                <button
-                  type="button"
-                  key={item.key}
-                  className={`tile${item.key === picked ? ' chosen' : ''}`}
-                  aria-pressed={item.key === picked}
-                  disabled={!item.available}
-                  onClick={() => {
-                    setPicked(item.key === picked ? undefined : item.key);
-                    setSource('');
-                  }}
-                >
-                  <span>{item.name}</span>
-                  {item.kind !== 'vision' && item.kind !== 'knight' && (
-                    <small>{item.available ? plural(item.sources.reduce((sum, entry) => sum + entry.ids.length, 0), 'position') : 'nothing shown yet'}</small>
-                  )}
-                </button>
-              ))}
-            </div>
-            {tile && tile.group === group && (
-              <div className="panel tile-options">
-                <h2>{tile.name}</h2>
-                {tile.sources.length > 1 && (
-                  <label className="option">
-                    <span>{tile.kind === 'tactics' ? 'Theme' : 'Collection'}</span>
-                    <select value={source} onChange={(event) => setSource(event.target.value)}>
-                      <option value="">All ({tile.sources.reduce((sum, entry) => sum + entry.ids.length, 0)})</option>
-                      {tile.sources.map((entry) => (
-                        <option key={entry.key} value={entry.key}>
-                          {entry.name} ({entry.ids.length})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {!isVision && (
-                  <div className="choices" role="radiogroup" aria-label="Limit">
-                    <button type="button" role="radio" aria-checked={by === 'minutes'} className={by === 'minutes' ? 'chosen' : 'quiet'} onClick={() => setBy('minutes')}>
-                      By time
-                    </button>
-                    <button type="button" role="radio" aria-checked={by === 'count'} className={by === 'count' ? 'chosen' : 'quiet'} onClick={() => setBy('count')}>
-                      By number
-                    </button>
-                    <button type="button" role="radio" aria-checked={by === 'none'} className={by === 'none' ? 'chosen' : 'quiet'} onClick={() => setBy('none')}>
-                      No limit
-                    </button>
-                  </div>
-                )}
-                {isVision || limit.by === 'minutes' ? (
-                  <div className="choices" role="radiogroup" aria-label="Minutes">
-                    {minuteChoices.map((value) => {
-                      const chosen = limit.by === 'minutes' && value === chosenMinutes;
-                      return (
-                        <button
-                          type="button"
-                          key={value}
-                          role="radio"
-                          aria-checked={chosen}
-                          className={chosen ? 'chosen' : 'quiet'}
-                          onClick={() => {
-                            setMinutes(value);
-                            if (by === 'none') setBy('minutes');
-                          }}
-                        >
-                          {value} min
-                        </button>
-                      );
-                    })}
-                    {isVision && (
-                      <button type="button" role="radio" aria-checked={by === 'none'} className={by === 'none' ? 'chosen' : 'quiet'} onClick={() => setBy('none')}>
-                        No limit
-                      </button>
-                    )}
-                  </div>
-                ) : limit.by === 'none' ? null : (
-                  <div className="choices" role="radiogroup" aria-label={tile.kind === 'knight' ? 'Routes' : 'Positions'}>
-                    {COUNTS.map((value) => (
-                      <button type="button" key={value} role="radio" aria-checked={value === count} className={value === count ? 'chosen' : 'quiet'} onClick={() => setCount(value)}>
-                        {value}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {tile.kind !== 'vision' && tile.kind !== 'knight' && <p className="muted small">{plural(positions, 'position')} to draw from, in mixed order, each once.</p>}
-                {tile.kind === 'endings' && <p className="muted small">Endings are played against the tablebase, which needs a connection.</p>}
-                <div className="actions">
-                  <button type="button" onClick={() => start({ tile, limit, sources })}>
-                    Start
-                  </button>
-                </div>
-              </div>
+  const head = (
+    <section className="panel block-head">
+      <div>
+        <h2>Practice · {tile.name}</h2>
+        <p className="muted small">Not recorded</p>
+      </div>
+    </section>
+  );
+
+  const answers = summary ? summary.results.reduce((sum, [, n]) => sum + n, 0) : 0;
+  const said = summary ? [ENDED[summary.by], summary.note].filter((part) => part !== undefined).join(' ') : '';
+  const result = summary && (
+    <section className="panel">
+      <h2>Last run</h2>
+      <p className="prompt">
+        {plural(answers, 'answer')} in {clockText(summary.seconds)}
+      </p>
+      {said !== '' && <p className="muted">{said}</p>}
+      {answers > 0 && (
+        <dl className="facts">
+          {summary.results.map(([name, n]) => (
+            <FactRow key={name} name={name} value={`${n} · ${Math.round((n / answers) * 100)}%`} />
+          ))}
+          {summary.times.length > 0 && <FactRow name="Median time" value={secondsText(median(summary.times))} />}
+        </dl>
+      )}
+    </section>
+  );
+
+  const options = (
+    <section className="panel">
+      {tile.sources.length > 1 && (
+        <label className="option">
+          <span>{tile.kind === 'tactics' ? 'Theme' : 'Collection'}</span>
+          <select value={source} onChange={(event) => setSource(event.target.value)}>
+            <option value="">All ({tile.sources.reduce((sum, entry) => sum + entry.ids.length, 0)})</option>
+            {tile.sources.map((entry) => (
+              <option key={entry.key} value={entry.key}>
+                {entry.name} ({entry.ids.length})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!isVision && (
+        <div className="option-group">
+          <span>Limit</span>
+          <div className="choices" role="radiogroup" aria-label="Limit">
+            {radio(by === 'minutes', () => setBy('minutes'), 'By time')}
+            {radio(by === 'count', () => setBy('count'), 'By number')}
+            {radio(by === 'none', () => setBy('none'), 'No limit')}
+          </div>
+        </div>
+      )}
+      {isVision || limit.by === 'minutes' ? (
+        <div className="option-group">
+          <span>Time</span>
+          <div className="choices" role="radiogroup" aria-label="Time">
+            {minuteChoices.map((value) =>
+              radio(
+                limit.by === 'minutes' && value === chosenMinutes,
+                () => {
+                  setMinutes(value);
+                  if (by === 'none') setBy('minutes');
+                },
+                `${value} min`,
+              ),
             )}
-          </section>
-        );
-      })}
+            {isVision && radio(by === 'none', () => setBy('none'), 'No limit')}
+          </div>
+        </div>
+      ) : limit.by === 'none' ? null : (
+        <div className="option-group">
+          <span>{tile.kind === 'knight' ? 'Routes' : 'Positions'}</span>
+          <div className="choices" role="radiogroup" aria-label={tile.kind === 'knight' ? 'Routes' : 'Positions'}>
+            {COUNTS.map((value) => radio(value === count, () => setCount(value), String(value)))}
+          </div>
+        </div>
+      )}
+      {sided && (
+        <div className="option-group">
+          <span>Side at the bottom</span>
+          <div className="choices" role="radiogroup" aria-label="Side at the bottom">
+            {radio(side === 'white', () => setSide('white'), 'White')}
+            {radio(side === 'black', () => setSide('black'), 'Black')}
+          </div>
+        </div>
+      )}
+      {tile.kind !== 'vision' && tile.kind !== 'knight' && <p className="muted small">{plural(positions, 'position')} to draw from, in mixed order, each once.</p>}
+      {tile.kind === 'endings' && <p className="muted small">Endings are played against the tablebase, which needs a connection.</p>}
+      <div className="actions">
+        <button
+          type="button"
+          autoFocus
+          onClick={() => {
+            setSummary(undefined);
+            setRunning({ choice, key: Date.now() });
+          }}
+        >
+          {summary ? 'Start again' : 'Start'}
+        </button>
+        <button
+          type="button"
+          className="quiet"
+          onClick={() => {
+            setPicked(undefined);
+            setSummary(undefined);
+          }}
+        >
+          Back
+        </button>
+      </div>
+    </section>
+  );
+
+  // A drill with a board keeps its place on the screen: on a wide screen the board is there before the drill starts.
+  const boarded = tile.kind === 'vision' ? BOARD_RUNS.includes(run!.drill) : true;
+  if (boarded) {
+    const bare = tile.kind === 'vision' || tile.kind === 'knight';
+    return (
+      <Stage result board={<Board fen={EMPTY_BOARD} orientation={sided ? side : 'white'} coordinates={!bare} />} head={head}>
+        {result}
+        {options}
+      </Stage>
+    );
+  }
+  return (
+    <div className="page drill-page">
+      {head}
+      {result}
+      {options}
     </div>
   );
 }
@@ -351,7 +376,7 @@ function StopButton({ onStop }: { onStop: () => void }) {
 
 function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>) {
   const routine = training.config!.routine;
-  const run = choice.tile.run!;
+  const run = choice.run!;
   // Without a limit the run goes on until it is stopped.
   const total = limitSeconds(choice.limit);
   const clock = useMemo(() => new BlockClock(total), [total]);
@@ -369,7 +394,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   const head = (
     <section className="panel block-head">
       <div>
-        <h2>Practice</h2>
+        <h2>Practice · {choice.tile.name}</h2>
         <p className="muted small">Not recorded</p>
       </div>
       <div className="block-controls">
@@ -477,7 +502,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       const item = await queue.current.next();
       if (!item) return { end: 'empty' };
       if (tile.kind === 'calc' && isMaterial(item.set)) {
-        // A win of material is judged by the engine; without it these positions cannot be practised.
+        // A win of material is judged by the engine; without it these positions cannot be practiced.
         try {
           await engine().start();
         } catch (error) {

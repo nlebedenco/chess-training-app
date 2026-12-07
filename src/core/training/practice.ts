@@ -4,8 +4,8 @@
 
 import type { Routine } from '../config/schema.ts';
 import { inForm, pickForm } from '../drills/forms.ts';
-import { RUN_NAMES, VISION_LEVELS, runKey, visionLevel } from '../drills/vision.ts';
-import type { VisionRun } from '../drills/vision.ts';
+import { DRILL_NAMES, VISION_LEVELS, visionLevel } from '../drills/vision.ts';
+import type { VisionDrill, VisionRun } from '../drills/vision.ts';
 import { collectionOf } from '../progress/progress.ts';
 import { themeOfSet } from '../state/state.ts';
 import type { Drill, TrainingState } from '../state/state.ts';
@@ -54,7 +54,7 @@ export function shownSources(state: TrainingState, drill: Drill): PracticeSource
     .sort((a, b) => (a.sets[0]! < b.sets[0]! ? -1 : 1));
 }
 
-export type TileGroup = 'Vision' | 'Knight routes' | 'Patterns' | 'Calculation' | 'Endings';
+export type TileGroup = 'Vision' | 'Patterns' | 'Calculation' | 'Endings';
 
 export interface PracticeTile {
   key: string;
@@ -62,8 +62,8 @@ export interface PracticeTile {
   name: string;
   /** How it runs: a timed Vision run, knight routes one after the other, or positions of a drill. */
   kind: 'vision' | 'knight' | Drill;
-  /** For a Vision run: the drill and the side. */
-  run?: VisionRun;
+  /** For a Vision drill: its runs, one for each side where the side matters. */
+  runs?: VisionRun[];
   /** For positions: what there is to choose between. A tile with one source has no choice. */
   sources: PracticeSource[];
   /** Whether it can be started: a position drill needs positions the routine has shown. */
@@ -71,16 +71,18 @@ export interface PracticeTile {
 }
 
 /**
- * The tiles of the Practice screen: the square drills for either side, the
- * later Vision drills already opened, Knight routes, Mates in 1, Tactics, and
- * each Calculation level and each ending the routine has already opened.
+ * The tiles of the Practice screen: the square drills, the later Vision drills
+ * already opened, Knight routes, Mates in 1, Tactics, and each Calculation
+ * level and each ending the routine has already opened. A drill that is
+ * trained from both sides is one tile; the side is chosen on its screen.
  */
 export function practiceTiles(state: TrainingState, routine: Routine): PracticeTile[] {
   const tiles: PracticeTile[] = [];
-  for (const run of VISION_LEVELS.slice(0, visionLevel(state, routine) + 1).flat()) {
-    tiles.push({ key: `vision:${runKey(run)}`, group: 'Vision', name: RUN_NAMES[runKey(run)]!, kind: 'vision', run, sources: [], available: true });
-  }
-  tiles.push({ key: 'knight', group: 'Knight routes', name: 'Knight routes', kind: 'knight', sources: [], available: true });
+  const drills = new Map<VisionDrill, VisionRun[]>();
+  for (const run of VISION_LEVELS.slice(0, visionLevel(state, routine) + 1).flat()) drills.set(run.drill, [...(drills.get(run.drill) ?? []), run]);
+  for (const [drill, runs] of drills) tiles.push({ key: `vision:${drill}`, group: 'Vision', name: DRILL_NAMES[drill], kind: 'vision', runs, sources: [], available: true });
+  // Knight routes is a block of its own in the routine; here it stands with the other board-vision drills.
+  tiles.push({ key: 'knight', group: 'Vision', name: 'Knight routes', kind: 'knight', sources: [], available: true });
 
   const mates = shownSources(state, 'mates1');
   tiles.push({ key: 'mates1', group: 'Patterns', name: 'Mates in 1', kind: 'mates1', sources: mates, available: mates.length > 0 });

@@ -1,4 +1,4 @@
-// A data store held in memory, with the same behaviour as the real one: folder
+// A data store held in memory, with the same behavior as the real one: folder
 // and file fingerprints, and commits that are refused when the store moved on.
 // The tests run against it, and so does the app when it is served for development.
 

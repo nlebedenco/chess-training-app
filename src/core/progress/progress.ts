@@ -161,7 +161,7 @@ export interface DrillFigures {
   right: number;
   /** The median answer time in milliseconds. */
   ms: number;
-  /** The days it was practised on. */
+  /** The days it was practiced on. */
   days: number;
 }
 

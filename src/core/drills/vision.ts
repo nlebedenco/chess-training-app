@@ -18,7 +18,7 @@ import type { TrainingState } from '../state/state.ts';
 import { RUN_NAMES as SQUARE_NAMES, SQUARE_RUNS } from './squares.ts';
 import type { Side } from './squares.ts';
 
-export type VisionDrill = 'find' | 'name' | 'colours' | 'diagonals' | 'ranks' | 'reach' | 'hidden-knight';
+export type VisionDrill = 'find' | 'name' | 'colors' | 'diagonals' | 'ranks' | 'reach' | 'hidden-knight';
 
 /** One run of the Vision block: a drill, from one side where the side matters. */
 export interface VisionRun {
@@ -38,6 +38,17 @@ export const VISION_LEVELS: VisionRun[][] = [
   [{ drill: 'reach', side: '' }],
   [{ drill: 'hidden-knight', side: '' }],
 ];
+
+/** The drills by name, whatever the side. */
+export const DRILL_NAMES: Record<VisionDrill, string> = {
+  find: 'Find square',
+  name: 'Name square',
+  colors: 'Square colors',
+  diagonals: 'Diagonals',
+  ranks: 'Ranks',
+  reach: 'Reach',
+  'hidden-knight': 'Hidden knight routes',
+};
 
 export const LEVEL_NAMES = ['Squares', 'Lines', 'Reach', 'Hidden knight routes'];
 
@@ -107,7 +118,7 @@ export function targetSeconds(drill: VisionDrill, routine: Routine): number {
   switch (drill) {
     case 'find':
     case 'name':
-    case 'colours':
+    case 'colors':
       return vision.squares[drill].median_seconds;
     case 'diagonals':
     case 'ranks':

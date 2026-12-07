@@ -6,7 +6,7 @@ export interface Finding {
   path: string;
   /** Set files: the record's place in its file, counted from 1. */
   record?: number;
-  /** Set files: the record's SourceRef, to recognise it by. */
+  /** Set files: the record's SourceRef, to recognize it by. */
   ref?: string;
   line?: number;
   message: string;

@@ -26,7 +26,7 @@ test('a missing setting is reported with the line it belongs at', () => {
   expect(text.split('\n')[findings[0]!.line! - 1]).toBe('mates1:');
 });
 
-test('a misspelt setting is reported on its own line, and the one it stood for as missing', () => {
+test('a misspelled setting is reported on its own line, and the one it stood for as missing', () => {
   const text = sample('routine').replace('  easy_seconds_per_move: 3', '  easy_second_per_move: 3');
   const { findings } = readConfigFile('routine', text);
   expect(findings.map((finding) => finding.message).sort()).toEqual(['endings.easy_second_per_move: unknown setting', 'endings.easy_seconds_per_move: missing']);

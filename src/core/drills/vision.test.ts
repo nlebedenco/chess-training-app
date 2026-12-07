@@ -38,7 +38,7 @@ describe('the Vision levels', () => {
     expect(visionLevel(emptyState(), routine)).toBe(0);
     expect(visionLevel(passedState(1), routine)).toBe(1);
     const state = passedState(1);
-    state.gated.set('colours', { passed: [day(0), day(1)] });
+    state.gated.set('colors', { passed: [day(0), day(1)] });
     expect(visionLevel(state, routine)).toBe(0);
     expect(visionLevel(passedState(3), routine)).toBe(3);
     // Past the last level that is built, Vision stays on it.
@@ -82,10 +82,10 @@ describe('the Vision levels', () => {
 
   it('bring a drill that slipped at its check back every day until it has passed again', () => {
     const state = passedState(1);
-    state.gated.set('colours', { passed: three(0), checked: day(8), slip: [] });
-    expect(keys(planVision(state, routine, 3, 'standard'))).toEqual(['colours slipped', 'diagonals:white level', 'diagonals:black level']);
+    state.gated.set('colors', { passed: three(0), checked: day(8), slip: [] });
+    expect(keys(planVision(state, routine, 3, 'standard'))).toEqual(['colors slipped', 'diagonals:white level', 'diagonals:black level']);
     // On a consolidation day it takes the place of a check.
-    expect(keys(planVision(state, routine, 4, 'consolidation'))).toEqual(['colours slipped', 'find:white check', 'diagonals:white level', 'diagonals:black level']);
+    expect(keys(planVision(state, routine, 4, 'consolidation'))).toEqual(['colors slipped', 'find:white check', 'diagonals:white level', 'diagonals:black level']);
   });
 });
 

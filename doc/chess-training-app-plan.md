@@ -30,7 +30,7 @@ These come from your answers and are the basis of everything below.
 | Framework | React, TypeScript, Vite |
 | Tooling | Node.js is never installed system-wide. The project uses a Python virtual environment with nodeenv; dev tools may be written in Python |
 | Project boundary | Everything is built inside the app repo and the data repo. No code, tools or files are taken from other folders or projects on your machines; the `training` command is written here, in TypeScript |
-| Licence and board | Switch the app to GPL-3.0-or-later and use Lichess's Chessground board |
+| License and board | Switch the app to GPL-3.0-or-later and use Lichess's Chessground board |
 | Devices | iPhone or iPad (Safari, installed to the home screen) and Windows PC |
 
 ## 2. Data store
@@ -327,7 +327,7 @@ vision:
     gate: { correct: 0.95, days: 3 }
     find:    { median_seconds: 1.5 }
     name:    { median_seconds: 1.5 }   # keyed answer: raise if two taps prove slower than speech
-    colours: { median_seconds: 2.0 }
+    colors: { median_seconds: 2.0 }
 
 scheduler:
   method: fsrs
@@ -403,7 +403,7 @@ Where it runs:
 ## 4. Sync
 
 - **Device first.** Every answer is written to the device's own storage the moment it is given, then queued for the data store. Nothing is lost if the connection drops or the tab closes.
-- **When it pushes.** After every completed step: each Vision run (Find, Name and Colours from each side), the Knight routes block, and each position in Mates in 1, Tactics, Calculation, Endings and the mixed test. Also at the start and end of each block, on pause, when the app goes to the background, and on a "Sync now" button.
+- **When it pushes.** After every completed step: each Vision run (Find, Name and Colors from each side), the Knight routes block, and each position in Mates in 1, Tactics, Calculation, Endings and the mixed test. Also at the start and end of each block, on pause, when the app goes to the background, and on a "Sync now" button.
 - **Never in the way.** Pushes run in the background and the next position appears at once. If you answer faster than a push completes, the next push carries everything since. If GitHub is unreachable or asks the app to slow down, answers wait on the device and go with the next push.
 - **What a push contains.** The day's attempt or Vision file and, at block boundaries, the month's session file. The checkpoint in `state/` is written once per session, at its end, or at the next start if the session was closed by midnight.
 - **Whose commits.** The token is yours, so by default GitHub would record every commit under your name and email. The app instead names the author itself, which GitHub allows for commits made this way: a name such as `Chess Training (iPad)`, so that the app's commits and your own are told apart at a glance and with `git log --author`. The email with that name belongs to no GitHub account, so the commits show only the app's name: no avatar, no link to your profile, nothing added to your contribution graph. The address ends in `.invalid`, an ending reserved so that it can never be a real mailbox (for example `app@chess-training.invalid`); name and address are set in `config/profile.yaml`. The push itself is still yours: only your token can write to the repo.
@@ -552,7 +552,7 @@ If the guess is already used by another device in the record, a number is added 
 - **Session clock.** Counts only active time. Pause is always one tap away, and the clock also pauses by itself when the app goes to the background or the screen locks. Pausing in the middle of a timed item hides the position and voids that item; it returns to the queue.
 - **Break and stand-up.** A countdown screen, skippable, off the clock. The stand-up prompt before Endings is optional, and shown as required when Calculation ran past 30 minutes.
 - **Same day only.** A session can be interrupted and resumed any number of times on the day it started. At midnight on the device's clock an unfinished session is closed as it stands and can never be reopened. The next training day, whether it is the next calendar day or a week later, starts a new session from the first block.
-- **A sequence, not a calendar.** Sessions are numbered in order and the weekday plays no part. A day without a session is a rest day; training seven days running just moves through the sequence faster. Nothing is made up and nothing is penalised.
+- **A sequence, not a calendar.** Sessions are numbered in order and the weekday plays no part. A day without a session is a rest day; training seven days running just moves through the sequence faster. Nothing is made up and nothing is penalized.
 - **Counting.** A session takes its place in the sequence once it reaches 30 active minutes. One closed before that keeps its recorded attempts but does not advance the sequence, so the next day gets the same number and the same type.
 - **Cycles instead of weeks.** Every 6th counted session is a consolidation session with its own block list, the mixed test and the review screen at the end. Five standard sessions and their consolidation session form a cycle, and the cycle is the unit for everything above a session: the time target of 11.5 hours (6 sessions of about 115 minutes), the change in positions mastered, the cycle review, the mixed test's rolling figure over 4 cycles, and one new tactics theme per cycle at most. Figures the routine states in days (recall over 30 days, median over 14 days, reviews due in the next 7 days) stay in days.
 
@@ -587,13 +587,13 @@ Each drill is one component used by both the session and Practice; Practice simp
 **Vision, level 1.** Five 2-minute runs.
 - *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if the device's "Say the square aloud" option is on; tap the square. Every tap is marked for a moment: green on the square asked, and red on the one tapped when it was another.
 - *Name square:* a square gets a green contour; answer with a file key then a rank key (or two keystrokes). A wrong name is a miss: the square named gets a red contour for a few seconds, the message reads "This is f5 not b2", and the right name has to be given before the next square comes. The correction is not recorded as a second answer.
-- *Square colours:* no board; the name is shown; tap Light or Dark.
+- *Square colors:* no board; the name is shown; tap Light or Dark.
 - No count of right and wrong answers is shown while a run is on; only the last wrong answer is, in words. The figures come when the run is over.
 - Squares come at random, weak and slow ones more often, never twice running. The first run of each drill each day draws evenly and counts toward that drill's gate; each drill and side passes on its own, and a passed drill's runs go to the ones still open.
 
 **Knight routes.** A white knight stands on the start square and the target square has a green contour; both are also named. Tap each square the knight jumps to, in order; each tap gets its number (1, 2, 3, …). The app checks each jump is legal and the route is shortest, and records the time. After a miss one shortest route is shown, all its numbers at once, and you play it once by tapping its squares in order. After the gate is met, only routes of 4 or more jumps are set.
 
-**Mates in 1.** Reviews due today first (oldest first, unlabelled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. Each graded answer sets the next review date.
+**Mates in 1.** Reviews due today first (oldest first, unlabeled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. Each graded answer sets the next review date.
 
 **Tactics.** Same mechanics over whole lines; the app plays the opponent's moves, one wrong move is a miss, the clock stops on your last move. Until the tactics gate opens the block holds only own-game positions, and its spare minutes go to Calculation. From then on it also runs the themes as the routine sets them out: Learn, Mix and Maintain, probes and fading, with your puzzle rating and each theme's rating worked out by the Glicko-2 method.
 
@@ -614,11 +614,11 @@ The app solves mates in 2 and 3 itself, so no engine is needed here.
 
 **Endings.** You play the winning side; after each of your moves the app asks the tablebase for the reply that resists longest. Par is the tablebase's shortest mate from the start position. Your moves and thinking time per move are counted and graded Easy, Good, Slower or Failed (also failed: stalemate, losing a piece, 50 moves). Two ways out: "I don't know" gives the position up as Failed and shows the tablebase's line; Skip leaves no grade and keeps the position in the queue, as the routine says. Order: reviews due, then the current ending's fixed positions, then 3 fresh extras. The next ending opens on the routine's gate. Without a connection the block cannot run and is offered as skipped.
 
-**Mixed test (consolidation).** 20 items, unlabelled: seen pattern positions plus 2 or 3 from endings already passed, each graded and rescheduled as in its own drill.
+**Mixed test (consolidation).** 20 items, unlabeled: seen pattern positions plus 2 or 3 from endings already passed, each graded and rescheduled as in its own drill.
 
 **Scheduling and guards.** Review dates come from the FSRS method (the `ts-fsrs` library) with the config's target recall and longest gap. The backlog guard per block, the recall guard, the retire rule for tactics, and "mastered" are computed from the log exactly as the routine states them.
 
-**Flipped and mirrored repeats.** When a position returns for review it is shown as stored, with colours swapped, or mirrored left to right, picked at random among the forms that are legal for it. Swapping colours is always possible; mirroring needs a position without castling rights. The solution is transformed with the position. The position keeps its Id and its schedule, and the attempt line records which form was shown. This applies to mates in 1, tactics, own-game positions, returning Calculation positions and ending reviews. A first showing is always as stored.
+**Flipped and mirrored repeats.** When a position returns for review it is shown as stored, with colors swapped, or mirrored left to right, picked at random among the forms that are legal for it. Swapping colors is always possible; mirroring needs a position without castling rights. The solution is transformed with the position. The position keeps its Id and its schedule, and the attempt line records which form was shown. This applies to mates in 1, tactics, own-game positions, returning Calculation positions and ending reviews. A first showing is always as stored.
 
 ### The levels that open later
 
@@ -664,7 +664,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 - **When.** Once the queen and rook endings are passed. From then on the Endings block has two tracks, the remaining mates and the pawn endings, and takes new positions from each in turn. Each track opens its next ending on its own 80% gate.
 - **Which.** Four endings in this order: king and pawn against king; queen against a pawn on the 7th rank; Lucena; Philidor. Each is a set file of start positions in `sets/endings/pawn/`, written by you like any ending file. The `Result` tag of each position states the task.
-- **Won positions** are played like the mates, against the tablebase's longest defence. The attempt stops at mate, or as soon as the position has become an ending you have already passed and is still won: after promoting, for example, when king and queen against king is left. Par for the attempt is the perfect-play distance from the start to that stopping point, and the routine's grades apply to it unchanged.
+- **Won positions** are played like the mates, against the tablebase's longest defense. The attempt stops at mate, or as soon as the position has become an ending you have already passed and is still won: after promoting, for example, when king and queen against king is left. Par for the attempt is the perfect-play distance from the start to that stopping point, and the routine's grades apply to it unchanged.
 - **Drawn positions** are played from the defending side; the app plays the attacker.
   - *The attacker's move:* chosen by the engine already bundled for win material, playing for a win with its usual budget per move. It runs on the device, so it costs no request.
   - *The verdict on your move:* from the tablebase, one request per move, the same as in every other ending. The engine never judges you.
@@ -696,7 +696,11 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 **Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and the findings of `training check`. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask.
 
-**Practice** is a selection screen with a tile per drill: Find, Name and Colours for either side, Knight routes, Mates in 1, Tactics, Calculation, each ending already opened, and each later Vision drill and Calculation level already opened. Options are a duration, a count or no limit at all (a run without a limit goes on until you stop it) and, for positions, the collection or theme. Positions come only from those the routine has already shown you; nothing is recorded; a summary is shown when you stop and then dropped. On a wide screen the summary takes the reading column and the board stays where it was; on a phone it has the screen to itself.
+**Practice** is a selection screen with one tile per drill, under four headings. Vision: Find square, Name square, Square colors, each later Vision drill already opened, and Knight routes (a block of its own in the routine; here it stands with the other board-vision drills). Patterns: Mates in 1 and Tactics. Calculation: each level already opened. Endings: each ending already opened.
+
+A tile opens the drill's own screen, which holds its options and Start: a duration, a count or no limit at all (a run without a limit goes on until you stop it), the side at the bottom for the drills trained from both sides, and for positions the collection or theme. Once the drill starts, the options give way to it. When the run is over the same screen shows its summary above the options, ready to start again; the summary is dropped when you leave. On a wide screen the board is in its place the whole time; on a phone it appears when the drill starts. Positions come only from those the routine has already shown you, and nothing is recorded.
+
+**Settings** holds, besides the data store and the block limits, two choices about the board that belong to the device, both off at first: *Drag pieces* (a move is always made by tapping the piece and then its square; with this on, a piece can also be dragged) and *Show legal moves* (the squares a picked piece may go to are marked).
 
 ## 9. Security
 
@@ -786,7 +790,7 @@ Almost everything can open within the first four weeks, so there is no small cor
 
 ### Release 1: everything that can be needed in sessions 1 to 12
 
-1. **Foundations.** Licence changed to GPL-3.0-or-later; project set up with tests and automatic publishing (the Python environment with nodeenv and its `env` scripts are already in place); app shell, navigation and the board with Merida pieces; the `training` command with `check`, `add` and `fix`, and the data repo's Action; the data repo's config files and README; a few made-up positions per drill as test material in the app repo.
+1. **Foundations.** License changed to GPL-3.0-or-later; project set up with tests and automatic publishing (the Python environment with nodeenv and its `env` scripts are already in place); app shell, navigation and the board with Merida pieces; the `training` command with `check`, `add` and `fix`, and the data repo's Action; the data repo's config files and README; a few made-up positions per drill as test material in the app repo.
 2. **Data store.** The connect screen (provider, repo, token, device label) behind a provider interface with GitHub as its one implementation, reading with the device cache, the write queue and sync, the Sets screen, app updates and the data format number.
 3. **Day-one drills.** Vision level 1, Knight routes, Mates in 1, Tactics for own-game positions, Calculation at mate in 2 with the line editor and mate solver, the five elementary mates with the tablebase and fresh extras, flipped and mirrored repeats; all writing to the record.
 4. **Session.** Day planner, clocks and pause, block limits by time and by positions with their Settings table, day lengths and short days, scheduling, guards, gates, consolidation with the mixed test and cycle review, resuming on another device.

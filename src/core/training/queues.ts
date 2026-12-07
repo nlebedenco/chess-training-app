@@ -174,7 +174,7 @@ const RATING_SPREAD = 300;
 
 /**
  * Tactics: reviews due, then the probes due, then new own-game positions, then
- * the themes: Learn puzzles with their theme named, and Mix puzzles unlabelled
+ * the themes: Learn puzzles with their theme named, and Mix puzzles unlabeled
  * and in mixed order. Until the tactics gate opens there are no themes.
  */
 export async function tacticsPlan(training: Training, options: PatternOptions): Promise<TacticsPlan> {

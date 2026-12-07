@@ -18,7 +18,7 @@
   background-size: 25% 25%;
 }
 
-/* A piece is drawn a little smaller than its square and centred in it; Chessground's
+/* A piece is drawn a little smaller than its square and centered in it; Chessground's
    own setting fills the square edge to edge. The whole square still takes the click. */
 .cg-wrap piece {
   background-size: 88%;
@@ -76,11 +76,11 @@
   padding: 0 3px 2px 0;
 }
 
-/* Each coordinate takes the colour of the other squares: light on a dark square,
+/* Each coordinate takes the color of the other squares: light on a dark square,
    dark on a light one. With White at the bottom, a1 is dark, so the odd ranks
    (down the a-file) and the odd files (along the first rank) sit on dark squares;
    with Black at the bottom it is the other way round.
-   The selectors carry .board so that they win over Chessground's own colours. */
+   The selectors carry .board so that they win over Chessground's own colors. */
 .board .cg-wrap.orientation-white coords coord:nth-child(odd),
 .board .cg-wrap.orientation-black coords coord:nth-child(even) {
   color: var(--board-light);

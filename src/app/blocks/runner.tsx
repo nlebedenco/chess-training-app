@@ -1,6 +1,6 @@
 // What every block does the same way: take the next item, show it, and on a
 // pause hide it. An item that was on screen unanswered when the pause came is
-// void and is shown afresh afterwards; an answered one is done with.
+// void and is shown afresh afterward; an answered one is done with.
 //
 // A block's time limit never cuts an item off. The clock is only looked at
 // when the next item is asked for (each block's `next` does it), so the item

@@ -1,4 +1,4 @@
-// Vision level 1: one timed run of Find square, Name square or Square colours.
+// Vision level 1: one timed run of Find square, Name square or Square colors.
 // The answers are handed over together when the run is over, so a run that
 // was broken off leaves nothing behind. The time never cuts a square off: the
 // one on screen when it runs out is still answered, and the run ends with it.
@@ -12,7 +12,8 @@ import type { VisionFields } from '../../core/training/training.ts';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Key } from '../Board.tsx';
 import { Stage, clockText, useKeys, useTick } from './shared.tsx';
-import { canSpeak, setVoiceWanted, speakSquare, stopSpeaking, voiceWanted } from './voice.ts';
+import { useStore } from '../store/StoreContext.tsx';
+import { canSpeak, speakSquare, stopSpeaking } from './voice.ts';
 
 export interface SquareRunProps {
   run: VisionRun;
@@ -50,7 +51,8 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const [flash, setFlash] = useState<{ marks: Map<Key, string>; ms: number }>();
   // Name square: a wrong name is a miss, and the right one is wanted before the next square comes.
   const correcting = useRef(false);
-  const [voice, setVoice] = useState(voiceWanted);
+  const { settings, changeSettings } = useStore();
+  const voice = settings.voice && canSpeak();
   const started = useRef(performance.now());
   const shown = useRef(performance.now());
   const answers = useRef<VisionFields[]>([]);
@@ -71,6 +73,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const speaks = run.drill === 'find' && voice;
   useEffect(() => {
     if (speaks) speakSquare(makeSquare(asked));
+    else stopSpeaking();
   }, [speaks, asked]);
   useEffect(() => stopSpeaking, []);
 
@@ -105,7 +108,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
       }
       return;
     }
-    const right = run.drill === 'colours' ? (isLight(square) ? 'light' : 'dark') : name;
+    const right = run.drill === 'colors' ? (isLight(square) ? 'light' : 'dark') : name;
     const ok = given === right;
     const fields: VisionFields = {
       time: new Date().toISOString(),
@@ -139,7 +142,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
 
   const key = (pressed: string) => {
     const letter = pressed.toLowerCase();
-    if (run.drill === 'colours') {
+    if (run.drill === 'colors') {
       if (letter === 'l') answer('light');
       else if (letter === 'd') answer('dark');
     } else if (run.drill === 'name') {
@@ -166,10 +169,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
           <input
             type="checkbox"
             checked={voice}
-            onChange={(event) => {
-              setVoiceWanted(event.target.checked);
-              setVoice(event.target.checked);
-            }}
+            onChange={(event) => changeSettings({ ...settings, voice: event.target.checked })}
           />
           <span>Say the square aloud</span>
         </label>
@@ -177,7 +177,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
     </section>
   );
 
-  if (run.drill === 'colours') {
+  if (run.drill === 'colors') {
     return (
       <div className="page drill-page">
         {head}

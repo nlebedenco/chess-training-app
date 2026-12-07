@@ -1,4 +1,4 @@
-// The board: Lichess's Chessground, shown in the app's colours with the Merida
+// The board: Lichess's Chessground, shown in the app's colors with the Merida
 // pieces. Every drill that shows a position uses this component.
 
 import { Chessground } from '@lichess-org/chessground';
@@ -7,6 +7,7 @@ import type { Config } from '@lichess-org/chessground/config';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { useEffect, useRef } from 'react';
+import { useStore } from './store/StoreContext.tsx';
 
 /** How far a finger may slide and still count as a tap, in pixels. */
 const TAP_SLACK = 12;
@@ -42,7 +43,7 @@ export interface BoardProps {
   coordinates?: boolean;
   /** Arrows and circles drawn over the board. */
   shapes?: DrawShape[];
-  /** Squares shown in a colour of their own: `asked`, `right`, `wrong` or `picked`. */
+  /** Squares shown in a color of their own: `asked`, `right`, `wrong` or `picked`. */
   marks?: Map<Key, string>;
   /** Called when a piece was moved on the board. */
   onMove?: (from: Key, to: Key) => void;
@@ -71,6 +72,8 @@ export function Board({
   selected.current = onSelect;
   const facing = useRef(orientation);
   facing.current = orientation;
+  // How pieces are moved is the device's choice, made in Settings.
+  const { settings } = useStore();
 
   const config: Config = {
     fen,
@@ -80,7 +83,8 @@ export function Board({
     check,
     coordinates,
     highlight: { lastMove: true, check: true, custom: marks ?? new Map() },
-    movable: { free: false, color: dests ? turn : undefined, dests: dests ?? new Map(), showDests: true },
+    movable: { free: false, color: dests ? turn : undefined, dests: dests ?? new Map(), showDests: settings.showLegalMoves },
+    draggable: { enabled: settings.dragPieces },
     drawable: { enabled: false, visible: true, autoShapes: shapes ?? [] },
   };
 

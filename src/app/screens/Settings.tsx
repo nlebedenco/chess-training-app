@@ -84,6 +84,19 @@ export function Settings() {
         </section>
       )}
 
+      <section className="panel">
+        <h2>Board</h2>
+        <p className="muted small">These belong to this device. A move is always made by tapping the piece and then its square.</p>
+        <label className="check">
+          <input type="checkbox" checked={settings.dragPieces} onChange={(event) => changeSettings({ ...settings, dragPieces: event.target.checked })} />
+          <span>Drag pieces: a piece can also be dragged to its square.</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={settings.showLegalMoves} onChange={(event) => changeSettings({ ...settings, showLegalMoves: event.target.checked })} />
+          <span>Show legal moves: when a piece is picked, the squares it may go to are marked.</span>
+        </label>
+      </section>
+
       <BlockLimits />
 
       {training && (
@@ -113,7 +126,7 @@ export function Settings() {
         <dl className="facts">
           <dt>Version</dt>
           <dd className="digits">{__APP_VERSION__}</dd>
-          <dt>Licence</dt>
+          <dt>License</dt>
           <dd>GNU General Public License, version 3 or later</dd>
           <dt>Board</dt>
           <dd>Chessground, by Lichess (GPL-3.0-or-later)</dd>

@@ -168,7 +168,7 @@ describe('the tactics themes', () => {
 
   const learned = (): AttemptLine[] => [...opening(), ...many(10, () => fork(day(5))), ...many(10, () => pin(day(5)))];
 
-  it('go from Learn to Mix after the routine\'s number of labelled puzzles', () => {
+  it('go from Learn to Mix after the routine\'s number of labeled puzzles', () => {
     const nine = run([...opening(), ...many(9, () => fork(day(5)))]);
     expect(tacticsOf(nine).themes[0]).toMatchObject({ name: 'fork', phase: 'learn', count: 9 });
     const themes = tacticsOf(run(learned())).themes;

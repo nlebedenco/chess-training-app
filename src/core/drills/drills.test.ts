@@ -9,7 +9,7 @@ import { acceptsMove, firstMoveChecks, mainLine, solutionText } from '../sets/so
 import { sampleFiles, seeded } from '../testSupport.ts';
 import { checkPlan, findStep } from './calc.ts';
 import type { Hop, PlanNode } from './calc.ts';
-import { bestDefence, freshExtra, materialOf, parOf, randomPlacement, verdictOf } from './ending.ts';
+import { bestDefense, freshExtra, materialOf, parOf, randomPlacement, verdictOf } from './ending.ts';
 import { formsFor, inForm, transformFen } from './forms.ts';
 import { endingLimits, gradeEnding, gradeTimed } from './grading.ts';
 import { isShortestRoute, knightDistance, randomRoute, shortestRoute } from './knight.ts';
@@ -83,7 +83,7 @@ describe('a line', () => {
 describe('forms', () => {
   const fork = stored('r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1', moves('Nc7+', 'Kd7', 'Nxa8'), { lastMove: 'd8e8' });
 
-  it('swap the colours of position, solution and last move', () => {
+  it('swap the colors of position, solution and last move', () => {
     const swapped = inForm(fork, 'swapped');
     expect(swapped.fen).toBe('4k3/8/8/8/3n4/8/8/R3K3 b - - 0 1');
     expect(solutionText(swapped)).toBe('1... Nc2+ 2. Kd2 Nxa1');
@@ -232,7 +232,7 @@ describe('knight routes', () => {
 });
 
 describe('squares', () => {
-  it('have their colours', () => {
+  it('have their colors', () => {
     expect(isLight(sq('a1'))).toBe(false);
     expect(isLight(sq('h1'))).toBe(true);
     expect(isLight(sq('c7'))).toBe(false);
@@ -273,8 +273,8 @@ describe('endings', () => {
   });
 
   it('defend with the reply that resists longest, or one that escapes', () => {
-    expect(bestDefence(answer({ category: 'loss', moves: [move('a', 'win', 5), move('b', 'win', 13), move('c', 'win', 9)] }))!.uci).toBe('b');
-    expect(bestDefence(answer({ category: 'draw', moves: [move('a', 'win', 5), move('b', 'draw', null)] }))!.uci).toBe('b');
+    expect(bestDefense(answer({ category: 'loss', moves: [move('a', 'win', 5), move('b', 'win', 13), move('c', 'win', 9)] }))!.uci).toBe('b');
+    expect(bestDefense(answer({ category: 'draw', moves: [move('a', 'win', 5), move('b', 'draw', null)] }))!.uci).toBe('b');
   });
 
   it('make fresh positions with the pieces of an example', async () => {

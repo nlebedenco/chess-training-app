@@ -80,19 +80,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // At the start: the device's own copy first, so that the app works offline, then the store.
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     const saved = savedConnection();
     if (!saved) {
       setPhase('disconnected');
       return;
     }
     void openStore(saved).then((opened) => {
-      if (cancelled) return;
+      if (canceled) return;
       adopt(opened);
       void sync();
     });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [adopt, sync]);
 

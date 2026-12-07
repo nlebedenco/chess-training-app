@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { positionFromFen } from '../../core/chess/position.ts';
 import type { Routine } from '../../core/config/schema.ts';
-import { bestDefence, parOf, verdictOf } from '../../core/drills/ending.ts';
+import { bestDefense, parOf, verdictOf } from '../../core/drills/ending.ts';
 import { ENDING_GRADES, endingLimits, gradeEnding } from '../../core/drills/grading.ts';
 import type { EndingResult } from '../../core/drills/grading.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
@@ -118,7 +118,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
       () => tablebase.probe(makeFen(after.toSetup())),
       (answer) => {
         if (verdictOf(answer) === 'thrown') return finish('failed', count, 'the win is gone');
-        const reply = bestDefence(answer);
+        const reply = bestDefense(answer);
         const replyMove = reply && (parseUci(reply.uci) as NormalMove | undefined);
         if (!replyMove) return finish('failed', count, 'the tablebase gave no reply');
         const lost = after.board.occupied.has(replyMove.to);
@@ -186,7 +186,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
                 Move {moves + 1} · par {par} · Good up to {limits.good}, solved up to {limits.slower}
               </p>
             )}
-            {busy && <p className="muted">{par === undefined ? 'Asking the tablebase for par…' : 'The tablebase is choosing the defence…'}</p>}
+            {busy && <p className="muted">{par === undefined ? 'Asking the tablebase for par…' : 'The tablebase is choosing the defense…'}</p>}
             {problem && (
               <div className="problem" role="alert">
                 <p>{problem}</p>

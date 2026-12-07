@@ -12,3 +12,7 @@
   
   How to apply: When shown example files, treat them as evidence for what the general format must allow, not as a spec 
   to build an adapter for. A converter earns a place in the project only if it will be used repeatedly.
+
+- **American spelling.**
+  Write American English everywhere: the app's text, code, comments, documents and commit messages ("color", not
+  "colour"; "canceled", not "cancelled"), unless explicitly told otherwise.

@@ -21,11 +21,15 @@ export interface DeviceSettings {
   backgroundSets: boolean;
   /** Whether Find square says the square's name aloud. */
   voice: boolean;
+  /** Whether a piece can be dragged to its square. Off, a move is two taps: the piece, then the square. */
+  dragPieces: boolean;
+  /** Whether the squares a picked piece may go to are marked. */
+  showLegalMoves: boolean;
 }
 
 const CONNECTION = 'chess-training.connection';
 const SETTINGS = 'chess-training.settings';
-const DEFAULTS: DeviceSettings = { backgroundSets: true, voice: false };
+const DEFAULTS: DeviceSettings = { backgroundSets: true, voice: false, dragPieces: false, showLegalMoves: false };
 
 /** The name of the device's database. */
 export const DEVICE_DATABASE = 'chess-training';

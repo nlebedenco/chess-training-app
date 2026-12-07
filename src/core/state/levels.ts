@@ -239,7 +239,7 @@ export function noteGraded(state: TrainingState, line: AttemptLine, rules: Rules
       const next = rules.scheduler.next(entry.card, failed ? 'again' : 'good', line.time, line.day);
       entry.card = next.card;
       if (failed) {
-        // Fading: back to Mix after a short labelled refresher. A second failed probe confirms it.
+        // Fading: back to Mix after a short labeled refresher. A second failed probe confirms it.
         entry.fading = Math.min(2, entry.fading + 1);
         entry.phase = 'refresh';
         entry.count = 0;

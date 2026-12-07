@@ -56,25 +56,25 @@ export function Sets() {
   const config = state?.config;
   useEffect(() => {
     if (!store) return;
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       const [known, sets, findings, head] = await Promise.all([store.knownSetFiles(), store.sets(), store.findings(), store.mirror.head()]);
-      if (!cancelled) setOverview({ known, read: new Map(sets.map((set) => [set.path, set])), findings, ...(head ? { changed: head.date } : {}) });
+      if (!canceled) setOverview({ known, read: new Map(sets.map((set) => [set.path, set])), findings, ...(head ? { changed: head.date } : {}) });
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [store, readCount, knownCount, config, state?.synced]);
 
   useEffect(() => {
     if (!store) return;
-    let cancelled = false;
+    let canceled = false;
     store.info().then(
-      (found) => !cancelled && setInfo(found),
+      (found) => !canceled && setInfo(found),
       () => undefined, // without a connection the size is simply not shown
     );
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [store, state?.synced]);
 
@@ -187,10 +187,10 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    void store?.positions(file).then((found) => !cancelled && setPositions(found));
+    let canceled = false;
+    void store?.positions(file).then((found) => !canceled && setPositions(found));
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [store, file]);
 

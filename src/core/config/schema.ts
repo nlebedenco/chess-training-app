@@ -1,6 +1,6 @@
 // The shape of the four config files in the data store. The app holds no
 // number of the routine itself: every value comes from these files, and a
-// missing, misspelt or ill-typed one is an error, never a silent default.
+// missing, misspelled or ill-typed one is an error, never a silent default.
 
 import { z } from 'zod';
 import { SET_FOLDERS } from '../sets/layout.ts';
@@ -65,7 +65,7 @@ export const routineSchema = z
     vision: z.strictObject({
       run_minutes: z.strictObject({ quick: positive, slow: positive }),
       slipped_pass_days: whole,
-      squares: z.strictObject({ gate, find: timed, name: timed, colours: timed }),
+      squares: z.strictObject({ gate, find: timed, name: timed, colors: timed }),
       lines: z.strictObject({ gate, min_diagonal_squares: whole, diagonals: timed, ranks: timed }),
       reach: z.strictObject({ gate, median_seconds: positive, pieces: z.strictObject({ start: whole, max: whole }), step_up: stepUp }),
       hidden_knight: z.strictObject({ gate, median_seconds: positive }),

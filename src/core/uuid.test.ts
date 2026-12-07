@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { isUuidV7, uuidV7Source } from './uuid.ts';
 
-test('recognises a UUID version 7 and nothing else', () => {
+test('recognizes a UUID version 7 and nothing else', () => {
   expect(isUuidV7('01a24d7c-6d00-7d3a-b1f0-3a9c5e8d2f10')).toBe(true);
   expect(isUuidV7('01A24D7C-6D00-7D3A-B1F0-3A9C5E8D2F10')).toBe(false); // not the usual lower-case form
   expect(isUuidV7('f47ac10b-58cc-4372-a567-0e02b2c3d479')).toBe(false); // version 4

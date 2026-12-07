@@ -1,4 +1,4 @@
-// A position that returns for review is shown as stored, with colours
+// A position that returns for review is shown as stored, with colors
 // swapped, or mirrored left to right, so that the pattern is learned rather
 // than the picture. The solution is transformed with the position.
 
@@ -20,7 +20,7 @@ export const isForm = (value: string): value is Form => value === '' || value ==
 
 const mapSquare = (square: Square, form: Form): Square => (form === 'swapped' ? square ^ 56 : form === 'mirrored' ? square ^ 7 : square);
 
-/** The forms a position can take. Swapping colours is always possible; mirroring needs a position without castling rights. */
+/** The forms a position can take. Swapping colors is always possible; mirroring needs a position without castling rights. */
 export function formsFor(fen: string): Form[] {
   return fen.split(' ')[2] === '-' ? ['', 'swapped', 'mirrored'] : ['', 'swapped'];
 }

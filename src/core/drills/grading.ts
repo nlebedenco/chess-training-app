@@ -22,7 +22,7 @@ export interface EndingPlay {
   solved: boolean;
   /** Your moves. */
   moves: number;
-  /** The shortest possible number of moves against perfect defence. */
+  /** The shortest possible number of moves against perfect defense. */
   par: number;
   /** Thinking time over all your moves. */
   ms: number;

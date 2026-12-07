@@ -179,7 +179,7 @@ export function gateOf(key: string, routine: Routine): Gate | undefined {
       return { correct: routine.knight.gate.correct, days: routine.knight.gate.days, medianSeconds: routine.knight.gate.median_seconds };
     case 'find':
     case 'name':
-    case 'colours':
+    case 'colors':
       return { ...vision.squares.gate, medianSeconds: vision.squares[drill].median_seconds };
     case 'diagonals':
     case 'ranks':

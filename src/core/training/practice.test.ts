@@ -93,15 +93,13 @@ describe('what Practice can draw from', () => {
 describe('the tiles', () => {
   it('on day one offer the square drills and knight routes, and name the position drills without opening them', () => {
     const tiles = practiceTiles(state([]), routine);
-    expect(tiles.filter((tile) => tile.kind === 'vision').map((tile) => tile.name)).toEqual([
-      "Find square, White's side",
-      "Find square, Black's side",
-      "Name square, White's side",
-      "Name square, Black's side",
-      'Square colours',
+    expect(tiles.filter((tile) => tile.kind === 'vision').map((tile) => [tile.name, tile.runs!.map((run) => run.side)])).toEqual([
+      ['Find square', ['white', 'black']],
+      ['Name square', ['white', 'black']],
+      ['Square colors', ['']],
     ]);
     expect(tiles.filter((tile) => tile.kind !== 'vision').map((tile) => [tile.group, tile.name, tile.available])).toEqual([
-      ['Knight routes', 'Knight routes', true],
+      ['Vision', 'Knight routes', true],
       ['Patterns', 'Mates in 1', false],
       ['Patterns', 'Tactics', false],
       ['Calculation', 'Calculation', false],
@@ -125,7 +123,7 @@ describe('the tiles', () => {
       ['Rook', 'endings', 1],
     ]);
     // The later Vision drills stay closed until their level opens.
-    expect(tiles.some((tile) => tile.run?.drill === 'diagonals')).toBe(false);
+    expect(tiles.some((tile) => tile.runs?.[0]?.drill === 'diagonals')).toBe(false);
   });
 });
 

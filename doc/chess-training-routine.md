@@ -22,12 +22,12 @@ Every drill follows these rules:
 4. **Space every item.** Each position has its own next-review date: misses come back soon, easy items fade out.
 5. **Speed measures patterns; accuracy measures calculation.** Pattern drills are timed. Calculation is untimed but strict.
 6. **No trial and error in calculation.** Pieces stay where they are until the whole line is decided.
-7. **Blocked first, then mixed.** New material arrives in short runs of similar items; reviews are mixed and unlabelled.
+7. **Blocked first, then mixed.** New material arrives in short runs of similar items; reviews are mixed and unlabeled.
 8. **Same setup every time, both sides from day one.** Same board and pieces; vision drills are done from White's and from Black's side.
 9. **Stay in the success band.** About 80–85% first-try success on new pattern items and 60–70% on calculation, with about 90% recall on reviews; adjust difficulty when results drift outside these bands.
 10. **Mastery gates, not the calendar.** Move on when the record shows a skill is accurate and fast, on separate days.
 
-**Games.** The two hours are training only. One or two slow games a week, analysed afterwards, are recommended outside them: their mistakes become pattern items from the first week, and they show whether the training reaches play.
+**Games.** The two hours are training only. One or two slow games a week, analyzed afterward, are recommended outside them: their mistakes become pattern items from the first week, and they show whether the training reaches play.
 
 ## What you need
 
@@ -36,7 +36,7 @@ The routine needs a board, numbered puzzle collections, something that defends p
 - **Board and pieces**, set up where you can leave a position untouched while you think.
 - **Puzzle collections, numbered:** mate in 1 (pattern work) and mate in 2 (calculation); mate in 3 later. Collections grow: a batch added later simply joins the unseen positions of its collection. A position may show several motifs and may sit in more than one collection; how the collections are filled is outside the routine.
 - **Elementary mate positions:** king and queen, king and rook, two rooks, two bishops, bishop and knight, against a lone king, each with a fixed set of start positions.
-- **Perfect defence for endings:** an endgame tablebase or a strong engine plays the defending side, so it always resists longest.
+- **Perfect defense for endings:** an endgame tablebase or a strong engine plays the defending side, so it always resists longest.
 - **A random square picker** for Vision and Knight routes (a partner, a shuffled deck of 64 cards, or any random generator).
 - **A stopwatch**, used two ways: to time each answer in the timed drills, and as the session clock. The session clock is paused for every interruption, so it adds up only time actually spent training.
 - **A record:** one line per attempt, and a next-review date per position. A spreadsheet or any spaced-repetition flashcard tool can hold the schedule.
@@ -47,7 +47,7 @@ A standard day is about 120 minutes in seven blocks. The fast, timed work comes 
 
 | Order | Block | Minutes | Positions | Content |
 | --- | --- | --- | --- | --- |
-| 1 | Vision | 10 | – | Find square and Name square from each side, then square colours |
+| 1 | Vision | 10 | – | Find square and Name square from each side, then square colors |
 | 2 | Knight routes | 5 | 30 | Shortest knight routes, board in view |
 | 3 | Mates in 1 | 15 | 30 | Mates in 1 due today, then new ones |
 | 4 | Tactics | 25 | 25 | Tactics and own-game positions due today, probes, then new ones |
@@ -79,9 +79,9 @@ Each block is a run of short tests; the steps below are the same whether a perso
 2. **Find square, Black's side (2 min).** The same, with Black at the bottom.
 3. **Name square, White's side (2 min).** A square is pointed out on a board with White at the bottom; say its name.
 4. **Name square, Black's side (2 min).** The same, with Black at the bottom.
-5. **Square colours (2 min).** A square is named; say light or dark without looking at a board.
+5. **Square colors (2 min).** A square is named; say light or dark without looking at a board.
 
-Squares come at random, but more often the ones you miss or answer slowly, and never the same square twice in a row. Aim for answers under 1.5 seconds (2 seconds for colours).
+Squares come at random, but more often the ones you miss or answer slowly, and never the same square twice in a row. Aim for answers under 1.5 seconds (2 seconds for colors).
 
 ### 2. Knight routes (5 min or 30 routes)
 
@@ -106,7 +106,7 @@ A position counts as a mate in 1 when the side to move mates in one move, whatev
 
 ### 4. Tactics (25 min or 25 positions)
 
-1. First the tactics puzzles and own-game positions due today, oldest due first, unlabelled and mixed across themes.
+1. First the tactics puzzles and own-game positions due today, oldest due first, unlabeled and mixed across themes.
 2. Then any theme probes due today (see How the routine grows).
 3. Then new items: own-game positions (the position before each mistake from your recent games, as you add them), then new puzzles for the active themes.
 4. Find the whole line: a wrong move at any point is a miss, and the clock stops on your last move. Targets: the wave's target for a puzzle, 60 seconds for an own-game position.
@@ -136,11 +136,11 @@ Stand up and leave the board and screens. The break may be skipped and is not tr
 
 ### 7. Endings (30 min or 10 positions)
 
-The five elementary mates come in this order: queen, rook, two rooks, two bishops, bishop and knight, each with a fixed set of start positions. You always play the winning side against perfect defence.
+The five elementary mates come in this order: queen, rook, two rooks, two bishops, bishop and knight, each with a fixed set of start positions. You always play the winning side against perfect defense.
 
 1. First play the ending positions due for review today.
 2. Then continue the current ending: its positions in order, then 3 extra positions picked at random from its hardest ones.
-3. Count your moves against par, the shortest possible mate against perfect defence:
+3. Count your moves against par, the shortest possible mate against perfect defense:
    - **Good:** within par + 2 moves, or 1.25 × par if that is more.
    - **Slower:** within twice par and never past 50 moves; still solved.
    - **Failed:** beyond that, stalemate, losing material, or "I don't know": giving the position up because you do not see how to make progress.
@@ -160,7 +160,7 @@ Every mate-in-1 and ending position gets a grade after each attempt, and a space
 - A skipped ending position gets no grade and stays in the queue. Skipping sets a position aside untried; "I don't know" gives it up as Failed.
 - A tactics puzzle solved first try within its target is retired; only missed or slow puzzles are scheduled. Mates in 1 and own-game positions always stay on the schedule.
 - Calculation positions are not graded this way: each is used until calculated, coming back 14 days after a found or missed result.
-- Vision and knight routes are not scheduled; Vision simply favours weak squares.
+- Vision and knight routes are not scheduled; Vision simply favors weak squares.
 - **Backlog guard.** Each of Mates in 1, Tactics and Endings checks its own load. Estimate the time its due reviews will take as their number × your median time per review over the last 14 days. When that is more than two-thirds of the block's minutes (10 of 15, 17 of 25, 20 of 30), or the block's due reviews were left unfinished 2 days running, the block takes no new items until its backlog clears. Calculation has no guard.
 - **Recall guard.** If recall on reviews over the last 30 days falls below 85%, halve the daily limits for new items (never below 3) until it recovers.
 
@@ -181,7 +181,7 @@ After every five standard sessions, the sixth is a consolidation session: no new
 
 **Mixed test.** 20 items in mixed order, with no hint about which kind comes next: pattern positions already seen (mates in 1 and every active theme) and 2 or 3 random positions from endings already passed. Each is graded like any attempt of its drill and reschedules the same way. The result is reported as a rolling figure over the last 4 cycles.
 
-**Benchmark.** Every 4th consolidation session, the mixed test is replaced by a benchmark: at least 20 unseen puzzles from a fixed rating range chosen once, with the same format and time limit each time. Benchmark puzzles are never scheduled, so the score shows progress on positions never practised.
+**Benchmark.** Every 4th consolidation session, the mixed test is replaced by a benchmark: at least 20 unseen puzzles from a fixed rating range chosen once, with the same format and time limit each time. Benchmark puzzles are never scheduled, so the score shows progress on positions never practiced.
 
 **Cycle review**, after the last block:
 
@@ -229,10 +229,10 @@ Rated tactics puzzles fill the Tactics block, one theme at a time, once mates in
 2. **Add** at most one theme per cycle, and only when every active theme passes its gate: at least 75% of its last 20 new puzzles solved within the target time, and no theme confirmed as fading.
 3. Each theme goes through three phases:
    - **Learn:** about 10 easy puzzles, about 400 points below your puzzle rating, theme named.
-   - **Mix:** unseen puzzles about 250 points below your puzzle rating, unlabelled and mixed across the active themes, 15–20 a day in all; the theme is named only after the answer. Missed or slow ones go on the Tactics review schedule.
+   - **Mix:** unseen puzzles about 250 points below your puzzle rating, unlabeled and mixed across the active themes, 15–20 a day in all; the theme is named only after the answer. Missed or slow ones go on the Tactics review schedule.
    - **Maintain:** only occasional probes.
-4. **Probe:** each theme has its own review date. When due, solve 5 unseen, unlabelled puzzles of that theme, about 250 points below your puzzle rating.
-5. **Fading:** 2 or fewer of 5 right, or a theme rating at least 200 points below your overall rating once the theme has 40 puzzles or more. The theme goes back to Mix after a short labelled refresher; new themes wait only when a second probe confirms it.
+4. **Probe:** each theme has its own review date. When due, solve 5 unseen, unlabeled puzzles of that theme, about 250 points below your puzzle rating.
+5. **Fading:** 2 or fewer of 5 right, or a theme rating at least 200 points below your overall rating once the theme has 40 puzzles or more. The theme goes back to Mix after a short labeled refresher; new themes wait only when a second probe confirms it.
 6. Grades follow the first row of the grade table with the wave's target time. Each puzzle starts from the position after the opponent's last move, with that move shown.
 
 **Puzzle rating.** Over-the-board and puzzle ratings are different scales that do not convert reliably, so tactics use a puzzle rating of your own.
@@ -246,7 +246,7 @@ Rated tactics puzzles fill the Tactics block, one theme at a time, once mates in
 
 Vision grows level by level; each level is passed on 3 separate days before the next opens:
 
-1. **Squares:** Find, Name, Square colours. 95% right, median under 1.5 s (colours 2 s). *"Find f6." "c7: light or dark?"*
+1. **Squares:** Find, Name, Square colors. 95% right, median under 1.5 s (colors 2 s). *"Find f6." "c7: light or dark?"*
 2. **Lines:** diagonals and ranks. 90%, 4 s. *"Name the squares on the diagonal from c1 to h6."*
 3. **Reach:** piece lists in text, starting with a single piece. 90%, 6 s. *"White Bb3, Black Kg8: is it check?"*
 4. **Knight routes with the board hidden.** 90%, 5 s. *"b1 to f7: name the route."*
@@ -266,9 +266,9 @@ Levels change what a block asks, never its steps, its limits or its place in the
 
 **Vision block**
 
-- It trains only the lowest level not yet passed, starting with Find square, Name square and Square colours.
+- It trains only the lowest level not yet passed, starting with Find square, Name square and Square colors.
 - **Runs.** The block is a series of runs, each one drill from one side. Quick levels (squares, lines, reach, hidden knight routes) use 2-minute runs; slow levels (sequence, flash, blindfold mates), where each item takes 20–60 seconds, use 5-minute runs.
-- **Each drill and side climbs on its own.** Each has its own gate (for squares: 95% right, median under 1.5 s, colours 2 s, on 3 separate days), so a strong side does not wait for a weak one. The first run of each drill each day draws items evenly and is the one that counts toward its gate; later runs favour weak items.
+- **Each drill and side climbs on its own.** Each has its own gate (for squares: 95% right, median under 1.5 s, colors 2 s, on 3 separate days), so a strong side does not wait for a weak one. The first run of each drill each day draws items evenly and is the one that counts toward its gate; later runs favor weak items.
 - **Freed time goes to what is still weak.** When a drill passes, its runs go to the drills of the same level still in play, and the block keeps its length.
 - **A level opens when the one before it has fully passed.** Its drills then share the block's runs evenly.
 - **Passed drills are checked on consolidation days.** The Vision block checks them in rotation, one 2-minute run each, oldest check first; the remaining minutes go to the current level. A drill that misses its gate there takes one run a day until it passes on 2 days, while the rest of the block stays on the current level.
@@ -280,7 +280,7 @@ It keeps the board in view while Vision works through the earlier levels. When t
 
 **Calculation block**
 
-Every level keeps the same steps: set up, write the full line with the replies, commit, compare against the best defence, and record calculated, found or missed. Only the depth and what you may see change.
+Every level keeps the same steps: set up, write the full line with the replies, commit, compare against the best defense, and record calculated, found or missed. Only the depth and what you may see change.
 
 | Level | Depth | Board while you calculate | Soft limit |
 | --- | --- | --- | --- |
@@ -297,7 +297,7 @@ Every level keeps the same steps: set up, write the full line with the replies, 
 
 ### Repeats and endings
 
-- Returning positions come back colour-flipped or mirrored where legal, so the pattern is learned rather than the picture.
+- Returning positions come back color-flipped or mirrored where legal, so the pattern is learned rather than the picture.
 - Pawn endings join the ending block once the queen and rook endings are passed, running alongside the remaining mates: king and pawn against king, queen against a pawn on the 7th, Lucena, Philidor. Drawn endings are played from the defending side.
 - Later, the review schedule is tuned to your own recall history.
 
@@ -305,7 +305,7 @@ Every level keeps the same steps: set up, write the full line with the replies, 
 
 The routine works with a board, books and a notebook; these simplifications replace the measurements that are hard to make alone.
 
-- **Square drills by count.** Instead of timing each answer, count a 2-minute run. Find and Name pass at 60 answers with at most 3 wrong; colours at 50 with at most 2 wrong. Time one run of only drawing and checking cards first, and adjust the counts if your handling is faster or slower.
+- **Square drills by count.** Instead of timing each answer, count a 2-minute run. Find and Name pass at 60 answers with at most 3 wrong; colors at 50 with at most 2 wrong. Time one run of only drawing and checking cards first, and adjust the counts if your handling is faster or slower.
 - **Cards.** The square's name on one side, a small diagram with the square marked on the other. Each miss adds a duplicate card to the deck, so weak squares come up more often.
 - **Knight routes.** A printed chart of knight distances from any square shows whether a route is shortest.
 - **Review dates.** A fixed ladder replaces the scheduler: 1, 3, 7, 14, 30, 60, 120 days, one step up after a right answer and back to 1 after a miss.

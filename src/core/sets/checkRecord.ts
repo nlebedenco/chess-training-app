@@ -188,7 +188,7 @@ export function checkRecord(record: Pick<SetRecord, 'line' | 'tags' | 'movetext'
     }
     const pieces = start.board.occupied.size();
     if (pieces > TABLEBASE_PIECES) {
-      error(`the position has ${pieces} pieces; the tablebase that plays the defence knows at most ${TABLEBASE_PIECES}`, lineOf('FEN'));
+      error(`the position has ${pieces} pieces; the tablebase that plays the defense knows at most ${TABLEBASE_PIECES}`, lineOf('FEN'));
     }
   } else if (!first) {
     error('the record has no solution: its move text has no moves');

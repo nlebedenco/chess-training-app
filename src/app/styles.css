@@ -1175,21 +1175,18 @@ button.tiny {
   color: var(--muted);
 }
 
-.tile.chosen {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 .tile:disabled {
   opacity: 0.55;
 }
 
-.tile-options {
-  margin-top: 8px;
+/* A drill's options: each group of choices under its name. */
+.option-group {
+  display: grid;
+  gap: 2px;
 }
 
-.tile-options .choices {
-  margin: 8px 0;
+.option-group .choices {
+  margin: 4px 0 10px;
 }
 
 .option {
@@ -1199,7 +1196,8 @@ button.tiny {
   margin-bottom: 4px;
 }
 
-.option > span {
+.option > span,
+.option-group > span {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--muted);

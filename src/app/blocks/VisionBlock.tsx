@@ -1,7 +1,7 @@
 // Vision: a series of timed runs, each one drill from one side. The drills of
 // the current level that are not yet passed take turns; on a consolidation day
 // passed drills are checked first. The first run of a drill each day draws
-// evenly and counts toward its gate, later runs favour the weak items.
+// evenly and counts toward its gate, later runs favor the weak items.
 
 import { useRef, useState } from 'react';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';

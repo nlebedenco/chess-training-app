@@ -1,4 +1,4 @@
-// Endings: you play the winning side against the defence that resists
+// Endings: you play the winning side against the defense that resists
 // longest, and your moves are counted against par, the shortest possible mate.
 
 import { Board } from 'chessops/board';
@@ -25,7 +25,7 @@ export function verdictOf(answer: TableAnswer): Verdict {
 }
 
 /** The defender's reply that resists longest: one that escapes the loss if there is any, else the one with the farthest mate. */
-export function bestDefence(answer: TableAnswer): TableMove | undefined {
+export function bestDefense(answer: TableAnswer): TableMove | undefined {
   // Each move is valued for the side that moves next, the winner: anything but a win for it is an escape.
   const escape = answer.moves.find((move) => move.category !== 'win' && move.category !== 'cursed-win' && move.category !== 'maybe-win');
   if (escape) return escape;

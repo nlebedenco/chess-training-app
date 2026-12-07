@@ -12,8 +12,8 @@ Stages 1 to 6 of the plan, which is all of release 1:
 - the `training` command with `check`, `add`, `fix`, `import` and `rebuild`, for looking after the data repo;
 - the format of the data repo's config files and position sets, with a made-up example in [sample-data/](sample-data);
 - the data store: the connect screen, reading with a copy kept on the device, the queue of changes waiting to be pushed, and the Sets screen;
-- the day-one drills, each writing to the record: Vision level 1 (Find square, Name square, Square colours), Knight routes, Mates in 1, Tactics for own-game positions, Calculation at mate in 2 with the line editor and the mate solver, and the five elementary mates against the Lichess tablebase with fresh extra positions;
-- review dates by the FSRS method, and reviews shown colour-swapped or mirrored;
+- the day-one drills, each writing to the record: Vision level 1 (Find square, Name square, Square colors), Knight routes, Mates in 1, Tactics for own-game positions, Calculation at mate in 2 with the line editor and the mate solver, and the five elementary mates against the Lichess tablebase with fresh extra positions;
+- review dates by the FSRS method, and reviews shown color-swapped or mirrored;
 - the session: the day planned from the block limits for any day length, block clocks, pause and resuming on another device, the limits table in Settings, the recall and backlog guards, consolidation sessions with the mixed test and the cycle review, and the checkpoint under `state/` with Rebuild;
 - the later levels: Vision levels 2 to 4 (Lines, Reach, Hidden knight routes) with checks of passed drills and the retirement of the Knight routes block; tactics themes with Learn, Mix and Maintain, probes, fading, and puzzle ratings by the Glicko-2 method; Calculation at mate in 3, and win-material blocks judged by the Stockfish engine, which runs in the browser;
 - Progress: a card per line of the routine's “What to watch” table, among them training time per session and cycle, recall on reviews, positions mastered by collection, the Calculation split, the endings' grades, a board-shaped heat map per square drill, the review load of the coming days, and the guards;
@@ -74,13 +74,13 @@ training check --data sample-data
 | `sample-data/` | A small made-up data store, laid out like the real one, that the tests run against |
 | `scripts/`, `bin/` | The environment scripts and the `training` launchers |
 
-## Licence
+## License
 
 GPL-3.0-or-later; see [LICENSE](LICENSE).
 
 The app includes work by others:
 
-| Part | Author | Licence |
+| Part | Author | License |
 | --- | --- | --- |
 | [Chessground](https://github.com/lichess-org/chessground), the board | Lichess | GPL-3.0-or-later |
 | [chessops](https://github.com/niklasf/chessops), the rules of chess | Niklas Fiekas | GPL-3.0-or-later |
