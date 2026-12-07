@@ -99,7 +99,7 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? `${done} done` : `${Math.min(done + 1, limits.positions)} of ${limits.positions}`;
+  const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
   const head = <BlockHead title={title} clock={clock} count={runner.current?.item.retry ? 'second tries' : count} controls={controls} />;
 
   if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;

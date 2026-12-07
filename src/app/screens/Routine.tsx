@@ -1,39 +1,32 @@
-// Routine: the day's training. Until the session exists, each block of the
-// day is started here on its own, with the limits of a standard day.
+// Routine: the day's session. The screen says what today is, offers the day
+// lengths, and starts or continues the session; while it runs, the session
+// has the screen.
 
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { BlockName } from '../../core/config/schema.ts';
-import { dueItems } from '../../core/state/state.ts';
+import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
+import type { Guards } from '../../core/session/guards.ts';
+import { closeLine, holding, openLines, sessionView } from '../../core/session/session.ts';
+import type { SessionView } from '../../core/session/session.ts';
+import { GUARDED_DRILLS, dueItems } from '../../core/state/state.ts';
 import type { Drill } from '../../core/state/state.ts';
-import { BlockClock } from '../blocks/clock.ts';
-import type { EndedBy } from '../blocks/clock.ts';
-import { CalcBlock } from '../blocks/CalcBlock.tsx';
-import { EndingBlock } from '../blocks/EndingBlock.tsx';
-import { KnightBlock } from '../blocks/KnightBlock.tsx';
-import { PatternBlock } from '../blocks/PatternBlock.tsx';
-import { BLOCK_NAMES } from '../blocks/runner.tsx';
-import type { BlockProps } from '../blocks/runner.tsx';
-import { VisionBlock } from '../blocks/VisionBlock.tsx';
+import { matesNewPerDay } from '../../core/training/queues.ts';
+import type { Training } from '../../core/training/training.ts';
+import { BLOCK_NAMES } from '../blocks/names.ts';
+import { clockText, useTick } from '../drills/shared.tsx';
+import { CycleReview } from '../session/CycleReview.tsx';
+import { Session } from '../session/Session.tsx';
+import { savedSitting } from '../session/sitting.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 
-const ENDED: Record<EndedBy, string> = {
-  time: 'its time was up',
-  count: 'its number of positions was reached',
-  empty: 'nothing was left to do',
-  skipped: 'it was skipped',
-  stopped: 'you stopped it',
-};
-
-const DRILLS: Partial<Record<BlockName, Drill>> = { mates1: 'mates1', tactics: 'tactics', calc: 'calc', endings: 'endings' };
+const DRILLS: Record<string, Drill> = { mates1: 'mates1', tactics: 'tactics', calc: 'calc', endings: 'endings' };
+const timeOf = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export function Routine() {
   const { state } = useStore();
   const { training, tablebase } = useTraining();
-  const [running, setRunning] = useState<{ block: BlockName; clock: BlockClock; limits: BlockProps['limits'] }>();
-  const [ended, setEnded] = useState<string>();
 
   if (!state) return null;
   if (!state.config) {
@@ -58,86 +51,208 @@ export function Routine() {
       </div>
     );
   }
+  return <Day training={training} tablebase={tablebase} />;
+}
+
+function Day({ training, tablebase }: { training: Training; tablebase: ReturnType<typeof useTraining>['tablebase'] }) {
+  const { sync, state: storeState } = useStore();
+  const config = training.config!;
+  const { routine } = config;
+  const [length, setLength] = useState(routine.session.standard_length);
+  const [running, setRunning] = useState<{ claim: boolean }>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string>();
+  // The day changes at midnight on the device's clock, whether or not anything else happens.
+  useTick(20_000);
+  const today = training.today();
+  const { revision } = training;
+
+  const view: SessionView = useMemo(
+    () => sessionView(config, today, training.sessionsOf(today), { ...training.sessionOn(today), length }),
+    [config, today, length, revision, training],
+  );
+  const held = holding(view, training.label);
+  const guards: Guards = useMemo(
+    () => guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(view.blocks.map((block) => [block.block, block.seconds]))),
+    [today, revision, view, routine, training],
+  );
+
+  // Sittings of this device that were never closed: the app was killed, or midnight passed. Their end is written now.
+  const tidied = useRef(new Set<string>());
+  useEffect(() => {
+    if (running) return;
+    const saved = savedSitting();
+    let any = false;
+    for (const line of openLines(training.sessions, training.label)) {
+      const key = `${line.day} ${line.block} ${line.started}`;
+      if (tidied.current.has(key)) continue;
+      tidied.current.add(key);
+      any = true;
+      const known = saved !== undefined && saved.started === line.started;
+      const closed = closeLine(line, {
+        ended: known ? saved.at : line.started,
+        activeSeconds: known ? saved.activeSeconds : 0,
+        items: training.itemsSince(line.block, line.day, line.started),
+        endedBy: line.day < today ? 'midnight' : 'pause',
+      });
+      void training.sessionLine(closed, `#${line.session} ${BLOCK_NAMES[line.block]}: a sitting left open was closed`);
+    }
+    if (any) void training.store.push();
+  }, [running, revision, today, training]);
 
   if (running) {
-    const end = (by: EndedBy) => {
-      setEnded(`${BLOCK_NAMES[running.block]} ended: ${ENDED[by]}.`);
-      setRunning(undefined);
-    };
-    const props: BlockProps = {
-      limits: running.limits,
-      clock: running.clock,
-      paused: false,
-      controls: (
-        <button type="button" className="quiet" onClick={() => end('stopped')}>
-          Stop
-        </button>
-      ),
-      onEnd: end,
-    };
-    let block: ReactNode;
-    switch (running.block) {
-      case 'vision':
-        block = <VisionBlock training={training} {...props} />;
-        break;
-      case 'knight':
-        block = <KnightBlock training={training} {...props} />;
-        break;
-      case 'mates1':
-      case 'tactics':
-        block = <PatternBlock training={training} block={running.block} {...props} />;
-        break;
-      case 'calc':
-        block = <CalcBlock training={training} {...props} />;
-        break;
-      case 'endings':
-        block = <EndingBlock training={training} tablebase={tablebase} {...props} />;
-        break;
-      default:
-        block = null;
-    }
-    return block;
+    return (
+      <Session
+        training={training}
+        tablebase={tablebase}
+        view={view}
+        claim={running.claim}
+        onLeave={(why) => {
+          setRunning(undefined);
+          setMessage(why.message);
+          if (why.finished) void training.checkpoint(`#${view.number} Session ended`);
+        }}
+      />
+    );
   }
 
-  const today = training.today();
-  const entries = state.config.blocks.standard.filter((entry) => entry.block !== 'break' && entry.block !== 'mixed');
+  const begin = async () => {
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      // What was recorded since the last checkpoint is written down before a new day's session starts.
+      if (!view.started) await training.checkpoint(`Checkpoint before session ${view.number}`);
+      const claim = held.by === 'other';
+      if (claim) {
+        // Taking the session over needs the store: first everything the other device pushed.
+        await sync();
+        if (training.store.state.problem) {
+          setMessage('The session is on another device, and taking it over needs a connection. The data store could not be reached.');
+          return;
+        }
+      }
+      setRunning({ claim });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finished = view.started && !view.current;
+  const counted = view.activeSeconds >= routine.session.counts_after_minutes * 60;
+  const newMates = guards.backlog.mates1.active ? 0 : guardedLimit(matesNewPerDay(training.state, routine), guards, routine);
+  const notes: ReactNode[] = [];
+  if (guards.recall.active) {
+    notes.push(
+      <li key="recall">
+        Recall guard: recall on reviews is {Math.round(guards.recall.share * 100)}% over the last {routine.guards.recall.over_days} days, below {Math.round(routine.guards.recall.below * 100)}%. The daily limits for new items are halved.
+      </li>,
+    );
+  }
+  for (const drill of GUARDED_DRILLS) {
+    const backlog = guards.backlog[drill];
+    if (!backlog.active) continue;
+    notes.push(
+      <li key={drill}>
+        Backlog guard, {BLOCK_NAMES[drill]}: {backlog.unfinished ? `due reviews were left unfinished ${routine.guards.backlog.unfinished_days} days running` : `${backlog.due} reviews due would take about ${Math.round(backlog.estimateSeconds / 60)} minutes`}. No new items until the backlog clears.
+      </li>,
+    );
+  }
+
   return (
     <div className="page">
       <Head />
-      {ended && (
+      {message && (
         <p className="banner" role="status">
-          {ended}
+          {message}
         </p>
       )}
+      {storeState?.notice && (
+        <p className="banner" role="status">
+          {storeState.notice}
+        </p>
+      )}
+      {training.needsRebuild && (
+        <p className="problem" role="alert">
+          The data store has a record but no checkpoint, so review dates and gates are incomplete here. Rebuild the checkpoint in Settings before training.
+        </p>
+      )}
+
       <section className="panel">
-        <h2>Today&apos;s blocks</h2>
-        <ul className="rows">
-          {entries.map((entry) => {
-            const drill = DRILLS[entry.block];
-            const due = drill ? dueItems(training.state, drill, today).length : undefined;
-            const limits = { seconds: entry.minutes * 60, ...(entry.positions === undefined ? {} : { positions: entry.positions }) };
-            return (
-              <li key={entry.block}>
-                <button
-                  type="button"
-                  className="row"
-                  onClick={() => {
-                    setEnded(undefined);
-                    setRunning({ block: entry.block, clock: new BlockClock(limits.seconds), limits });
-                  }}
-                >
-                  <span className="row-name">{BLOCK_NAMES[entry.block]}</span>
-                  <span className="row-count digits">
-                    {entry.minutes} min{entry.positions === undefined ? '' : ` or ${entry.positions}`}
-                    {due === undefined ? '' : ` · ${due} due`}
-                  </span>
+        <h2>
+          Session {view.number} · {view.type === 'consolidation' ? 'consolidation' : 'standard'}
+        </h2>
+        {finished ? (
+          <p>
+            Today&apos;s session is done: {clockText(view.activeSeconds)} active. {counted ? 'It counts.' : `It does not count, since it stayed under ${routine.session.counts_after_minutes} active minutes: the next session has the same number.`}
+          </p>
+        ) : view.started ? (
+          <p>
+            {held.by === 'other'
+              ? held.open
+                ? `Open in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} since ${timeOf(held.line.started)}, with no pause. Continuing here takes it over: that device stops at its next step.`
+                : `Paused in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} at ${timeOf(held.line.ended)}.`
+              : view.current!.usedSeconds > 0 || view.current!.items > 0
+                ? `Paused in ${BLOCK_NAMES[view.current!.block]}.`
+                : `Paused before ${BLOCK_NAMES[view.current!.block]}.`}{' '}
+            <span className="digits">{clockText(view.activeSeconds)} active so far.</span>
+          </p>
+        ) : (
+          <>
+            <p className="muted">{view.type === 'consolidation' ? 'No new pattern or ending material today: reviews, the mixed test, and a look back at the cycle.' : 'How long is today?'}</p>
+            <div className="choices" role="radiogroup" aria-label="Day length in minutes">
+              {routine.session.lengths.map((minutes) => (
+                <button type="button" key={minutes} role="radio" aria-checked={minutes === length} className={minutes === length ? 'chosen' : 'quiet'} onClick={() => setLength(minutes)}>
+                  {minutes} min
                 </button>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="muted small">Each block runs on its own for now, with the limits of a standard day. The day&apos;s session, with its clock and its order, comes next.</p>
+              ))}
+            </div>
+          </>
+        )}
+
+        <table className="day-table">
+          <thead>
+            <tr>
+              <th>Block</th>
+              <th>Minutes</th>
+              <th>Positions</th>
+              <th>Due</th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.blocks.map((block) => {
+              const drill = DRILLS[block.block];
+              const due = drill ? dueItems(training.state, drill, today).length : undefined;
+              const used = Math.floor(block.usedSeconds / 60);
+              const planned = Math.round((block.seconds / 60) * 10) / 10;
+              return (
+                <tr key={block.block} className={block.ended ? 'over' : block === view.current && view.started ? 'here' : undefined}>
+                  <td>
+                    {BLOCK_NAMES[block.block]}
+                    {block.reviewsOnly ? <span className="muted"> · reviews only</span> : null}
+                  </td>
+                  <td className="digits">{view.started && block.block !== 'break' ? `${used}/${planned}` : planned}</td>
+                  <td className="digits">{block.positions === undefined ? '–' : view.started ? `${block.items}/${block.positions}` : block.positions}</td>
+                  <td className="digits">{block.ended ? (block.ended === 'skipped' ? 'skipped' : 'done') : (due ?? '')}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!finished && view.blocks.some((block) => block.block === 'mates1' && !block.reviewsOnly) && (
+          <p className="muted small">New mates in 1 today: up to {newMates}.</p>
+        )}
+        {notes.length > 0 && <ul className="guard-notes">{notes}</ul>}
+
+        {!finished && (
+          <div className="actions">
+            <button type="button" onClick={() => void begin()} disabled={busy || training.needsRebuild}>
+              {view.started ? (held.by === 'other' ? 'Continue here' : 'Continue') : 'Start'}
+            </button>
+          </div>
+        )}
       </section>
+
+      {view.type === 'consolidation' && finished && <CycleReview training={training} day={today} />}
     </div>
   );
 }

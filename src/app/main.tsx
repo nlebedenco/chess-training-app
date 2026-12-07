@@ -7,6 +7,7 @@ import './board.css';
 import { App } from './App.tsx';
 import { StoreProvider } from './store/StoreContext.tsx';
 import { TrainingProvider } from './TrainingContext.tsx';
+import { sessionIsOpen } from './session/sitting.ts';
 import { watchForUpdates } from './update.ts';
 
 createRoot(document.getElementById('root')!).render(
@@ -19,5 +20,5 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// No session can be open yet at this point of the build-up; the session will say so itself.
-watchForUpdates(() => false);
+// The app never switches version in the middle of a session.
+watchForUpdates(sessionIsOpen);

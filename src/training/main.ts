@@ -6,6 +6,7 @@ import { runAdd } from './add.ts';
 import { runCheck } from './check.ts';
 import { DataRepo } from './dataRepo.ts';
 import { runFix } from './fix.ts';
+import { runRebuild } from './rebuild.ts';
 
 const USAGE = `training: looks after the data repo of the chess training app.
 
@@ -25,11 +26,16 @@ const USAGE = `training: looks after the data repo of the chess training app.
       Tidy set files edited by hand: stamp missing Ids, order the tags, add
       SetUp "1", move records whose Rating left their file's range.
 
+  training rebuild
+      Replay the whole record under log/ and rewrite the checkpoint under
+      state/. Needed after a record line was corrected by hand; training check
+      says when the checkpoint and the record disagree.
+
   Every command works on the data repo it is run in, or on the one named
   with --data <folder>.`;
 
 /** Commands of the plan that are built in later stages. */
-const LATER = ['rebuild', 'import', 'tune', 'upgrade'];
+const LATER = ['import', 'tune', 'upgrade'];
 
 function main(argv: string[]): number {
   const out = (line: string) => console.log(line);
@@ -62,7 +68,7 @@ function main(argv: string[]): number {
     out(`training: ${command} is not built yet.`);
     return 2;
   }
-  if (!['check', 'add', 'fix'].includes(command)) {
+  if (!['check', 'add', 'fix', 'rebuild'].includes(command)) {
     out(`training: unknown command ${command}. Try: training help`);
     return 2;
   }
@@ -83,6 +89,9 @@ function main(argv: string[]): number {
     case 'fix':
       if (rest.length > 0) break;
       return runFix(repo, out);
+    case 'rebuild':
+      if (rest.length > 0) break;
+      return runRebuild(repo, out);
     case 'add':
       if (rest.length !== 2) break;
       return runAdd(repo, { target: rest[0]!, input: rest[1]!, after: values.after, before: values.before, rating: values.rating }, out);

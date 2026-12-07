@@ -95,7 +95,7 @@ describe('the state that follows from the record', () => {
     expect(now.items.get('quick')).toMatchObject({ retired: true });
     expect(now.items.get('quick')!.due).toBeUndefined();
     expect(now.items.get('slow')!.due).toBeDefined();
-    expect(now.items.get('slow')!.retired).toBe(false);
+    expect(now.items.get('slow')!.retired).toBeUndefined();
     expect(now.items.get('own')!.due).toBeDefined();
     expect(now.tallies.get('new:theme:fork')).toEqual([
       { day: DAY, ok: true },
@@ -106,7 +106,8 @@ describe('the state that follows from the record', () => {
   it('brings a Calculation position back after 14 days until it is calculated', () => {
     const later = addDays(DAY, 14);
     const found = state([attempt({ block: 'calc', set: 'mates-in-2/sample.pgn', result: 'found', grade: '' })]);
-    expect(found.items.get('a')).toMatchObject({ drill: 'calc', done: false, due: later });
+    expect(found.items.get('a')).toMatchObject({ drill: 'calc', due: later });
+    expect(found.items.get('a')!.done).toBeUndefined();
     const done = state([
       attempt({ block: 'calc', set: 'mates-in-2/sample.pgn', result: 'found', grade: '' }),
       attempt({ day: later, time: `${later}T18:00:00.000Z`, block: 'calc', kind: 'review', set: 'mates-in-2/sample.pgn', result: 'calculated', grade: '' }),

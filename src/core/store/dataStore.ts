@@ -6,6 +6,7 @@
 // store changed in between it is refused, and the device pulls, applies its
 // changes on top of the files as they now are, and tries again.
 
+import { blocksText, mergeBlocks } from '../config/blocks.ts';
 import { loadConfig, readConfigFile, setRules } from '../config/load.ts';
 import { CONFIG_FILES, DATA_FORMAT } from '../config/schema.ts';
 import type { Config } from '../config/schema.ts';
@@ -13,6 +14,7 @@ import type { Finding } from '../finding.ts';
 import { addDays, dayOf, mergeRecord, recordFile } from '../record/files.ts';
 import type { SetRules } from '../sets/checkRecord.ts';
 import { SetsChecker } from '../sets/checkStore.ts';
+import { STATUS_PATH, statusDay } from '../state/checkpoint.ts';
 import { readSetFile } from '../sets/readSet.ts';
 import type { SetFileRead, StoredPosition } from '../sets/readSet.ts';
 import type { Device } from './device.ts';
@@ -27,6 +29,8 @@ interface Waiting {
   line?: string;
   /** Other files: the whole new text. */
   text?: string;
+  /** For the block limits: the file as it was when the change was made, so that a change made elsewhere meanwhile can be kept. */
+  base?: string;
   /** What happened, for the commit message. */
   message: string;
 }
@@ -63,6 +67,10 @@ export interface StoreState {
   configFindings: Finding[];
   /** Set files known from the store's listing, and how many of them are read. */
   sets: { known: number; read: number };
+  /** Counts the pulls, so that what was read from the device's copy can be read again after each. */
+  pulls: number;
+  /** Something the user should know about the last push, such as a setting changed on two devices. */
+  notice?: string;
 }
 
 export interface SetRulesText {
@@ -99,7 +107,7 @@ const PUSH_ATTEMPTS = 5;
 
 export class DataStore {
   readonly mirror: Mirror;
-  state: StoreState = { busy: false, waiting: 0, format: 'unknown', configFindings: [], sets: { known: 0, read: 0 } };
+  state: StoreState = { busy: false, waiting: 0, format: 'unknown', configFindings: [], sets: { known: 0, read: 0 }, pulls: 0 };
 
   private readonly device: Device;
   private readonly provider: Provider;
@@ -141,9 +149,9 @@ export class DataStore {
    * what is waiting. Problems reaching the store end up in `state.problem`;
    * what is waiting stays on the device and goes with the next push.
    */
-  sync(sets: SetScope = 'all'): Promise<void> {
+  sync(sets: SetScope = 'all', options: { wholeRecord?: boolean } = {}): Promise<void> {
     return this.run(async () => {
-      await this.pull(sets);
+      await this.pull(sets, options.wholeRecord);
       if (this.state.format === 'ok') await this.pushWaiting();
       if (this.state.waiting === 0) {
         const synced = this.now().toISOString();
@@ -174,9 +182,24 @@ export class DataStore {
     await this.enqueue({ path, line, message });
   }
 
-  /** Writes a whole file, on the device at once and in the store with the next push. */
-  async writeFile(path: string, text: string, message: string): Promise<void> {
-    await this.enqueue({ path, text, message });
+  /**
+   * Writes a whole file, on the device at once and in the store with the next push.
+   * With `base`, the file as it was before the change, a change made to it elsewhere meanwhile is combined with this one.
+   */
+  async writeFile(path: string, text: string, message: string, base?: string): Promise<void> {
+    await this.enqueue({ path, text, message, ...(base === undefined ? {} : { base }) });
+    if (path.startsWith('config/')) await this.loadConfig();
+  }
+
+  /** The files under a folder that the device knows of: those the store lists and those waiting to be pushed. */
+  async files(folder: string): Promise<string[]> {
+    const waiting = (await this.device.entries<Waiting>('outbox')).map(([, item]) => item.path).filter((path) => path.startsWith(`${folder}/`));
+    return [...new Set([...(await this.mirror.known(folder)), ...waiting])].sort();
+  }
+
+  /** The months the store has attempt records for, as 2026-12, oldest first. */
+  async recordMonths(): Promise<string[]> {
+    return ((await this.mirror.listing('log/attempts')) ?? []).filter((entry) => entry.folder).map((entry) => entry.name).sort();
   }
 
   /** What the device holds about each set file read so far, in path order. */
@@ -248,9 +271,12 @@ export class DataStore {
     return next;
   }
 
-  private async pull(sets: SetScope): Promise<void> {
+  private async pull(sets: SetScope, wholeRecord = false): Promise<void> {
     const today = dayOf(this.now());
-    const firstDay = addDays(today, -this.recordDays);
+    // The record of the last weeks, and in any case everything since the checkpoint the device holds.
+    const covered = statusDay(await this.mirror.read(STATUS_PATH));
+    const window = addDays(today, -this.recordDays);
+    const firstDay = wholeRecord ? '0000-00-00' : covered !== undefined && addDays(covered, -1) < window ? addDays(covered, -1) : window;
     const waitingPaths = new Set((await this.device.entries<Waiting>('outbox')).map(([, item]) => item.path));
 
     const recordWanted = (path: string): boolean => {
@@ -270,6 +296,7 @@ export class DataStore {
       file: (path) => waitingPaths.has(path) || path.startsWith('config/') || path.startsWith('state/') || recordWanted(path),
     });
     await this.loadConfig();
+    this.change({ pulls: this.state.pulls + 1 });
     if (this.state.format === 'app-older') return;
 
     const rules = this.rulesText();
@@ -309,9 +336,10 @@ export class DataStore {
       const byPath = new Map<string, Waiting[]>();
       for (const [, item] of waiting) byPath.set(item.path, [...(byPath.get(item.path) ?? []), item]);
       const files: FileChange[] = [];
+      const conflicts: string[] = [];
       for (const [path, items] of byPath) {
         const stored = await this.mirror.read(path);
-        const text = this.merged(path, stored, items);
+        const text = this.merged(path, stored, items, conflicts);
         if (text !== stored) files.push({ path, text });
       }
 
@@ -328,12 +356,16 @@ export class DataStore {
         }
       }
       for (const [key] of waiting) await this.device.delete('outbox', key);
-      this.change({ waiting: (await this.device.keys('outbox')).length });
+      this.change({
+        waiting: (await this.device.keys('outbox')).length,
+        ...(conflicts.length === 0 ? {} : { notice: `Block limits were changed on two devices. Where both changed the same one, this device's change was kept: ${conflicts.join('; ')}.` }),
+      });
+      if (files.some((file) => file.path.startsWith('config/'))) await this.loadConfig();
       // Anything queued while the commit was on its way goes with the next round.
     }
   }
 
-  private merged(path: string, stored: string | undefined, waiting: readonly Waiting[]): string {
+  private merged(path: string, stored: string | undefined, waiting: readonly Waiting[], conflicts: string[] = []): string {
     const record = recordFile(path);
     if (record) {
       return mergeRecord(
@@ -343,7 +375,19 @@ export class DataStore {
       );
     }
     // A whole file: the latest text written on this device.
-    return waiting.findLast((item) => item.text !== undefined)?.text ?? stored ?? '';
+    const ours = waiting.findLast((item) => item.text !== undefined);
+    if (!ours || ours.text === undefined) return stored ?? '';
+    const base = waiting.find((item) => item.base !== undefined)?.base;
+    if (path === CONFIG_FILES.blocks && base !== undefined && stored !== undefined && stored !== base) {
+      // The file changed in the store since this device's change was made: combine the two, setting by setting.
+      const [was, theirs, mine] = [base, stored, ours.text].map((text) => readConfigFile('blocks', text).value);
+      if (was && theirs && mine) {
+        const result = mergeBlocks(was, theirs, mine);
+        conflicts.push(...result.conflicts);
+        return blocksText(result.merged);
+      }
+    }
+    return ours.text;
   }
 
   private async enqueue(item: Waiting): Promise<void> {
@@ -371,7 +415,8 @@ export class DataStore {
     const texts: Partial<Record<keyof Config, string>> = {};
     let any = false;
     for (const key of Object.keys(CONFIG_FILES) as (keyof Config)[]) {
-      const text = await this.mirror.read(CONFIG_FILES[key]);
+      // With this device's own change to the block limits, if one is waiting to be pushed.
+      const text = await this.read(CONFIG_FILES[key]);
       if (text !== undefined) {
         texts[key] = text;
         any = true;

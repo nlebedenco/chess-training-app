@@ -43,7 +43,7 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? `${done} done` : `${Math.min(done + 1, limits.positions)} of ${limits.positions}`;
+  const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
   const head = <BlockHead title={BLOCK_NAMES.calc!} clock={clock} count={count} controls={controls} />;
 
   if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. Lines not yet committed are lost; the position comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;

@@ -37,7 +37,7 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
     );
   };
 
-  const count = limits.positions === undefined ? `${done.current ?? 0} done` : `${Math.min((done.current ?? 0) + 1, limits.positions)} of ${limits.positions}`;
+  const count = limits.positions === undefined ? `${done.current ?? 0} done` : `${Math.min(done.current ?? 0, limits.positions)}/${limits.positions}`;
   const head = <BlockHead title={BLOCK_NAMES.knight!} clock={clock} count={count} controls={controls} />;
   if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. The route on screen was set aside.</p> : <p className="muted">One moment…</p>}</BlockWait>;
   const route = runner.current.item;

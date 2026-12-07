@@ -1,6 +1,6 @@
 // A clone of the data repo on disk, as the `training` command sees it.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { CONFIG_FILES } from '../core/config/schema.ts';
 import type { Config } from '../core/config/schema.ts';
@@ -50,25 +50,33 @@ export class DataRepo {
     return texts;
   }
 
-  /** Every file under sets/, as paths relative to sets/ in name order: set files, and whatever else is there. */
-  listSets(): { pgn: string[]; other: string[] } {
-    const pgn: string[] = [];
-    const other: string[] = [];
-    const walk = (folder: string, prefix: string) => {
+  remove(path: string): void {
+    rmSync(join(this.root, path), { force: true });
+  }
+
+  /** Every file under a folder of the store, as paths in the store in name order. */
+  files(folder: string): string[] {
+    const found: string[] = [];
+    const walk = (full: string, prefix: string) => {
       let entries;
       try {
-        entries = readdirSync(folder, { withFileTypes: true });
+        entries = readdirSync(full, { withFileTypes: true });
       } catch {
         return;
       }
       for (const entry of entries) {
         const path = prefix + entry.name;
-        if (entry.isDirectory()) walk(join(folder, entry.name), `${path}/`);
-        else (entry.name.endsWith('.pgn') ? pgn : other).push(path);
+        if (entry.isDirectory()) walk(join(full, entry.name), `${path}/`);
+        else found.push(path);
       }
     };
-    walk(join(this.root, 'sets'), '');
-    const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-    return { pgn: pgn.sort(byName), other: other.sort(byName) };
+    walk(join(this.root, folder), `${folder}/`);
+    return found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  }
+
+  /** Every file under sets/, as paths relative to sets/ in name order: set files, and whatever else is there. */
+  listSets(): { pgn: string[]; other: string[] } {
+    const all = this.files('sets').map((path) => path.slice('sets/'.length));
+    return { pgn: all.filter((path) => path.endsWith('.pgn')), other: all.filter((path) => !path.endsWith('.pgn')) };
   }
 }

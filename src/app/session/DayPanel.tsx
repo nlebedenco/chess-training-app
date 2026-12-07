@@ -1,0 +1,45 @@
+// The day's blocks with planned and used minutes: shown beside the board on a
+// wide screen, where there is room for what a phone has to hide.
+
+import { createContext, useContext } from 'react';
+import type { SessionView } from '../../core/session/session.ts';
+import { BLOCK_NAMES } from '../blocks/names.ts';
+
+export interface DayNow {
+  view: SessionView;
+  /** The block in progress and the seconds of its open sitting, which the record does not have yet. */
+  running?: { block: string; seconds: number };
+}
+
+export const DayContext = createContext<DayNow | undefined>(undefined);
+
+const minutes = (seconds: number): string => String(Math.floor(seconds / 60));
+
+export function DayPanel() {
+  const day = useContext(DayContext);
+  if (!day) return null;
+  const { view, running } = day;
+  return (
+    <section className="panel day-panel" aria-label="Today's blocks">
+      <h2>
+        Session {view.number}
+        {view.type === 'consolidation' ? ' · consolidation' : ''}
+      </h2>
+      <ul>
+        {view.blocks.map((block) => {
+          const here = running?.block === block.block;
+          const used = block.usedSeconds + (here ? running.seconds : 0);
+          return (
+            <li key={block.block} className={here ? 'here' : block.ended ? 'over' : undefined}>
+              <span>{BLOCK_NAMES[block.block]}</span>
+              <span className="digits">
+                {block.block === 'break' ? (block.ended ? 'done' : `${minutes(block.seconds)} min`) : `${minutes(used)}/${minutes(block.seconds)}`}
+                {block.ended && block.block !== 'break' ? ' ✓' : ''}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

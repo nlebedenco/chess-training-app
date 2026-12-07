@@ -1,0 +1,78 @@
+// The mixed test of a consolidation session: pattern positions already seen
+// and a few positions of endings already passed, in mixed order and with no
+// word about which kind comes next. Each is graded as in its own drill.
+
+import { useRef } from 'react';
+import { gradeTimed } from '../../core/drills/grading.ts';
+import type { Tablebase } from '../../core/drills/tablebase.ts';
+import { mixedQueue, targetSecondsOf } from '../../core/training/queues.ts';
+import type { MixedItem } from '../../core/training/queues.ts';
+import type { Training } from '../../core/training/training.ts';
+import { EndingDrill } from '../drills/EndingDrill.tsx';
+import type { EndingAnswer } from '../drills/EndingDrill.tsx';
+import { LineDrill } from '../drills/LineDrill.tsx';
+import type { LineAnswer } from '../drills/LineDrill.tsx';
+import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import type { BlockProps, Next } from './runner.tsx';
+
+export function MixedBlock({ training, tablebase, limits, clock, paused, controls, onEnd }: BlockProps & { training: Training; tablebase: Tablebase }) {
+  const routine = training.config!.routine;
+  const total = limits.positions ?? routine.consolidation.mixed_test.items;
+  const run = useRef<{ queue: MixedItem[]; done: number } | undefined>(undefined);
+
+  const next = async (): Promise<Next<MixedItem>> => {
+    if (!run.current) {
+      const today = training.today();
+      const done = training.attempts.filter((line) => line.day === today && line.block === 'mixed').length;
+      // The endings are played against the tablebase; without a connection the test is patterns only.
+      run.current = { queue: await mixedQueue(training, total - done, { endings: navigator.onLine }), done };
+    }
+    const now = run.current;
+    if (clock.expired()) return { end: 'time' };
+    if (now.done >= total) return { end: 'count' };
+    const item = now.queue.shift();
+    return item ? { item } : { end: 'empty' };
+  };
+
+  const runner = useRunner<MixedItem>({ clock, paused, next, onEnd });
+
+  const record = (shown: MixedItem, fields: { result: string; grade: string; ms: number; moves?: number; par?: number; note: string }) => {
+    runner.answered();
+    run.current!.done += 1;
+    const { item } = shown;
+    const position = shown.type === 'pattern' ? shown.item.position : undefined;
+    void training.attempt(
+      {
+        block: 'mixed',
+        kind: 'test',
+        set: item.set,
+        item: item.id,
+        form: item.form,
+        result: fields.result,
+        grade: fields.grade,
+        ms: String(fields.ms),
+        moves: fields.moves === undefined ? '' : String(fields.moves),
+        par: fields.par === undefined ? '' : String(fields.par),
+        rating: position?.rating === undefined ? '' : String(position.rating),
+        rd: position?.ratingDeviation === undefined ? '' : String(position.ratingDeviation),
+        note: fields.note,
+      },
+      `Mixed test: item ${run.current!.done} ${fields.result === 'unknown' ? 'not known' : fields.result}`,
+    );
+  };
+
+  const head = <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={`${Math.min(run.current?.done ?? 0, total)}/${total}`} controls={controls} />;
+  if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Drawing the test…</p>}</BlockWait>;
+
+  const shown = runner.current.item;
+  if (shown.type === 'ending') {
+    const answer = (given: EndingAnswer) => record(shown, { result: given.result, grade: given.grade, ms: given.ms, moves: given.moves, par: given.par, note: given.note });
+    return <EndingDrill key={runner.current.key} item={shown.item} tablebase={tablebase} rules={routine.endings} head={head} onAnswer={answer} onSkip={runner.advance} onNext={runner.advance} />;
+  }
+  const answer = (given: LineAnswer): string | undefined => {
+    const grade = gradeTimed(given.answer, given.ms, targetSecondsOf(shown.item.set, routine), routine.grading);
+    record(shown, { result: given.answer, grade, ms: given.ms, note: given.note });
+    return undefined;
+  };
+  return <LineDrill key={runner.current.key} item={shown.item} head={head} onAnswer={answer} onNext={runner.advance} />;
+}

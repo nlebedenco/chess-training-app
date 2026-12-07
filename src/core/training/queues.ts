@@ -278,3 +278,52 @@ export async function endingQueue(training: Training, options: { reviewsOnly?: b
   return { items, current, extras: current.positions.length > 0 ? routine.endings.extras.count : 0 };
 }
 
+
+// The mixed test
+
+/** One item of the mixed test: a pattern position or an ending, with no word about which. */
+export type MixedItem = { type: 'pattern'; item: PositionItem } | { type: 'ending'; item: EndingItem };
+
+/**
+ * The mixed test of a consolidation session: pattern positions already seen
+ * and a few positions from endings already passed, in mixed order. A position
+ * answered today already is left out, since it is graded once a day.
+ */
+export async function mixedQueue(training: Training, count: number, options: { endings?: boolean } = {}): Promise<MixedItem[]> {
+  const routine = training.config!.routine;
+  const today = training.today();
+  const { random } = training;
+  if (count <= 0) return [];
+  const fresh = (id: string): boolean => training.state.items.get(id)?.last !== today;
+
+  const endings: MixedItem[] = [];
+  if (options.endings !== false) {
+    await training.store.sync((path) => path.startsWith('endings/'));
+    const pool = (await endingsProgress(training)).filter((ending) => ending.passed && ending.set !== undefined).flatMap((ending) => ending.positions.map((position) => ({ ...position, set: ending.set! })));
+    const { min, max } = routine.consolidation.mixed_test.ending_items;
+    const wanted = Math.min(count, min + Math.floor(random() * (max - min + 1)));
+    for (const position of shuffle(pool.filter((position) => fresh(position.id)), random).slice(0, wanted)) {
+      const form = pickForm(position.fen, random);
+      endings.push({ type: 'ending', item: { id: position.id, set: position.set, kind: 'review', form, fen: transformFen(position.fen, form), number: position.number } });
+    }
+  }
+
+  const seen = shuffle(
+    [...training.state.items].filter(([id, item]) => (item.drill === 'mates1' || item.drill === 'tactics') && fresh(id)),
+    random,
+  );
+  const patterns: MixedItem[] = [];
+  const wanted = count - endings.length;
+  // Only the set files of the positions drawn are fetched, a few more than needed in case one is gone.
+  const drawn = seen.slice(0, wanted + 5);
+  const sets = new Set(drawn.map(([, item]) => item.set));
+  await training.store.sync((path) => sets.has(path));
+  for (const [id] of drawn) {
+    if (patterns.length >= wanted) break;
+    const position = await training.store.position(id);
+    if (!position) continue;
+    const form = pickForm(position.fen, random);
+    patterns.push({ type: 'pattern', item: { id, set: position.file, kind: 'review', form, position: inForm(position, form) } });
+  }
+  return shuffle([...endings, ...patterns], random);
+}

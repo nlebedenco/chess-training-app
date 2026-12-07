@@ -1,12 +1,27 @@
 import { useState } from 'react';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
+import { useTraining } from '../TrainingContext.tsx';
+import { BlockLimits } from './BlockLimits.tsx';
 
 const when = (iso: string | undefined): string => (iso === undefined ? 'never' : new Date(iso).toLocaleString());
 
 export function Settings() {
   const { connection, state, settings, sync, disconnect, changeSettings } = useStore();
   const [lost, setLost] = useState(0);
+  const { training } = useTraining();
+  const [rebuilding, setRebuilding] = useState<'running' | 'done' | string>();
+
+  const rebuild = async () => {
+    if (!training) return;
+    setRebuilding('running');
+    try {
+      await training.rebuild();
+      setRebuilding('done');
+    } catch (error) {
+      setRebuilding(error instanceof Error ? error.message : String(error));
+    }
+  };
 
   const leave = async (evenIfLost: boolean) => setLost(await disconnect(evenIfLost));
 
@@ -69,6 +84,30 @@ export function Settings() {
         </section>
       )}
 
+      <BlockLimits />
+
+      {training && (
+        <section className="panel">
+          <h2>Checkpoint</h2>
+          <p className="muted small">
+            Review dates, gates and the session count are kept in the data store&apos;s <code>state/</code> folder and brought up to date after each session. Rebuild
+            replays the whole record and writes them afresh. It is needed only after a record line was corrected by hand, or if the checkpoint is in doubt.
+          </p>
+          <div className="actions">
+            <button type="button" className="quiet" onClick={() => void rebuild()} disabled={rebuilding === 'running'}>
+              Rebuild the checkpoint
+            </button>
+          </div>
+          {rebuilding === 'running' && <p className="muted">Fetching and replaying the record…</p>}
+          {rebuilding === 'done' && <p className="verdict-right">Rebuilt from the record.</p>}
+          {rebuilding !== undefined && rebuilding !== 'running' && rebuilding !== 'done' && (
+            <p className="problem" role="alert">
+              The rebuild did not finish: {rebuilding}
+            </p>
+          )}
+        </section>
+      )}
+
       <section className="panel">
         <h2>About</h2>
         <dl className="facts">
@@ -80,6 +119,8 @@ export function Settings() {
           <dd>Chessground, by Lichess (GPL-3.0-or-later)</dd>
           <dt>Rules of chess</dt>
           <dd>chessops, by Niklas Fiekas (GPL-3.0-or-later)</dd>
+          <dt>Review schedule</dt>
+          <dd>ts-fsrs, by Open Spaced Repetition (MIT)</dd>
           <dt>Pieces</dt>
           <dd>Merida, by Armando Hernandez Marroquin (GPL-2.0-or-later)</dd>
         </dl>

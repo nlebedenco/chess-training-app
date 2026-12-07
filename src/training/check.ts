@@ -5,8 +5,10 @@ import { loadConfig, setRules } from '../core/config/load.ts';
 import { formatFinding } from '../core/finding.ts';
 import type { Finding } from '../core/finding.ts';
 import { SetsChecker } from '../core/sets/checkStore.ts';
+import { checkpointDrift, recordLines } from '../core/state/rebuild.ts';
 import type { DataRepo } from './dataRepo.ts';
 import { earlierIds } from './git.ts';
+import { recordTexts } from './rebuild.ts';
 
 export interface CheckOptions {
   /** The commit to compare Ids and FENs with; by default what was last pushed. */
@@ -25,6 +27,14 @@ export function runCheck(repo: DataRepo, options: CheckOptions, out: (line: stri
   const earlier = earlierIds(repo.root, options.base);
   if (earlier.ids) checker.compareWithEarlier(earlier.ids, earlier.name);
   findings.push(...checker.findings);
+
+  // The checkpoint against the record: after a record line was corrected by hand, the checkpoint has to be rebuilt.
+  if (loaded.config) {
+    const stored = new Map(repo.files('state').map((path) => [path, repo.read(path) ?? '']));
+    for (const path of checkpointDrift(recordLines(recordTexts(repo)), loaded.config, stored)) {
+      findings.push({ level: 'note', path, message: 'does not say what the record gives (run: training rebuild)' });
+    }
+  }
 
   for (const finding of findings) out(formatFinding(finding));
 

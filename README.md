@@ -6,17 +6,16 @@ The app holds logic and looks only. Positions, the routine's numbers and the tra
 
 ## What is built
 
-Stages 1 to 3 of the plan:
+Stages 1 to 4 of the plan:
 
 - the app shell: five destinations, a layout for phone, tablet and PC, and the board with the Merida pieces;
-- the `training` command with `check`, `add` and `fix`, for looking after the data repo;
+- the `training` command with `check`, `add`, `fix` and `rebuild`, for looking after the data repo;
 - the format of the data repo's config files and position sets, with a made-up example in [sample-data/](sample-data);
 - the data store: the connect screen, reading with a copy kept on the device, the queue of changes waiting to be pushed, and the Sets screen;
 - the day-one drills, each writing to the record: Vision level 1 (Find square, Name square, Square colours), Knight routes, Mates in 1, Tactics for own-game positions, Calculation at mate in 2 with the line editor and the mate solver, and the five elementary mates against the Lichess tablebase with fresh extra positions;
 - review dates by the FSRS method, and reviews shown colour-swapped or mirrored;
+- the session: the day planned from the block limits for any day length, block clocks, pause and resuming on another device, the limits table in Settings, the recall and backlog guards, consolidation sessions with the mixed test and the cycle review, and the checkpoint under `state/` with Rebuild;
 - an installable app that works offline and updates itself at its next start.
-
-The Routine screen starts one block at a time for now. The session that runs them in order comes with the next stage.
 
 ## Setting up
 
@@ -47,9 +46,10 @@ Every push to `master` is tested, built and published to GitHub Pages by [.githu
 
 | Command | What it does |
 | --- | --- |
-| `training check` | Reports every problem in the config and the position sets. Changes nothing |
+| `training check` | Reports every problem in the config and the position sets, and says when the checkpoint and the record disagree. Changes nothing |
 | `training add <set> <file.pgn>` | Checks the records of a PGN file and, if all pass, stamps their Ids and writes them into a set file |
 | `training fix` | Tidies set files edited by hand: missing Ids, tag order, `SetUp "1"`, records in the wrong rating range |
+| `training rebuild` | Replays the whole record under `log/` and rewrites the checkpoint under `state/` |
 
 `training help` lists the options. To try it without a data repo:
 

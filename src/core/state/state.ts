@@ -83,6 +83,16 @@ export interface GatedDrill {
   run?: GateRun;
 }
 
+/** The drills whose due reviews the backlog guard watches. */
+export const GUARDED_DRILLS = ['mates1', 'tactics', 'endings'] as const;
+export type GuardedDrill = (typeof GUARDED_DRILLS)[number];
+
+/** How many reviews of each guarded drill were still due when a training day was over. */
+export interface DayEnd {
+  day: string;
+  left: Record<string, number>;
+}
+
 export interface TrainingState {
   items: Map<string, ItemState>;
   /** Rolling counts by name, oldest result first. */
@@ -93,9 +103,24 @@ export interface TrainingState {
   mates1Raised: boolean;
   /** The time of the latest line applied, per device. */
   through: Map<string, string>;
+  /** The latest training day a line was applied for. */
+  day: string;
+  /** The latest training days before that one, as many as the backlog guard looks at. */
+  dayEnds: DayEnd[];
+  /** What the later levels keep, by name: plain values that go into the checkpoint as they are. */
+  more: Map<string, unknown>;
 }
 
-export const emptyState = (): TrainingState => ({ items: new Map(), tallies: new Map(), gated: new Map(), mates1Raised: false, through: new Map() });
+export const emptyState = (): TrainingState => ({
+  items: new Map(),
+  tallies: new Map(),
+  gated: new Map(),
+  mates1Raised: false,
+  through: new Map(),
+  day: '',
+  dayEnds: [],
+  more: new Map(),
+});
 
 /** What a replay needs besides the lines. */
 export interface Rules {
@@ -206,17 +231,33 @@ const seenBy = (state: TrainingState, device: string, time: string): void => {
   if (time > (state.through.get(device) ?? '')) state.through.set(device, time);
 };
 
+/** When the first line of a later day arrives, the day before it is over: what it left undone is noted for the backlog guard. */
+function turnDay(state: TrainingState, day: string, rules: Rules): void {
+  if (day <= state.day) return;
+  if (state.day !== '') {
+    const left: Record<string, number> = {};
+    for (const drill of GUARDED_DRILLS) left[drill] = 0;
+    for (const item of state.items.values()) {
+      if (item.due !== undefined && item.due <= state.day && item.drill in left) left[item.drill]! += 1;
+    }
+    state.dayEnds = [...state.dayEnds, { day: state.day, left }].slice(-rules.routine.guards.backlog.unfinished_days);
+  }
+  state.day = day;
+}
+
 /** `retry` is the ungraded second try, `extra` a fresh ending position, `practice` never reaches the record. */
 const GRADED_KINDS = new Set(['new', 'review', 'test', 'probe']);
 
 export function applyAttempt(state: TrainingState, line: AttemptLine, rules: Rules): void {
   seenBy(state, line.device, line.time);
+  turnDay(state, line.day, rules);
   const drill = drillOfSet(line.set);
   if (!drill || !GRADED_KINDS.has(line.kind) || line.result === 'skipped') return;
 
   const known = state.items.get(line.item);
   // A position is graded once a day: a second line, from another device that held the session too, counts like a retry.
-  if (known && known.last === line.day) return;
+  // A line older than the position's latest one was counted before.
+  if (known && known.last >= line.day) return;
   const item: ItemState = known ?? { drill, set: line.set, first: line.day, last: line.day, seen: 0, streak: 0, result: '', grade: '' };
   item.set = line.set;
   item.last = line.day;
@@ -226,11 +267,16 @@ export function applyAttempt(state: TrainingState, line: AttemptLine, rules: Rul
   state.items.set(line.item, item);
 
   if (drill === 'calc') {
-    item.done = line.result === 'calculated';
-    item.streak = item.done ? item.streak + 1 : 0;
-    if (item.done) delete item.due;
-    else item.due = addDays(line.day, rules.routine.calc.return_after_days);
-    if (line.kind === 'new') count(state, newCalc(line.set), { day: line.day, ok: item.done }, rules.routine);
+    const calculated = line.result === 'calculated';
+    item.streak = calculated ? item.streak + 1 : 0;
+    if (calculated) {
+      item.done = true;
+      delete item.due;
+    } else {
+      delete item.done;
+      item.due = addDays(line.day, rules.routine.calc.return_after_days);
+    }
+    if (line.kind === 'new') count(state, newCalc(line.set), { day: line.day, ok: calculated }, rules.routine);
     return;
   }
 
@@ -240,11 +286,12 @@ export function applyAttempt(state: TrainingState, line: AttemptLine, rules: Rul
 
   const theme = themeOfSet(line.set);
   // A puzzle solved first try within its target is retired; a missed or slow one goes on the schedule.
-  item.retired = theme !== undefined && inTime && (known === undefined || known.retired === true);
-  if (item.retired) {
+  if (theme !== undefined && inTime && (known === undefined || known.retired === true)) {
+    item.retired = true;
     delete item.due;
     delete item.card;
   } else {
+    delete item.retired;
     const next = rules.scheduler.next(item.card, grade, line.time, line.day);
     item.card = next.card;
     item.due = next.due;
@@ -265,6 +312,7 @@ export const gatedKey = (line: Pick<VisionLine, 'drill' | 'side'>): string => (l
 
 export function applyVision(state: TrainingState, line: VisionLine, rules: Rules): void {
   seenBy(state, line.device, line.time);
+  turnDay(state, line.day, rules);
   if (line.gate !== '1') return;
   const key = gatedKey(line);
   const drill = state.gated.get(key) ?? { passed: [] };
@@ -277,24 +325,41 @@ export function applyVision(state: TrainingState, line: VisionLine, rules: Rules
   drill.run.times.push(Number(line.ms));
 }
 
+/** A session line changes one thing in the state: a day's knight routes count toward the gate once their block ended by itself. */
 export function applySession(state: TrainingState, line: SessionLine, _rules: Rules): void {
-  if (line.ended !== '') seenBy(state, line.device, line.ended);
   if (line.block === 'knight' && ['time', 'count', 'empty'].includes(line.ended_by)) {
     const run = state.gated.get('knight')?.run;
     if (run && run.day === line.day) run.complete = true;
   }
 }
 
-/** The state that follows from these lines alone. Each list is in time order already. */
-export function replay(lines: { attempts: readonly AttemptLine[]; vision: readonly VisionLine[]; sessions: readonly SessionLine[] }, rules: Rules): TrainingState {
-  const state = emptyState();
-  const all: { time: string; apply: () => void }[] = [
-    ...lines.attempts.map((line) => ({ time: line.time, apply: () => applyAttempt(state, line, rules) })),
-    ...lines.vision.map((line) => ({ time: line.time, apply: () => applyVision(state, line, rules) })),
-    ...lines.sessions.map((line) => ({ time: line.ended || line.started, apply: () => applySession(state, line, rules) })),
+/**
+ * The state that follows from these lines alone. Each list is in time order
+ * already. `onDayEnd` is told when the last line of a training day was
+ * applied, with the state as it stood then.
+ */
+export function replay(
+  lines: { attempts: readonly AttemptLine[]; vision: readonly VisionLine[]; sessions: readonly SessionLine[] },
+  rules: Rules,
+  onDayEnd?: (day: string, state: TrainingState) => void,
+  from: TrainingState = emptyState(),
+): TrainingState {
+  const state = from;
+  const all: { time: string; day: string; apply: () => void }[] = [
+    ...lines.attempts.map((line) => ({ time: line.time, day: line.day, apply: () => applyAttempt(state, line, rules) })),
+    ...lines.vision.map((line) => ({ time: line.time, day: line.day, apply: () => applyVision(state, line, rules) })),
+    ...lines.sessions.map((line) => ({ time: line.ended || line.started, day: line.day, apply: () => applySession(state, line, rules) })),
   ];
   all.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
-  for (const line of all) line.apply();
+  let day = '';
+  for (const line of all) {
+    if (line.day > day) {
+      if (day !== '') onDayEnd?.(day, state);
+      day = line.day;
+    }
+    line.apply();
+  }
+  if (day !== '') onDayEnd?.(day, state);
   return state;
 }
 

@@ -1,5 +1,9 @@
 // Training as the screens use it: the record lines this device holds, the
 // state that follows from them, and the one way an answer gets into the record.
+//
+// The state is not replayed from the first line at every start. It is read
+// from the checkpoint in state/, and only the lines written after the
+// checkpoint are applied on top.
 
 import type { Config } from '../config/schema.ts';
 import { rowsByName } from '../record/csv.ts';
@@ -11,10 +15,30 @@ import {
   attemptsPath,
   dayOf,
   formatLine,
+  recordFile,
   sessionsPath,
   visionPath,
 } from '../record/files.ts';
 import type { AttemptLine, SessionLine, VisionLine } from '../record/files.ts';
+import { countedBefore, historyLine } from '../session/history.ts';
+import { sessionAfter } from '../session/plan.ts';
+import type { SessionType } from '../session/plan.ts';
+import {
+  HISTORY_PATH,
+  SCHEDULE_FOLDER,
+  STATUS_PATH,
+  historyText,
+  itemsBySet,
+  readHistory,
+  readSchedule,
+  readStatus,
+  schedulePath,
+  scheduleText,
+  setOfSchedule,
+  statusText,
+} from '../state/checkpoint.ts';
+import type { HistoryLine } from '../state/checkpoint.ts';
+import { checkpointFiles, recordLines } from '../state/rebuild.ts';
 import { applyAttempt, applySession, applyVision, emptyState, replay, rulesOf } from '../state/state.ts';
 import type { Rules, TrainingState } from '../state/state.ts';
 import type { DataStore } from '../store/dataStore.ts';
@@ -33,6 +57,9 @@ export interface TrainingOptions {
   recordDays?: number;
 }
 
+const byTime = <T extends { time: string }>(lines: T[]): T[] => lines.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+const byStart = (lines: SessionLine[]): SessionLine[] => lines.sort((a, b) => (a.started < b.started ? -1 : a.started > b.started ? 1 : 0));
+
 export class Training {
   readonly store: DataStore;
   readonly label: string;
@@ -47,12 +74,21 @@ export class Training {
   loaded = false;
   /** Counts up with every change, for screens that follow it. */
   revision = 0;
+  /** The store holds a record older than the device reads and no checkpoint for it: the state is incomplete until a rebuild. */
+  needsRebuild = false;
 
   private readonly recordDays: number;
   private readonly listeners = new Set<() => void>();
   private rules: Rules | undefined;
   private rulesFor: Config | undefined;
   private chain: Promise<unknown> = Promise.resolve();
+  /** The history as the checkpoint has it. */
+  private written: HistoryLine[] = [];
+  /** The set files with positions whose state is not in the checkpoint yet. */
+  private readonly dirty = new Set<string>();
+  /** Whether anything was recorded that the checkpoint does not cover. */
+  private uncovered = false;
+  private askedFrom: string | undefined;
 
   constructor(options: TrainingOptions) {
     this.store = options.store;
@@ -75,7 +111,7 @@ export class Training {
     return () => this.listeners.delete(listener);
   }
 
-  /** Reads the record files the device holds and works out the state from them. */
+  /** Reads the checkpoint and the record files the device holds, and works out the state from them. */
   load(): Promise<void> {
     return this.inTurn(() => this.read());
   }
@@ -84,26 +120,61 @@ export class Training {
     const rules = this.currentRules();
     if (!rules) return;
     const today = this.today();
+
+    const statusFile = await this.store.read(STATUS_PATH);
+    const checkpoint = statusFile === undefined ? undefined : readStatus(statusFile);
+    const state = checkpoint?.state ?? emptyState();
+    if (checkpoint) {
+      for (const path of await this.store.files(SCHEDULE_FOLDER)) {
+        const text = await this.store.read(path);
+        if (text === undefined) continue;
+        for (const [id, item] of readSchedule(setOfSchedule(path), text)) state.items.set(id, item);
+      }
+    }
+    const through = new Map(state.through);
+
+    // The last weeks for the figures over days, and in any case every day since the checkpoint.
+    const window = addDays(today, -this.recordDays);
+    const covered = checkpoint && checkpoint.status.day !== '' ? addDays(checkpoint.status.day, -1) : undefined;
+    const from = covered !== undefined && covered < window ? covered : window;
     const attempts: AttemptLine[] = [];
     const vision: VisionLine[] = [];
     const sessions: SessionLine[] = [];
     const months = new Set<string>();
-    for (let back = this.recordDays; back >= 0; back--) {
-      const day = addDays(today, -back);
+    let missing = false;
+    for (let day = from; day <= today; day = addDays(day, 1)) {
       months.add(sessionsPath(day));
       const [attemptText, visionText] = await Promise.all([this.store.read(attemptsPath(day)), this.store.read(visionPath(day))]);
       if (attemptText !== undefined) attempts.push(...rowsByName(attemptText, ATTEMPT_COLUMNS));
       if (visionText !== undefined) vision.push(...rowsByName(visionText, VISION_COLUMNS));
+      if (day < window && attemptText === undefined && visionText === undefined) missing = true;
     }
     for (const path of months) {
       const text = await this.store.read(path);
       if (text !== undefined) sessions.push(...rowsByName(text, SESSION_COLUMNS));
     }
-    const byTime = <T extends { time: string }>(lines: T[]): T[] => lines.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+    // A device that was away longer than it keeps records has to fetch the days since the checkpoint once.
+    if (missing && this.askedFrom !== from) {
+      this.askedFrom = from;
+      void this.store.sync('none');
+    }
+
     this.attempts = byTime(attempts);
     this.vision = byTime(vision);
-    this.sessions = sessions.sort((a, b) => (a.started < b.started ? -1 : a.started > b.started ? 1 : 0));
-    this.state = replay(this, rules);
+    this.sessions = byStart(sessions);
+    const fresh = <T extends { time: string; device: string }>(lines: T[]): T[] =>
+      checkpoint ? lines.filter((line) => line.time > (through.get(line.device) ?? '')) : lines;
+    const freshAttempts = fresh(this.attempts);
+    const freshVision = fresh(this.vision);
+    // Session lines are applied again whole: all they do is mark a day's knight routes as carried through.
+    this.state = replay({ attempts: freshAttempts, vision: freshVision, sessions: this.sessions }, rules, undefined, state);
+
+    this.dirty.clear();
+    if (checkpoint) for (const line of freshAttempts) this.dirty.add(line.set);
+    else for (const item of this.state.items.values()) this.dirty.add(item.set);
+    this.uncovered = freshAttempts.length > 0 || freshVision.length > 0;
+    this.written = readHistory(await this.store.read(HISTORY_PATH));
+    this.needsRebuild = !checkpoint && (await this.store.recordMonths()).some((month) => month < window.slice(0, 7));
     this.loaded = true;
     this.changed();
   }
@@ -121,6 +192,11 @@ export class Training {
     const line: AttemptLine = { ...fields, time, day, device: this.label };
     await this.store.addLine(attemptsPath(day), formatLine(ATTEMPT_COLUMNS, line), `${day} ${message}`);
     this.attempts.push(line);
+    // A position that was moved to another file leaves its old schedule file.
+    const before = this.state.items.get(line.item)?.set;
+    if (before !== undefined) this.dirty.add(before);
+    this.dirty.add(line.set);
+    this.uncovered = true;
     applyAttempt(this.state, line, rules);
     this.changed();
     void this.store.push();
@@ -142,13 +218,24 @@ export class Training {
       this.vision.push(line);
       applyVision(this.state, line, rules);
     }
+    if (answers.length > 0) this.uncovered = true;
     this.changed();
     void this.store.push();
   }
 
-  /** Writes a line of the session file, or puts it in place of the same line written earlier. */
-  sessionLine(line: SessionLine, message: string): Promise<void> {
-    return this.inTurn(() => this.writeSession(line, message));
+  /**
+   * Writes a line of the session file, or puts it in place of the same line written earlier.
+   * A function is called when every answer given before it is in the record, so that it can count them.
+   */
+  sessionLine(line: SessionLine | (() => SessionLine), message: string): Promise<void> {
+    return this.inTurn(() => this.writeSession(typeof line === 'function' ? line() : line, message));
+  }
+
+  /** What a block did since a sitting started: its positions, routes or runs. */
+  itemsSince(block: string, day: string, started: string): number {
+    if (block === 'knight') return this.vision.filter((line) => line.day === day && line.drill === 'knight' && line.time >= started).length;
+    if (block === 'vision') return new Set(this.vision.filter((line) => line.day === day && line.drill !== 'knight' && line.time >= started).map((line) => line.run)).size;
+    return this.attempts.filter((line) => line.day === day && line.block === block && line.kind !== 'retry' && line.time >= started).length;
   }
 
   private async writeSession(line: SessionLine, message: string): Promise<void> {
@@ -160,8 +247,79 @@ export class Training {
     const at = this.sessions.findIndex(same);
     if (at >= 0) this.sessions[at] = line;
     else this.sessions.push(line);
+    this.uncovered = true;
     applySession(this.state, line, rules);
     this.changed();
+  }
+
+  /** The session lines of a day, the sitting started first first. */
+  sessionsOf(day: string): SessionLine[] {
+    return this.sessions.filter((line) => line.day === day);
+  }
+
+  /**
+   * One line per session so far: what the checkpoint has, and for the days it
+   * does not cover yet, or that may still change, what the record says now.
+   */
+  history(): HistoryLine[] {
+    const routine = this.config?.routine;
+    const byDay = new Map(this.written.map((line) => [line.day, line]));
+    if (routine) {
+      for (const day of new Set(this.sessions.map((line) => line.day))) {
+        if (byDay.has(day) && day < this.state.day) continue;
+        const line = historyLine(day, this.sessions, this.attempts, this.state, routine);
+        if (line) byDay.set(day, line);
+      }
+    }
+    return [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : 1));
+  }
+
+  /** The number and type the session of `day` has if it is not started yet: sessions are counted, not dated. */
+  sessionOn(day: string): { number: number; type: SessionType } {
+    return sessionAfter(countedBefore(this.history(), day), this.config!);
+  }
+
+  /** Writes the checkpoint if anything was recorded since the last one. */
+  checkpoint(message: string): Promise<void> {
+    return this.inTurn(async () => {
+      if (!this.uncovered || !this.currentRules()) return;
+      const history = this.history();
+      const bySet = itemsBySet(this.state);
+      const day = this.today();
+      for (const set of this.dirty) await this.store.writeFile(schedulePath(set), scheduleText(bySet.get(set) ?? []), `${day} ${message}`);
+      await this.store.writeFile(HISTORY_PATH, historyText(history), `${day} ${message}`);
+      const sessions = history.filter((line) => line.counted === '1').length;
+      await this.store.writeFile(STATUS_PATH, statusText(this.state, { written: this.now().toISOString(), sessions }), `${day} ${message}`);
+      this.written = history;
+      this.dirty.clear();
+      this.uncovered = false;
+      void this.store.push();
+    });
+  }
+
+  /**
+   * Replays the whole record and writes the checkpoint afresh. The record files
+   * of every day are fetched first, so it needs a connection.
+   */
+  async rebuild(): Promise<void> {
+    await this.store.sync('none', { wholeRecord: true });
+    if (this.store.state.problem) throw new Error(this.store.state.problemText ?? 'the data store could not be reached');
+    await this.inTurn(async () => {
+      const config = this.config;
+      if (!config) throw new Error('the config is not loaded');
+      const texts: [string, string][] = [];
+      for (const path of await this.store.files('log')) {
+        const text = recordFile(path) ? await this.store.read(path) : undefined;
+        if (text !== undefined) texts.push([path, text]);
+      }
+      const files = checkpointFiles(recordLines(texts), config, this.now().toISOString());
+      const message = `${this.today()} Checkpoint rebuilt from the record`;
+      // A schedule file whose set has no position left in the record is emptied, since the app deletes no files.
+      for (const path of await this.store.files(SCHEDULE_FOLDER)) if (!files.has(path)) files.set(path, scheduleText([]));
+      for (const [path, text] of files) await this.store.writeFile(path, text, message);
+      await this.read();
+    });
+    await this.store.push();
   }
 
   private currentRules(): Rules | undefined {

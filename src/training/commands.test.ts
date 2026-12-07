@@ -12,6 +12,7 @@ import type { AddOptions } from './add.ts';
 import { runCheck } from './check.ts';
 import { DataRepo } from './dataRepo.ts';
 import { runFix } from './fix.ts';
+import { runRebuild } from './rebuild.ts';
 
 let folder: string;
 let repo: DataRepo;
@@ -201,4 +202,50 @@ test('fix leaves a record alone that it cannot read', () => {
   expect(runFix(repo, out)).toBe(0);
   expect(output).toEqual(['sets/mates-in-1/sample.pgn no. 7: left alone, because line 53 is not a tag', 'Nothing to fix.']);
   expect(readFileSync(path, 'utf8')).toBe(broken);
+});
+
+const ATTEMPTS = 'time,day,block,kind,set,item,form,result,grade,ms,moves,par,rating,rd,note,device\n';
+const attemptLine = (time: string, item: string, result: string) =>
+  `${time},${time.slice(0, 10)},mates1,new,mates-in-1/sample.pgn,${item},,${result},${result === 'right' ? 'good' : 'again'},5000,,,,,,PC\n`;
+
+test('rebuild writes the checkpoint from the record, and check says when the two disagree', () => {
+  const [first, second] = records('mates-in-1/sample.pgn').map((record) => tagValue(record.tags, 'Id')!);
+  const day = 'log/attempts/2026-12/07.csv';
+  repo.write(day, ATTEMPTS + attemptLine('2026-12-07T18:00:00.000Z', first!, 'right') + attemptLine('2026-12-07T18:01:00.000Z', second!, 'wrong'));
+
+  // Without a checkpoint there is nothing to compare.
+  expect(runCheck(repo, {}, out)).toBe(0);
+  expect(output.join('\n')).not.toContain('training rebuild');
+
+  output = [];
+  expect(runRebuild(repo, out)).toBe(0);
+  expect(output).toContain('state/schedule/mates-in-1/sample.csv: written');
+  expect(output).toContain('state/status.yaml: written');
+  expect(output.at(-2)).toBe('1 record file replayed: 3 checkpoint files changed');
+  const schedule = repo.read('state/schedule/mates-in-1/sample.csv')!;
+  expect(schedule.split('\n').filter((line) => line.startsWith(first!) || line.startsWith(second!))).toHaveLength(2);
+
+  // A second run finds nothing to change, and the check agrees.
+  output = [];
+  expect(runRebuild(repo, out)).toBe(0);
+  expect(output).toEqual(['1 record file replayed: the checkpoint already says the same']);
+  output = [];
+  expect(runCheck(repo, {}, out)).toBe(0);
+  expect(output.join('\n')).not.toContain('training rebuild');
+
+  // A record line corrected by hand: the check says so until the checkpoint is rebuilt.
+  repo.write(day, ATTEMPTS + attemptLine('2026-12-07T18:00:00.000Z', first!, 'right') + attemptLine('2026-12-07T18:01:00.000Z', second!, 'right'));
+  output = [];
+  expect(runCheck(repo, {}, out)).toBe(0);
+  expect(output).toContain('state/schedule/mates-in-1/sample.csv: note: does not say what the record gives (run: training rebuild)');
+  output = [];
+  expect(runRebuild(repo, out)).toBe(0);
+  expect(output).toContain('state/schedule/mates-in-1/sample.csv: rewritten');
+  expect(repo.read('state/schedule/mates-in-1/sample.csv')).not.toBe(schedule);
+
+  // A record line written after the checkpoint is no disagreement.
+  repo.write('log/attempts/2026-12/08.csv', ATTEMPTS + attemptLine('2026-12-08T18:00:00.000Z', first!, 'right'));
+  output = [];
+  expect(runCheck(repo, {}, out)).toBe(0);
+  expect(output.join('\n')).not.toContain('training rebuild');
 });

@@ -1,6 +1,6 @@
 {
   "name": "chess-training-app",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Runs a daily chess training routine: drills, records, spaced reviews and progress.",
   "license": "GPL-3.0-or-later",
   "private": true,

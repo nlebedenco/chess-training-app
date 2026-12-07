@@ -654,3 +654,138 @@ button.tiny {
 .cg-wrap square.picked {
   background-color: rgb(240 164 41 / 40%);
 }
+
+/* The session. */
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+
+.day-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 10px;
+}
+
+.day-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 4px 8px 4px 0;
+}
+
+.day-table td {
+  padding: 7px 8px 7px 0;
+  border-top: 1px solid var(--line);
+}
+
+.day-table tr.over td {
+  color: var(--muted);
+}
+
+.day-table tr.here td:first-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.guard-notes {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--found, var(--accent));
+  font-size: 0.9rem;
+}
+
+.session-clock {
+  align-self: center;
+  color: var(--muted);
+}
+
+/* The day's blocks beside the board: only where there is room for them. */
+.day-panel {
+  display: none;
+  order: 99;
+}
+
+.day-panel ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.day-panel li {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  color: var(--text);
+}
+
+.day-panel li.over {
+  color: var(--muted);
+}
+
+.day-panel li.here {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (min-width: 900px) and (orientation: landscape) {
+  .stage-panel .day-panel {
+    display: block;
+  }
+}
+
+/* On a phone the navigation gives way to the drill's own controls while a session runs. */
+@media not ((min-width: 900px) and (orientation: landscape)) {
+  body.in-session .nav {
+    display: none;
+  }
+}
+
+/* Settings: the block limits. */
+.limits {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 12px;
+}
+
+.limits th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 4px 8px 4px 0;
+}
+
+.limits td {
+  padding: 4px 8px 4px 0;
+}
+
+.limits input {
+  width: 5.5em;
+}
+
+.limits,
+.day-table {
+  table-layout: fixed;
+}
+
+.limits th:first-child {
+  width: 46%;
+}
+
+/* The day's table has to fit a phone: its "Positions" heading is the widest word of the three. */
+.day-table th:first-child {
+  width: 38%;
+}
+
+.day-table th:nth-child(3) {
+  width: 26%;
+}

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { clockText, useTick } from '../drills/shared.tsx';
+import { DayPanel } from '../session/DayPanel.tsx';
 import type { BlockClock, EndedBy } from './clock.ts';
 
 export type Next<T> = { item: T } | { end: EndedBy };
@@ -94,16 +95,19 @@ export function BlockHead({ title, clock, count, controls }: { title: string; cl
   useTick(500);
   const left = clock.left();
   return (
-    <section className="panel block-head">
-      <div>
-        <h2>{title}</h2>
-        <p className="digits">
-          {Number.isFinite(left) ? `${clockText(left)} left` : clockText(clock.usedSeconds())}
-          {count !== undefined && ` · ${count}`}
-        </p>
-      </div>
-      {controls && <div className="block-controls">{controls}</div>}
-    </section>
+    <>
+      <section className="panel block-head">
+        <div>
+          <h2>{title}</h2>
+          <p className="digits">
+            {count !== undefined && `${count} · `}
+            {Number.isFinite(left) ? `${clockText(left)} left` : clockText(clock.usedSeconds())}
+          </p>
+        </div>
+        {controls && <div className="block-controls">{controls}</div>}
+      </section>
+      <DayPanel />
+    </>
   );
 }
 
@@ -117,16 +121,7 @@ export function BlockWait({ head, children }: { head?: ReactNode; children: Reac
   );
 }
 
-export const BLOCK_NAMES: Record<string, string> = {
-  vision: 'Vision',
-  knight: 'Knight routes',
-  mates1: 'Mates in 1',
-  tactics: 'Tactics',
-  break: 'Break',
-  calc: 'Calculation',
-  endings: 'Endings',
-  mixed: 'Mixed test',
-};
+export { BLOCK_NAMES } from './names.ts';
 
 /** What every block is given by whatever runs it: the session, or Practice. */
 export interface BlockProps {
