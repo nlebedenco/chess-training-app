@@ -1,6 +1,6 @@
 {
   "name": "chess-training-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Runs a daily chess training routine: drills, records, spaced reviews and progress.",
   "license": "GPL-3.0-or-later",
   "private": true,
@@ -28,6 +28,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "typescript": "7.0.2",
     "vite": "8.4.1",
+    "vite-plugin-pwa": "2.0.0",
     "vitest": "5.1.2"
   }
 }

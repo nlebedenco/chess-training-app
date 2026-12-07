@@ -7,6 +7,8 @@ import { makeSquare, parseSquare } from 'chessops/util';
 import type { Key } from '@lichess-org/chessground/types';
 import { useState } from 'react';
 import { Board } from '../Board.tsx';
+import { useStore } from '../store/StoreContext.tsx';
+import { SyncStatus } from '../SyncStatus.tsx';
 
 interface Game {
   pos: Chess;
@@ -23,6 +25,7 @@ const newGame = (): Game => ({ pos: Chess.default(), moves: [], lastMove: undefi
 export function Routine() {
   const [game, setGame] = useState(newGame);
   const [orientation, setOrientation] = useState<'white' | 'black'>('white');
+  const { connection, state } = useStore();
   const { pos } = game;
 
   const play = (from: Key, to: Key) => {
@@ -52,8 +55,15 @@ export function Routine() {
       </div>
       <aside className="stage-panel">
         <section className="panel">
-          <h1>Routine</h1>
-          <p className="muted">No session yet: this version has the board and the navigation. Sessions come once a data store can be connected.</p>
+          <header className="page-head">
+            <h1>Routine</h1>
+            <SyncStatus />
+          </header>
+          <p className="muted">
+            Connected to {connection?.repository} as {connection?.label}
+            {state?.config ? '' : '; its config has errors, listed on the Sets screen'}. This version reads the data store and shows its sets; sessions come
+            with the drills.
+          </p>
         </section>
         <section className="panel">
           <h2>Board</h2>

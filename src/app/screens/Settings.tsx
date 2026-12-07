@@ -1,7 +1,74 @@
+import { useState } from 'react';
+import { useStore } from '../store/StoreContext.tsx';
+import { SyncStatus } from '../SyncStatus.tsx';
+
+const when = (iso: string | undefined): string => (iso === undefined ? 'never' : new Date(iso).toLocaleString());
+
 export function Settings() {
+  const { connection, state, settings, sync, disconnect, changeSettings } = useStore();
+  const [lost, setLost] = useState(0);
+
+  const leave = async (evenIfLost: boolean) => setLost(await disconnect(evenIfLost));
+
   return (
     <div className="page">
       <h1>Settings</h1>
+
+      {connection && state && (
+        <section className="panel">
+          <h2>Data store</h2>
+          <dl className="facts">
+            <dt>Provider</dt>
+            <dd>{connection.provider === 'github' ? 'GitHub' : 'Made-up store (development only)'}</dd>
+            <dt>Repository</dt>
+            <dd>{connection.repository}</dd>
+            <dt>This device</dt>
+            <dd>{connection.label}</dd>
+            <dt>Status</dt>
+            <dd>
+              <SyncStatus />
+            </dd>
+            <dt>Last synced</dt>
+            <dd className="digits">{when(state.synced)}</dd>
+          </dl>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.backgroundSets}
+              onChange={(event) => changeSettings({ ...settings, backgroundSets: event.target.checked })}
+            />
+            <span>
+              Fetch every position set in the background, so that the Sets screen has exact totals and browsing works offline. Training never waits for it.
+            </span>
+          </label>
+          <div className="actions">
+            <button type="button" onClick={() => void sync()} disabled={state.busy}>
+              Sync now
+            </button>
+            <button type="button" className="quiet" onClick={() => void leave(false)} disabled={state.busy}>
+              Disconnect
+            </button>
+          </div>
+          {lost > 0 && (
+            <div className="problem" role="alert">
+              <p>
+                {lost} {lost === 1 ? 'change has' : 'changes have'} not reached the data store and could not be sent now. Disconnecting removes the
+                device&apos;s copy, so {lost === 1 ? 'it' : 'they'} would be lost.
+              </p>
+              <div className="actions">
+                <button type="button" className="danger" onClick={() => void leave(true)}>
+                  Disconnect and lose {lost === 1 ? 'it' : 'them'}
+                </button>
+                <button type="button" className="quiet" onClick={() => setLost(0)}>
+                  Stay connected
+                </button>
+              </div>
+            </div>
+          )}
+          <p className="muted small">Disconnecting forgets the token and removes this device&apos;s copy of the data. The data store itself is not touched.</p>
+        </section>
+      )}
+
       <section className="panel">
         <h2>About</h2>
         <dl className="facts">

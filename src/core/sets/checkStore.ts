@@ -6,9 +6,9 @@ import { positionKey } from '../chess/position.ts';
 import type { Finding } from '../finding.ts';
 import { parseSetFile } from '../pgn/setFile.ts';
 import { tagValue } from '../pgn/tags.ts';
-import { checkRecord } from './checkRecord.ts';
 import type { SetRules } from './checkRecord.ts';
-import { classifySetFile } from './layout.ts';
+import { readSetFile } from './readSet.ts';
+import type { SetFileRead } from './readSet.ts';
 
 interface Place {
   path: string;
@@ -41,46 +41,31 @@ export class SetsChecker {
 
   /** A set file. `path` is relative to sets/, with forward slashes. */
   addSetFile(path: string, text: string): void {
-    const storePath = `sets/${path}`;
+    this.addRead(readSetFile(path, text, this.rules));
+  }
+
+  /** A set file that was read before, by `readSetFile`: the app keeps what it read from each file. */
+  addRead(read: Pick<SetFileRead, 'path' | 'info' | 'findings' | 'entries'>): void {
+    const storePath = `sets/${read.path}`;
     this.files += 1;
-    const classified = classifySetFile(path);
-    if (classified.error !== undefined) {
-      this.findings.push({ level: 'error', path: storePath, message: classified.error });
-      return;
-    }
-    const info = classified.info;
-    let range = info.range;
-    if (range && this.rules) {
-      const width = this.rules.ratingRangeWidth;
-      if (range.low % width !== 0 || range.high !== range.low + width - 1) {
-        this.findings.push({
-          level: 'error',
-          path: storePath,
-          message: `the file name is not a rating range of ${width} points, such as ${width * 12}-${width * 13 - 1}.pgn`,
-        });
-        range = undefined;
-      }
-    }
-    if (info.theme !== undefined && this.rules && !this.rules.themes.has(info.theme)) {
-      this.findings.push({ level: 'error', path: storePath, message: `the folder ${info.theme} is not a known theme` });
-    }
+    this.findings.push(...read.findings);
+    const info = read.info;
+    if (!info) return;
 
-    for (const record of parseSetFile(text).records) {
+    for (const entry of read.entries) {
       this.records += 1;
-      const ref = tagValue(record.tags, 'SourceRef');
-      const place: Place = { path: storePath, record: record.number, ref, line: record.line };
-      const check = checkRecord(record, { kind: info.kind, theme: info.theme, range, rules: this.rules });
-      for (const finding of check.findings) {
-        this.findings.push({ ...finding, path: storePath, record: record.number, ref });
+      const place: Place = { path: storePath, record: entry.number, ref: entry.ref, line: entry.line };
+      for (const finding of entry.findings) {
+        this.findings.push({ ...finding, path: storePath, record: entry.number, ref: entry.ref });
       }
 
-      if (check.id !== undefined) {
-        const first = this.ids.get(check.id);
-        if (first) this.report(place, `the Id ${check.id} is already used by ${where(first)}`);
-        else this.ids.set(check.id, { ...place, fen: tagValue(record.tags, 'FEN') });
+      if (entry.id !== undefined) {
+        const first = this.ids.get(entry.id);
+        if (first) this.report(place, `the Id ${entry.id} is already used by ${where(first)}`);
+        else this.ids.set(entry.id, { ...place, fen: entry.fen });
       }
-      if (check.fen !== undefined) {
-        const key = positionKey(check.fen);
+      if (entry.fen !== undefined) {
+        const key = positionKey(entry.fen);
         const [mine, theirs] = info.kind === 'benchmark' ? [this.benchmark, this.elsewhere] : [this.elsewhere, this.benchmark];
         if (!mine.has(key)) mine.set(key, place);
         const twin = theirs.get(key);

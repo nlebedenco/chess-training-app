@@ -1,0 +1,432 @@
+// The data store as the app uses it: the device's copy, the queue of changes
+// waiting to be pushed, the config, and the positions read from the set files.
+//
+// Device first: a change is written to the device's own storage the moment it
+// is made, then queued. A push sends everything waiting in one commit; if the
+// store changed in between it is refused, and the device pulls, applies its
+// changes on top of the files as they now are, and tries again.
+
+import { loadConfig, readConfigFile, setRules } from '../config/load.ts';
+import { CONFIG_FILES, DATA_FORMAT } from '../config/schema.ts';
+import type { Config } from '../config/schema.ts';
+import type { Finding } from '../finding.ts';
+import { addDays, dayOf, mergeRecord, recordFile } from '../record/files.ts';
+import type { SetRules } from '../sets/checkRecord.ts';
+import { SetsChecker } from '../sets/checkStore.ts';
+import { readSetFile } from '../sets/readSet.ts';
+import type { SetFileRead, StoredPosition } from '../sets/readSet.ts';
+import type { Device } from './device.ts';
+import { Mirror } from './mirror.ts';
+import { isStoreError } from './provider.ts';
+import type { Author, FileChange, Provider, StoreErrorKind, StoreInfo } from './provider.ts';
+
+/** A change waiting to be pushed. */
+interface Waiting {
+  path: string;
+  /** Record files: one line to add, or to put in place of the same line. */
+  line?: string;
+  /** Other files: the whole new text. */
+  text?: string;
+  /** What happened, for the commit message. */
+  message: string;
+}
+
+/** What the device holds about one set file. */
+export interface StoredSet extends Pick<SetFileRead, 'path' | 'info' | 'findings' | 'entries'> {
+  fingerprint: string;
+  /** The rules of the config the file was read with; it is read again when they change. */
+  rules: string;
+  /** How many of its records are usable positions. */
+  usable: number;
+}
+
+/**
+ * How the store's format compares with this version of the app.
+ * `app-older`: the app refuses to read or write, and needs an update.
+ * `app-newer`: the app reads but does not write, until `training upgrade` was run.
+ */
+export type FormatState = 'ok' | 'app-older' | 'app-newer' | 'unknown';
+
+export interface StoreState {
+  /** Whether a pull or push is running. */
+  busy: boolean;
+  /** How many changes wait to be pushed. */
+  waiting: number;
+  /** Why the last attempt to reach the store failed; cleared by the next one that works. */
+  problem?: StoreErrorKind;
+  problemText?: string;
+  /** When the device last had everything pulled and pushed, as an ISO time. */
+  synced?: string;
+  format: FormatState;
+  /** The config, when all four files are present and right. */
+  config?: Config;
+  configFindings: Finding[];
+  /** Set files known from the store's listing, and how many of them are read. */
+  sets: { known: number; read: number };
+}
+
+export interface SetRulesText {
+  themes: string[];
+  ratingRangeWidth: number;
+}
+
+export type SetReader = (path: string, text: string, rules: SetRulesText) => Promise<SetFileRead>;
+
+export interface DataStoreOptions {
+  device: Device;
+  provider: Provider;
+  /** This device's label, which goes into commit authors. */
+  label: string;
+  now?: () => Date;
+  /** Reads a set file; the app passes one that works off the main thread. */
+  readSet?: SetReader;
+  /** How many days of record files a device keeps: the 30-day figures and the Vision heat maps need them. */
+  recordDays?: number;
+}
+
+/** Which set files a sync downloads. */
+export type SetScope = 'all' | 'none' | ((path: string) => boolean);
+
+const pad = (value: number, width: number): string => String(value).padStart(width, '0');
+const positionKey = (file: string, number: number): string => `${file}#${pad(number, 6)}`;
+const rulesKey = (rules: SetRulesText): string => `${rules.ratingRangeWidth}|${[...rules.themes].sort().join(' ')}`;
+
+const defaultReader: SetReader = async (path, text, rules) =>
+  readSetFile(path, text, { themes: new Set(rules.themes), ratingRangeWidth: rules.ratingRangeWidth }, { quick: true });
+
+/** How many times a refused push is tried again before giving up until the next one. */
+const PUSH_ATTEMPTS = 5;
+
+export class DataStore {
+  readonly mirror: Mirror;
+  state: StoreState = { busy: false, waiting: 0, format: 'unknown', configFindings: [], sets: { known: 0, read: 0 } };
+
+  private readonly device: Device;
+  private readonly provider: Provider;
+  private readonly label: string;
+  private readonly now: () => Date;
+  private readonly readSet: SetReader;
+  private readonly recordDays: number;
+  private readonly listeners = new Set<() => void>();
+  private serial = 0;
+  private chain: Promise<unknown> = Promise.resolve();
+
+  constructor(options: DataStoreOptions) {
+    this.device = options.device;
+    this.provider = options.provider;
+    this.label = options.label;
+    this.now = options.now ?? (() => new Date());
+    this.readSet = options.readSet ?? defaultReader;
+    this.recordDays = options.recordDays ?? 30;
+    this.mirror = new Mirror(this.device, this.provider);
+  }
+
+  /** Calls `listener` whenever `state` changes. Returns the function that stops it. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Reads what the device already holds, so that the app can start without a connection. */
+  async open(): Promise<void> {
+    const keys = await this.device.keys('outbox');
+    this.serial = keys.length === 0 ? 0 : Number(keys.at(-1));
+    await this.loadConfig();
+    this.change({ waiting: keys.length, synced: await this.device.get<string>('meta', 'synced') });
+    await this.countSets();
+  }
+
+  /**
+   * Pulls what changed in the store, reads new or changed set files, and pushes
+   * what is waiting. Problems reaching the store end up in `state.problem`;
+   * what is waiting stays on the device and goes with the next push.
+   */
+  sync(sets: SetScope = 'all'): Promise<void> {
+    return this.run(async () => {
+      await this.pull(sets);
+      if (this.state.format === 'ok') await this.pushWaiting();
+      if (this.state.waiting === 0) {
+        const synced = this.now().toISOString();
+        await this.device.put('meta', 'synced', synced);
+        this.change({ synced });
+      }
+    });
+  }
+
+  /** Pushes what is waiting, without pulling first. */
+  push(): Promise<void> {
+    return this.run(() => this.pushWaiting());
+  }
+
+  /** A file as this device sees it: the store's copy with the device's waiting changes applied. */
+  async read(path: string): Promise<string | undefined> {
+    const stored = await this.mirror.read(path);
+    const waiting = (await this.device.entries<Waiting>('outbox')).map(([, item]) => item).filter((item) => item.path === path);
+    return waiting.length === 0 ? stored : this.merged(path, stored, waiting);
+  }
+
+  /**
+   * Adds a line to a record file (or puts it in place of the same line, for the
+   * session file), on the device at once and in the store with the next push.
+   */
+  async addLine(path: string, line: string, message: string): Promise<void> {
+    if (!recordFile(path)) throw new Error(`${path} is not a record file`);
+    await this.enqueue({ path, line, message });
+  }
+
+  /** Writes a whole file, on the device at once and in the store with the next push. */
+  async writeFile(path: string, text: string, message: string): Promise<void> {
+    await this.enqueue({ path, text, message });
+  }
+
+  /** What the device holds about each set file read so far, in path order. */
+  async sets(): Promise<StoredSet[]> {
+    return (await this.device.entries<StoredSet>('sets')).map(([, set]) => set);
+  }
+
+  /** The paths under sets/ of every set file the store lists, read or not. */
+  async knownSetFiles(): Promise<string[]> {
+    return (await this.mirror.known('sets')).map((path) => path.slice('sets/'.length)).sort();
+  }
+
+  /** The usable positions of a set file, in the file's sequence. */
+  async positions(file: string): Promise<StoredPosition[]> {
+    return (await this.device.entries<StoredPosition>('positions', `${file}#`)).map(([, position]) => position);
+  }
+
+  async position(id: string): Promise<StoredPosition | undefined> {
+    const key = await this.device.get<string>('ids', id);
+    return key === undefined ? undefined : this.device.get<StoredPosition>('positions', key);
+  }
+
+  /** The findings of `training check` for what the device holds: the config and every set file read so far. */
+  async findings(): Promise<Finding[]> {
+    const checker = new SetsChecker(this.rules());
+    for (const path of await this.mirror.known('sets')) {
+      if (!path.endsWith('.pgn')) checker.addOtherFile(path.slice('sets/'.length));
+    }
+    for (const set of await this.sets()) checker.addRead(set);
+    return [...this.state.configFindings, ...checker.findings];
+  }
+
+  info(): Promise<StoreInfo> {
+    return this.provider.info();
+  }
+
+  /** The labels of the devices that wrote to the record files this device holds. */
+  async labels(): Promise<Set<string>> {
+    const labels = new Set<string>();
+    for (const [path, file] of await this.device.entries<{ text?: string }>('files', 'log/sessions/')) {
+      if (!recordFile(path) || file.text === undefined) continue;
+      const [header, ...lines] = file.text.split('\n');
+      const at = (header ?? '').split(',').indexOf('device');
+      for (const line of lines) {
+        const label = line.split(',')[at];
+        if (at >= 0 && label) labels.add(label);
+      }
+    }
+    return labels;
+  }
+
+  // What follows runs one at a time: `run` queues pulls and pushes behind each other.
+
+  private run(task: () => Promise<void>): Promise<void> {
+    const next = this.chain.then(async () => {
+      this.change({ busy: true });
+      try {
+        await task();
+        this.change({ busy: false, problem: undefined, problemText: undefined });
+      } catch (error) {
+        if (!isStoreError(error)) {
+          this.change({ busy: false });
+          throw error;
+        }
+        this.change({ busy: false, problem: error.kind, problemText: error.message });
+      }
+    });
+    this.chain = next.catch(() => undefined);
+    return next;
+  }
+
+  private async pull(sets: SetScope): Promise<void> {
+    const today = dayOf(this.now());
+    const firstDay = addDays(today, -this.recordDays);
+    const waitingPaths = new Set((await this.device.entries<Waiting>('outbox')).map(([, item]) => item.path));
+
+    const recordWanted = (path: string): boolean => {
+      const record = recordFile(path);
+      if (!record) return false;
+      return record.day === undefined ? record.month >= firstDay.slice(0, 7) : record.day >= firstDay;
+    };
+    const monthFolder = /^log\/(?:attempts|vision)\/(\d{4}-\d{2})$/;
+
+    // First everything but the sets: the config says how set files are to be read.
+    await this.mirror.pull({
+      folder: (path) => {
+        if (path === 'sets' || path.startsWith('sets/')) return false;
+        const month = monthFolder.exec(path);
+        return month ? month[1]! >= firstDay.slice(0, 7) || [...waitingPaths].some((waiting) => waiting.startsWith(`${path}/`)) : true;
+      },
+      file: (path) => waitingPaths.has(path) || path.startsWith('config/') || path.startsWith('state/') || recordWanted(path),
+    });
+    await this.loadConfig();
+    if (this.state.format === 'app-older') return;
+
+    const rules = this.rulesText();
+    if (rules && sets !== 'none') {
+      const key = rulesKey(rules);
+      for (const set of await this.sets()) {
+        if (set.rules !== key) await this.mirror.forget(`sets/${set.path}`);
+      }
+      const wanted = sets === 'all' ? () => true : sets;
+      await this.mirror.pull({
+        folder: (path) => path === 'sets' || path.startsWith('sets/'),
+        file: (path) => path.startsWith('sets/') && path.endsWith('.pgn') && wanted(path.slice('sets/'.length)),
+        take: async (path, text, fingerprint) => {
+          await this.storeSet(await this.readSet(path.slice('sets/'.length), text, rules), fingerprint, key);
+          await this.countSets();
+        },
+        gone: (path) => this.dropSet(path.slice('sets/'.length)),
+      });
+    } else {
+      // The listing alone, so that the Sets screen can name the files not yet read.
+      await this.mirror.pull({ folder: (path) => path === 'sets' || path.startsWith('sets/'), file: () => false });
+    }
+    await this.countSets();
+  }
+
+  private async pushWaiting(): Promise<void> {
+    for (let attempt = 0; attempt < PUSH_ATTEMPTS; attempt++) {
+      const waiting = await this.device.entries<Waiting>('outbox');
+      if (waiting.length === 0) return;
+      if (this.state.format !== 'ok') return;
+      const head = await this.mirror.head();
+      if (!head) {
+        await this.pull('none');
+        continue;
+      }
+
+      const byPath = new Map<string, Waiting[]>();
+      for (const [, item] of waiting) byPath.set(item.path, [...(byPath.get(item.path) ?? []), item]);
+      const files: FileChange[] = [];
+      for (const [path, items] of byPath) {
+        const stored = await this.mirror.read(path);
+        const text = this.merged(path, stored, items);
+        if (text !== stored) files.push({ path, text });
+      }
+
+      if (files.length > 0) {
+        const last = waiting.at(-1)![1].message;
+        const message = waiting.length === 1 ? last : `${last} (and ${waiting.length - 1} earlier)`;
+        try {
+          await this.mirror.wrote(await this.provider.commit(head, files, message, this.author()), files);
+        } catch (error) {
+          if (!isStoreError(error, 'refused')) throw error;
+          // Someone pushed first: take the files as they now are and apply the waiting changes on top.
+          await this.pull('none');
+          continue;
+        }
+      }
+      for (const [key] of waiting) await this.device.delete('outbox', key);
+      this.change({ waiting: (await this.device.keys('outbox')).length });
+      // Anything queued while the commit was on its way goes with the next round.
+    }
+  }
+
+  private merged(path: string, stored: string | undefined, waiting: readonly Waiting[]): string {
+    const record = recordFile(path);
+    if (record) {
+      return mergeRecord(
+        record.kind,
+        stored,
+        waiting.flatMap((item) => (item.line === undefined ? [] : [item.line])),
+      );
+    }
+    // A whole file: the latest text written on this device.
+    return waiting.findLast((item) => item.text !== undefined)?.text ?? stored ?? '';
+  }
+
+  private async enqueue(item: Waiting): Promise<void> {
+    this.serial += 1;
+    await this.device.put('outbox', pad(this.serial, 12), item);
+    this.change({ waiting: this.state.waiting + 1 });
+  }
+
+  private author(): Author {
+    const author = this.state.config?.profile.commit_author;
+    if (!author) throw new Error('the config is not loaded');
+    return { name: `${author.name} (${this.label})`, email: author.email };
+  }
+
+  private rules(): SetRules | undefined {
+    return this.state.config ? setRules(this.state.config) : undefined;
+  }
+
+  private rulesText(): SetRulesText | undefined {
+    const sets = this.state.config?.routine.sets;
+    return sets ? { themes: sets.themes, ratingRangeWidth: sets.rating_range_width } : undefined;
+  }
+
+  private async loadConfig(): Promise<void> {
+    const texts: Partial<Record<keyof Config, string>> = {};
+    let any = false;
+    for (const key of Object.keys(CONFIG_FILES) as (keyof Config)[]) {
+      const text = await this.mirror.read(CONFIG_FILES[key]);
+      if (text !== undefined) {
+        texts[key] = text;
+        any = true;
+      }
+    }
+    if (!any) {
+      this.change({ config: undefined, configFindings: [], format: 'unknown' });
+      return;
+    }
+    const format = texts.profile === undefined ? undefined : readConfigFile('profile', texts.profile).value?.format;
+    if (format !== undefined && format !== DATA_FORMAT) {
+      // Nothing of a store in another format is trusted, the rest of its config included.
+      this.change({ config: undefined, configFindings: [], format: format > DATA_FORMAT ? 'app-older' : 'app-newer' });
+      return;
+    }
+    const loaded = loadConfig(texts);
+    this.change({ config: loaded.config, configFindings: loaded.findings, format: loaded.config ? 'ok' : 'unknown' });
+  }
+
+  private async storeSet(read: SetFileRead, fingerprint: string, rules: string): Promise<void> {
+    await this.dropSet(read.path);
+    for (const position of read.positions) {
+      const key = positionKey(read.path, position.number);
+      await this.device.put('positions', key, position);
+      // The first record with an Id keeps it; a second one is reported by the check and not used.
+      if ((await this.device.get('ids', position.id)) === undefined) await this.device.put('ids', position.id, key);
+    }
+    const stored: StoredSet = {
+      path: read.path,
+      ...(read.info ? { info: read.info } : {}),
+      findings: read.findings,
+      entries: read.entries,
+      fingerprint,
+      rules,
+      usable: read.positions.length,
+    };
+    await this.device.put('sets', read.path, stored);
+  }
+
+  private async dropSet(path: string): Promise<void> {
+    for (const [key, position] of await this.device.entries<StoredPosition>('positions', `${path}#`)) {
+      if ((await this.device.get<string>('ids', position.id)) === key) await this.device.delete('ids', position.id);
+      await this.device.delete('positions', key);
+    }
+    await this.device.delete('sets', path);
+  }
+
+  private async countSets(): Promise<void> {
+    const known = (await this.mirror.known('sets')).filter((path) => path.endsWith('.pgn')).length;
+    const read = (await this.device.keys('sets')).length;
+    if (known !== this.state.sets.known || read !== this.state.sets.read) this.change({ sets: { known, read } });
+  }
+
+  private change(part: Partial<StoreState>): void {
+    this.state = { ...this.state, ...part };
+    for (const listener of this.listeners) listener();
+  }
+}

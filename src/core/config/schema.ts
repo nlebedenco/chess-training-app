@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { SET_FOLDERS } from '../sets/layout.ts';
 import type { SetKind } from '../sets/layout.ts';
 
+// Zod otherwise builds its checks with `new Function`, which the published page's content policy forbids.
+z.config({ jitless: true });
+
 /** The data store format this version of the code reads and writes. */
 export const DATA_FORMAT = 1;
 

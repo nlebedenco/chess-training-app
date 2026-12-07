@@ -212,6 +212,200 @@ button:disabled {
   margin-top: 12px;
 }
 
+/* Secondary and dangerous actions. */
+
+button.quiet {
+  color: var(--text);
+  background: var(--raised);
+}
+
+button.danger {
+  color: #fff;
+  background: var(--wrong);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9em;
+}
+
+/* A page's title with the sync indicator beside it. */
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.page-head h1 {
+  margin: 0;
+}
+
+.page > .panel + .panel,
+.page > .panel + section,
+.page > form {
+  margin-top: var(--gap);
+}
+
+.panel > .actions:last-child {
+  margin-bottom: 2px;
+}
+
+.chip {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--raised);
+}
+
+.chip-ok {
+  color: var(--right);
+}
+
+.chip-busy {
+  color: var(--accent);
+}
+
+.chip-warn {
+  color: var(--accent);
+}
+
+.chip-bad {
+  color: #fff;
+  background: var(--wrong);
+}
+
+.banner {
+  margin: 0;
+  padding: 10px 16px;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.problem {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--wrong);
+  border-radius: 4px;
+  background: var(--raised);
+}
+
+/* Forms. */
+
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.form label {
+  display: grid;
+  gap: 5px;
+}
+
+.form label > span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+input,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 10px;
+  min-width: 0;
+}
+
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.check input {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Lists of files and findings. */
+
+.rows,
+.findings {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.rows li + li {
+  margin-top: 4px;
+}
+
+.row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--raised);
+}
+
+.row:disabled {
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+
+.row-name {
+  overflow-wrap: anywhere;
+}
+
+.row-count {
+  flex: none;
+  color: var(--muted);
+}
+
+.findings li {
+  padding: 6px 0 6px 10px;
+  border-left: 3px solid var(--line);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.findings li + li {
+  margin-top: 6px;
+}
+
+.findings .error {
+  border-left-color: var(--wrong);
+}
+
+.findings .note {
+  border-left-color: var(--accent);
+}
+
 /* A tablet upright: the area under the board in two columns. */
 @media (min-width: 700px) and (orientation: portrait) {
   .stage-panel {

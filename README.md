@@ -6,11 +6,15 @@ The app holds logic and looks only. Positions, the routine's numbers and the tra
 
 ## What is built
 
-Stage 1 of the plan, the foundations:
+Stages 1 and 2 of the plan:
 
 - the app shell: five destinations, a layout for phone, tablet and PC, and the board with the Merida pieces;
 - the `training` command with `check`, `add` and `fix`, for looking after the data repo;
-- the format of the data repo's config files and position sets, with a made-up example in [sample-data/](sample-data).
+- the format of the data repo's config files and position sets, with a made-up example in [sample-data/](sample-data);
+- the data store: the connect screen, reading with a copy kept on the device, the queue of changes waiting to be pushed, and the Sets screen;
+- an installable app that works offline and updates itself at its next start.
+
+The drills and the session come with the next stages.
 
 ## Setting up
 
@@ -29,7 +33,7 @@ In a terminal with the environment activated:
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Serves the app locally and reloads it as files change |
+| `npm run dev` | Serves the app locally and reloads it as files change. On the connect screen it also offers a made-up store, the files of `sample-data/` kept in the browser, so that the app can be tried without a token |
 | `npm test` | Checks the types and runs the tests |
 | `npm run build` | Builds the static site into `dist/` |
 
@@ -55,8 +59,9 @@ training check --data sample-data
 
 | Folder | Holds |
 | --- | --- |
-| `src/core/` | The rules as plain TypeScript, with no screen or browser in them: set files, Ids, the mate solver, config. Used by both the app and the command, and covered by the tests |
-| `src/app/` | The app's screens (React) |
+| `src/core/` | The rules as plain TypeScript, with no screen or browser in them: set files, Ids, the mate solver, config, the record's files, and the data store with its providers. Used by both the app and the command, and covered by the tests |
+| `src/app/` | The app's screens (React), and what only a browser has: its storage and the background reader of set files |
+| `public/` | The installed app's icons |
 | `src/training/` | The `training` command |
 | `sample-data/` | A small made-up data store, laid out like the real one, that the tests run against |
 | `scripts/`, `bin/` | The environment scripts and the `training` launchers |

@@ -33,6 +33,8 @@ export interface RecordContext {
   rules: SetRules | undefined;
   /** A record handed to `training add`, which stamps the Id, orders the tags and adds SetUp itself. */
   incoming?: boolean;
+  /** Skips the search for quicker mates and other mating first moves: it only produces notes, and takes most of the time. */
+  quick?: boolean;
 }
 
 export interface RecordFinding {
@@ -202,7 +204,7 @@ export function checkRecord(record: Pick<SetRecord, 'line' | 'tags' | 'movetext'
         const reply = refutation(next, mate - 1);
         error(`${label} does not force mate in ${mate}` + (reply ? `: no mate follows ${numbered(next, makeSan(next, reply))}` : ''));
       }
-    } else if (mate > 1) {
+    } else if (mate > 1 && !context.quick) {
       const quicker = matingMoves(start, mate - 1);
       if (quicker.length > 0) {
         note(`the position has a mate in fewer than ${mate} moves: ${quicker.map((other) => makeSan(start!, other)).join(', ')}`);
