@@ -1,0 +1,2 @@
+# Python packages for this repo's tool environment (.venv). Installed by scripts/env.cmd and scripts/env.sh.
+nodeenv==1.12.0

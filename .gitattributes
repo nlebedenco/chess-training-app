@@ -1,0 +1,8 @@
+# Text files are stored and checked out with LF line endings on every machine,
+# so that the tools and the tests see the same bytes on a PC and on GitHub.
+* text=auto eol=lf
+
+# Each script keeps the line endings its shell needs, whatever the machine it is checked out on.
+*.sh  text eol=lf
+*.cmd text eol=crlf
+bin/training text eol=lf

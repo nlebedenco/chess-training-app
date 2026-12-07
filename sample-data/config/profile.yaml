@@ -1,0 +1,20 @@
+# About you and this data store. Edited by hand only.
+version: 1
+
+# The format of this data store. It changes only when the app can no longer read
+# the old layout; `training upgrade` then rewrites the store and this number.
+format: 1
+
+# Where your puzzle rating starts: your Lichess puzzle rating if you have one.
+# A deviation of 350 marks the start as uncertain, so the first results move it fast.
+puzzle_rating: { start: 1400, deviation: 350 }
+
+# Active minutes aimed at per cycle of six sessions: 11.5 hours.
+cycle_target_minutes: 690
+
+# The author of the app's commits. The device label is added to the name, as in
+# "Chess Training (iPad)". The address ends in .invalid so that it can belong to
+# no mailbox and no GitHub account.
+commit_author:
+  name: Chess Training
+  email: app@chess-training.invalid

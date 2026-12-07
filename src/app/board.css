@@ -1,0 +1,79 @@
+/* The board: Chessground's brown squares, the Merida pieces, coordinates inside the edge. */
+
+.board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.board .cg-wrap {
+  position: absolute;
+  inset: 0;
+}
+
+/* The squares in the app's two browns. One tile is two squares by two, with the light square top left. */
+.cg-wrap cg-board {
+  background-color: var(--board-light);
+  background-image: conic-gradient(var(--board-dark) 90deg, transparent 90deg 180deg, var(--board-dark) 180deg 270deg, transparent 270deg);
+  background-size: 25% 25%;
+}
+
+/* Merida pieces, as shipped by Lichess. */
+.cg-wrap piece.pawn.white { background-image: url('./assets/piece/merida/wP.svg'); }
+.cg-wrap piece.knight.white { background-image: url('./assets/piece/merida/wN.svg'); }
+.cg-wrap piece.bishop.white { background-image: url('./assets/piece/merida/wB.svg'); }
+.cg-wrap piece.rook.white { background-image: url('./assets/piece/merida/wR.svg'); }
+.cg-wrap piece.queen.white { background-image: url('./assets/piece/merida/wQ.svg'); }
+.cg-wrap piece.king.white { background-image: url('./assets/piece/merida/wK.svg'); }
+.cg-wrap piece.pawn.black { background-image: url('./assets/piece/merida/bP.svg'); }
+.cg-wrap piece.knight.black { background-image: url('./assets/piece/merida/bN.svg'); }
+.cg-wrap piece.bishop.black { background-image: url('./assets/piece/merida/bB.svg'); }
+.cg-wrap piece.rook.black { background-image: url('./assets/piece/merida/bR.svg'); }
+.cg-wrap piece.queen.black { background-image: url('./assets/piece/merida/bQ.svg'); }
+.cg-wrap piece.king.black { background-image: url('./assets/piece/merida/bK.svg'); }
+
+/* Coordinates: rank numbers down the left edge, file letters along the bottom, each in the colour of the other squares. */
+.cg-wrap coords {
+  font-family: inherit;
+  font-size: clamp(9px, 1.5vmin, 13px);
+  font-weight: 700;
+  line-height: 1;
+  opacity: 1;
+}
+
+.cg-wrap coords.ranks {
+  top: 0;
+  left: 0;
+  width: auto;
+  height: 100%;
+}
+
+.cg-wrap coords.ranks coord {
+  flex: 1 1 0;
+  padding: 3px 0 0 3px;
+  transform: none;
+}
+
+.cg-wrap coords.files {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  text-align: right;
+  text-transform: none;
+}
+
+.cg-wrap coords.files coord {
+  flex: 1 1 0;
+  padding: 0 3px 2px 0;
+}
+
+.cg-wrap coords coord:nth-child(odd),
+.cg-wrap coords.black coord:nth-child(even) {
+  color: var(--board-light);
+}
+
+.cg-wrap coords coord:nth-child(even),
+.cg-wrap coords.black coord:nth-child(odd) {
+  color: var(--board-dark);
+}

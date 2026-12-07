@@ -1,0 +1,51 @@
+[Id "01a24ef4-7784-769a-a73c-048226d93721"]
+[SourceName "Made-up samples"]
+[SourceRef "#1"]
+[Themes "backRankMate"]
+[SetUp "1"]
+[FEN "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"]
+
+1. Rd8# *
+
+[Id "01a24ef4-7784-769b-835d-eaa5c7fb3963"]
+[SourceName "Made-up samples"]
+[SourceRef "#2"]
+[Themes "backRankMate"]
+[SetUp "1"]
+[FEN "3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1"]
+
+1... Rd1# *
+
+[Id "01a24ef4-7784-769c-9806-47bcc4efa97b"]
+[SourceName "Made-up samples"]
+[SourceRef "#3"]
+[SetUp "1"]
+[FEN "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"]
+
+1. Qg7# { Qf8 mates as well: any mating move is accepted. } *
+
+[Id "01a24ef4-7784-769d-80ab-1397d8846280"]
+[SourceName "Made-up samples"]
+[SourceRef "#4"]
+[Themes "smotheredMate"]
+[SetUp "1"]
+[FEN "6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1"]
+
+1. Nf7# *
+
+[Id "01a24ef4-7784-769e-9c4a-d687f4ed6339"]
+[SourceName "Made-up samples"]
+[SourceRef "#5"]
+[SetUp "1"]
+[FEN "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"]
+
+4. Qxf7# *
+
+[Id "01a24ef4-7784-769f-8315-afe6eae615b1"]
+[SourceName "Made-up samples"]
+[SourceRef "#6"]
+[LastMove "g2g4"]
+[SetUp "1"]
+[FEN "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2"]
+
+2... Qh4# *

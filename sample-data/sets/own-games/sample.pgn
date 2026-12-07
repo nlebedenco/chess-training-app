@@ -1,0 +1,16 @@
+[Id "01a24ef4-778f-764f-80fc-cee4dd56ffaf"]
+[SourceName "Made-up game"]
+[SourceRef "move 18"]
+[LastMove "e8d7"]
+[SetUp "1"]
+[FEN "q5nr/1ppknQpp/3p4/1P2p3/4P3/B1PP1b2/B5PP/5K2 w - - 1 18"]
+
+18. Be6+ Kd8 19. Qf8# { The game went 18. Qxg7 and the attack was gone. } *
+
+[Id "01a24ef4-778f-7650-afcd-2dfceb59581e"]
+[SourceName "Made-up game"]
+[SourceRef "move 15"]
+[SetUp "1"]
+[FEN "r3k2r/ppp2ppp/8/3N4/8/8/PPP2PPP/R3K2R w KQkq - 0 15"]
+
+15. Nxc7+ Kd7 16. Nxa8 *

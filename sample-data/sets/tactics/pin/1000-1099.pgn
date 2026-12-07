@@ -1,0 +1,9 @@
+[Id "01a24ef4-7790-7145-81c0-a8d35dec5269"]
+[SourceName "Made-up samples"]
+[SourceRef "pin 1"]
+[Rating "1020"]
+[Themes "pin short"]
+[SetUp "1"]
+[FEN "4k3/8/4q3/8/8/8/8/R4K2 w - - 0 1"]
+
+1. Re1 Qxe1+ 2. Kxe1 *

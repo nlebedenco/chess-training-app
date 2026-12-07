@@ -1,0 +1,86 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { loadConfig, readConfigFile, setRules } from './load.ts';
+import { CONFIG_FILES } from './schema.ts';
+import type { Config } from './schema.ts';
+
+const sample = (key: keyof Config) => readFileSync(`sample-data/${CONFIG_FILES[key]}`, 'utf8');
+const sampleTexts = () => ({ routine: sample('routine'), blocks: sample('blocks'), profile: sample('profile'), scheduler: sample('scheduler') });
+
+test('the sample config is complete and valid', () => {
+  const { config, findings } = loadConfig(sampleTexts());
+  expect(findings).toEqual([]);
+  expect(config!.routine.mates1.new_per_day.normal).toBe(15);
+  expect(config!.blocks.standard.map((entry) => entry.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'break', 'calc', 'endings']);
+  expect(config!.scheduler.parameters).toHaveLength(21);
+  expect(setRules(config!).ratingRangeWidth).toBe(100);
+  expect(setRules(config!).themes.has('discoveredAttack')).toBe(true);
+});
+
+test('a missing setting is reported with the line it belongs at', () => {
+  const text = sample('routine').replace(/^  target_seconds: 10\n/m, '');
+  const { value, findings } = readConfigFile('routine', text);
+  expect(value).toBeUndefined();
+  expect(findings).toHaveLength(1);
+  expect(findings[0]!.message).toBe('mates1.target_seconds: missing');
+  expect(text.split('\n')[findings[0]!.line! - 1]).toBe('mates1:');
+});
+
+test('a misspelt setting is reported on its own line, and the one it stood for as missing', () => {
+  const text = sample('routine').replace('  easy_seconds_per_move: 3', '  easy_second_per_move: 3');
+  const { findings } = readConfigFile('routine', text);
+  expect(findings.map((finding) => finding.message).sort()).toEqual(['endings.easy_second_per_move: unknown setting', 'endings.easy_seconds_per_move: missing']);
+  const unknown = findings.find((finding) => finding.message.includes('unknown'))!;
+  expect(text.split('\n')[unknown.line! - 1]).toContain('easy_second_per_move');
+});
+
+test('a value of the wrong kind is reported on its line', () => {
+  const text = sample('routine').replace('consolidation_every: 6 ', 'consolidation_every: six ');
+  const { findings } = readConfigFile('routine', text);
+  expect(findings).toHaveLength(1);
+  expect(findings[0]!.message).toMatch(/^session\.consolidation_every: expected number/);
+  expect(text.split('\n')[findings[0]!.line! - 1]).toContain('consolidation_every');
+});
+
+test('values that contradict each other are reported', () => {
+  const messages = (text: string) => readConfigFile('routine', text).findings.map((finding) => finding.message);
+  expect(messages(sample('routine').replace('standard_length: 120', 'standard_length: 100'))).toEqual(['session.standard_length: must be one of session.lengths']);
+  expect(messages(sample('routine').replace('[fork, pin, skewer, discoveredAttack]', '[fork, pin, skewer, forks]'))).toEqual([
+    'tactics.waves.0.themes.3: forks is not among sets.themes',
+  ]);
+  expect(messages(sample('routine').replace('set: sets/mates-in-1', 'set: sets/mates-in-2'))).toEqual([
+    'mates1.set: must name the set folder for this drill: sets/mates-in-1',
+  ]);
+});
+
+test('block limits are checked', () => {
+  const messages = (text: string) => readConfigFile('blocks', text).findings.map((finding) => finding.message);
+  expect(messages(sample('blocks').replace('{ block: vision,  minutes: 10 }  ', '{ block: vision,  minutes: 10, positions: 5 }'))).toEqual([
+    'standard.0.positions: the vision block runs on time alone',
+  ]);
+  expect(messages(sample('blocks').replace('block: knight,  minutes: 5,  positions: 30 }\n  - { block: mates1,  minutes: 15', 'block: knight,  minutes: 5,  positions: 30 }\n  - { block: knight,  minutes: 15'))).toEqual([
+    'standard: a block is listed twice',
+  ]);
+});
+
+test('YAML that cannot be read is reported with its line', () => {
+  const { findings } = readConfigFile('profile', 'version: 1\nformat: [1\n');
+  expect(findings.length).toBeGreaterThan(0);
+  expect(findings[0]!.line).toBeGreaterThanOrEqual(2);
+});
+
+test('a missing file and a data format the tools do not read are errors', () => {
+  const texts = sampleTexts();
+  expect(loadConfig({ ...texts, scheduler: undefined }).findings.map((finding) => `${finding.path}: ${finding.message}`)).toEqual([
+    'config/scheduler.yaml: the file is missing',
+  ]);
+  const newer = loadConfig({ ...texts, profile: texts.profile.replace('format: 1', 'format: 2') });
+  expect(newer.config).toBeUndefined();
+  expect(newer.findings[0]!.message).toMatch(/format 2/);
+});
+
+test('the commit author must have an address that can belong to nobody', () => {
+  const { findings } = readConfigFile('profile', sample('profile').replace('app@chess-training.invalid', 'someone@example.com'));
+  expect(findings).toHaveLength(1);
+  expect(findings[0]!.message).toMatch(/^commit_author\.email: .*\.invalid/);
+});

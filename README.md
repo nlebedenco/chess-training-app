@@ -1,1 +1,74 @@
 # chess-training-app
+
+A single-page web app that runs a daily chess training routine: drills, a record of every attempt, spaced reviews and progress. The routine is described in [doc/chess-training-routine.md](doc/chess-training-routine.md) and the app in [doc/chess-training-app-plan.md](doc/chess-training-app-plan.md).
+
+The app holds logic and looks only. Positions, the routine's numbers and the training record live in a separate, private data repo.
+
+## What is built
+
+Stage 1 of the plan, the foundations:
+
+- the app shell: five destinations, a layout for phone, tablet and PC, and the board with the Merida pieces;
+- the `training` command with `check`, `add` and `fix`, for looking after the data repo;
+- the format of the data repo's config files and position sets, with a made-up example in [sample-data/](sample-data).
+
+## Setting up
+
+The machine needs Python 3 and git, nothing else. Node.js is installed into a folder of this repo, never system-wide.
+
+| Shell | Command |
+| --- | --- |
+| Windows cmd | `scripts\env.cmd` |
+| bash | `. scripts/env.sh` |
+
+The script creates the environment in `.venv/` on first use, installs the project's packages, and activates both in that terminal. Run it again after pulling; it updates only what changed. `deactivate` leaves the environment. Deleting `.venv/` and `node_modules/` removes every trace.
+
+## Working on the app
+
+In a terminal with the environment activated:
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Serves the app locally and reloads it as files change |
+| `npm test` | Checks the types and runs the tests |
+| `npm run build` | Builds the static site into `dist/` |
+
+Every push to `master` is tested, built and published to GitHub Pages by [.github/workflows/publish.yml](.github/workflows/publish.yml).
+
+## The `training` command
+
+`training` looks after a clone of the data repo. Activating the environment puts it on the path; it works on the data repo it is run in, or on the one named with `--data <folder>`.
+
+| Command | What it does |
+| --- | --- |
+| `training check` | Reports every problem in the config and the position sets. Changes nothing |
+| `training add <set> <file.pgn>` | Checks the records of a PGN file and, if all pass, stamps their Ids and writes them into a set file |
+| `training fix` | Tidies set files edited by hand: missing Ids, tag order, `SetUp "1"`, records in the wrong rating range |
+
+`training help` lists the options. To try it without a data repo:
+
+```
+training check --data sample-data
+```
+
+## Layout
+
+| Folder | Holds |
+| --- | --- |
+| `src/core/` | The rules as plain TypeScript, with no screen or browser in them: set files, Ids, the mate solver, config. Used by both the app and the command, and covered by the tests |
+| `src/app/` | The app's screens (React) |
+| `src/training/` | The `training` command |
+| `sample-data/` | A small made-up data store, laid out like the real one, that the tests run against |
+| `scripts/`, `bin/` | The environment scripts and the `training` launchers |
+
+## Licence
+
+GPL-3.0-or-later; see [LICENSE](LICENSE).
+
+The app includes work by others:
+
+| Part | Author | Licence |
+| --- | --- | --- |
+| [Chessground](https://github.com/lichess-org/chessground), the board | Lichess | GPL-3.0-or-later |
+| [chessops](https://github.com/niklasf/chessops), the rules of chess | Niklas Fiekas | GPL-3.0-or-later |
+| Merida pieces (`src/app/assets/piece/merida/`), as shipped by Lichess | Armando Hernandez Marroquin | GPL-2.0-or-later |

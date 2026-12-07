@@ -1,0 +1,28 @@
+[Id "01a24ef4-778f-764a-9a02-1c3d09ecb7cc"]
+[Opening "Ruy Lopez"]
+[ECO "C60"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 *
+
+[Id "01a24ef4-778f-764b-91b1-2da450386fac"]
+[Opening "Italian Game"]
+[ECO "C50"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 *
+
+[Id "01a24ef4-778f-764c-84ac-09f4dccfff9f"]
+[Opening "Queen's Gambit Declined"]
+[ECO "D30"]
+
+1. d4 d5 2. c4 e6 *
+
+[Id "01a24ef4-778f-764d-bed3-05aeada586d9"]
+[Opening "Sicilian Defense: Najdorf Variation"]
+[ECO "B90"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 *
+
+[Id "01a24ef4-778f-764e-a4e6-77bbfb5b82b0"]
+[Opening "Ruy Lopez: Closed"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O *

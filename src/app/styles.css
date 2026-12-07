@@ -1,0 +1,262 @@
+/* The look: a dark interface with little chrome, the board as the largest thing on screen. */
+
+:root {
+  --page: #302e2b;
+  --panel: #262522;
+  --raised: #3c3a37;
+  --line: #45423e;
+  --text: #e8e6e3;
+  --muted: #a8a5a0;
+  --accent: #f0a429; /* amber, for actions */
+  --accent-ink: #1f1a10;
+  --right: #81b64c; /* green and red are kept for right and wrong */
+  --wrong: #e0483c;
+  --board-light: #f0d9b5;
+  --board-dark: #b58863;
+
+  --rail: 76px;
+  --side: 340px;
+  --gap: 12px;
+
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--page);
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+h1,
+h2 {
+  margin: 0 0 6px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 1.35rem;
+}
+
+h2 {
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+p {
+  margin: 0 0 8px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.digits {
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font: inherit;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  color: var(--muted);
+  background: var(--raised);
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Shell: the screen with the navigation under it; on a wide screen, a rail beside it. */
+
+.app {
+  height: 100dvh;
+  display: grid;
+  grid-template: 'screen' minmax(0, 1fr) 'nav' auto / minmax(0, 1fr);
+}
+
+.screen {
+  grid-area: screen;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: env(safe-area-inset-top);
+}
+
+.nav {
+  grid-area: nav;
+  display: flex;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.nav-item {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 2px 7px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.nav-item[aria-current='page'] {
+  color: var(--accent);
+}
+
+/* Screens without a board. */
+
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 16px;
+}
+
+.page h1 {
+  margin-bottom: 12px;
+}
+
+.panel {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* Screens with a board: the board full width with the rest under it. */
+
+.stage {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-board {
+  /* Full width, but never so tall that nothing fits under it. */
+  width: min(100%, 100dvh - 190px);
+  margin: 0 auto;
+  flex: none;
+}
+
+.stage-panel {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: var(--gap);
+  padding: var(--gap);
+}
+
+.prompt {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.moves {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* A tablet upright: the area under the board in two columns. */
+@media (min-width: 700px) and (orientation: portrait) {
+  .stage-panel {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* A tablet on its side, or a PC: rail on the left, board as tall as the window allows, side panel. */
+@media (min-width: 900px) and (orientation: landscape) {
+  .app {
+    grid-template: 'nav screen' minmax(0, 1fr) / var(--rail) minmax(0, 1fr);
+  }
+
+  .nav {
+    flex-direction: column;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .nav-item {
+    flex: none;
+    padding: 12px 2px;
+  }
+
+  .nav-settings {
+    margin-top: auto;
+  }
+
+  .stage {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--gap);
+    padding: var(--gap);
+  }
+
+  .stage-board {
+    width: min(100dvh - 2 * var(--gap), 100vw - var(--rail) - var(--side) - 3 * var(--gap));
+    margin: 0;
+  }
+
+  .stage-panel {
+    flex: 0 1 460px;
+    min-width: var(--side);
+    padding: 0;
+  }
+}

@@ -1,0 +1,204 @@
+// The training command against copies of the sample data store.
+
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { parseSetFile } from '../core/pgn/setFile.ts';
+import { tagValue } from '../core/pgn/tags.ts';
+import { isUuidV7 } from '../core/uuid.ts';
+import { runAdd } from './add.ts';
+import type { AddOptions } from './add.ts';
+import { runCheck } from './check.ts';
+import { DataRepo } from './dataRepo.ts';
+import { runFix } from './fix.ts';
+
+let folder: string;
+let repo: DataRepo;
+let output: string[];
+const out = (line: string) => output.push(line);
+
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'training-test-'));
+  cpSync('sample-data', folder, { recursive: true });
+  repo = new DataRepo(folder);
+  output = [];
+});
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+const inputFile = (text: string): string => {
+  const path = join(folder, 'input.pgn');
+  writeFileSync(path, text);
+  return path;
+};
+const add = (options: Omit<AddOptions, 'input'>, text: string) => runAdd(repo, { ...options, input: inputFile(text) }, out);
+const records = (path: string) => parseSetFile(repo.read(`sets/${path}`)!).records;
+const refs = (path: string) => records(path).map((record) => tagValue(record.tags, 'SourceRef'));
+
+const MATE = (ref: string, extra = '') => `${extra}[SourceRef "${ref}"]\n[FEN "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1"]\n\n1. Re8# *\n`;
+const FORK = (ref: string, extra: string) => `[SourceRef "${ref}"]\n${extra}[FEN "r3k3/8/8/3N4/8/8/8/3K4 w - - 0 1"]\n\n1. Nc7+ Kd7 2. Nxa8 *\n`;
+
+test('the sample data store passes the check', () => {
+  expect(runCheck(repo, {}, out)).toBe(0);
+  expect(output.at(-2)).toBe('35 positions in 16 set files: 0 errors, 0 notes');
+});
+
+test('finds the data repo from a folder inside it', () => {
+  expect(DataRepo.find(join(folder, 'sets', 'tactics', 'fork'))?.root).toBe(folder);
+  expect(DataRepo.find(tmpdir())).toBeUndefined();
+});
+
+test('check fails on a broken set file and on a broken config', () => {
+  writeFileSync(join(folder, 'sets/mates-in-1/more.pgn'), MATE('new'));
+  writeFileSync(join(folder, 'config/blocks.yaml'), 'version: 1\n');
+  expect(runCheck(repo, {}, out)).toBe(1);
+  expect(output).toContain('config/blocks.yaml (line 1): error: standard: missing');
+  expect(output).toContain('sets/mates-in-1/more.pgn no. 1 [new] (line 1): error: the record has no Id (run: training fix)');
+});
+
+test('add stamps Ids, orders the tags and appends in the order of the input', () => {
+  const before = repo.read('sets/mates-in-1/sample.pgn')!;
+  expect(add({ target: 'mates-in-1/sample.pgn' }, `${MATE('new 1')}\n${MATE('new 2', '[Event "A match"]\n')}`)).toBe(0);
+  expect(output).toEqual(['sets/mates-in-1/sample.pgn: added 2 positions as no. 7 to 8']);
+
+  const after = repo.read('sets/mates-in-1/sample.pgn')!;
+  expect(after.startsWith(before)).toBe(true); // nothing that was there has changed
+  const added = records('mates-in-1/sample.pgn').slice(6);
+  expect(added.map((record) => record.tags.map((tag) => tag.name))).toEqual([
+    ['Id', 'SourceRef', 'SetUp', 'FEN'],
+    ['Id', 'SourceRef', 'Event', 'SetUp', 'FEN'],
+  ]);
+  const ids = added.map((record) => tagValue(record.tags, 'Id')!);
+  expect(ids.every(isUuidV7)).toBe(true);
+  expect(ids[0]! < ids[1]!).toBe(true);
+  expect(runCheck(repo, {}, out)).toBe(0);
+});
+
+test('add puts records after or in front of a place named by number or Id', () => {
+  expect(add({ target: 'sets/mates-in-1/sample.pgn', after: '2' }, `${MATE('x')}\n${MATE('y')}`)).toBe(0);
+  expect(refs('mates-in-1/sample.pgn')).toEqual(['#1', '#2', 'x', 'y', '#3', '#4', '#5', '#6']);
+
+  const third = tagValue(records('mates-in-1/sample.pgn')[4]!.tags, 'Id')!;
+  expect(add({ target: 'mates-in-1\\sample.pgn', before: third }, MATE('z'))).toBe(0);
+  expect(refs('mates-in-1/sample.pgn')).toEqual(['#1', '#2', 'x', 'y', 'z', '#3', '#4', '#5', '#6']);
+
+  expect(add({ target: 'mates-in-1/sample.pgn', before: '1' }, MATE('first'))).toBe(0);
+  expect(refs('mates-in-1/sample.pgn')[0]).toBe('first');
+  expect(runCheck(repo, {}, out)).toBe(0);
+});
+
+test('add creates a set file that does not exist yet', () => {
+  expect(add({ target: 'mates-in-1/second-book.pgn' }, MATE('p. 1'))).toBe(0);
+  expect(output).toEqual(['sets/mates-in-1/second-book.pgn: added 1 position as no. 1 (new file)']);
+  expect(repo.read('sets/mates-in-1/second-book.pgn')).toMatch(/^\[Id "[0-9a-f-]{36}"\]\n\[SourceRef "p. 1"\]\n\[SetUp "1"\]\n\[FEN "[^"]+"\]\n\n1\. Re8# \*\n$/);
+});
+
+test('add adds nothing when any record fails, and says why', () => {
+  const before = repo.read('sets/mates-in-1/sample.pgn');
+  expect(add({ target: 'mates-in-1/sample.pgn' }, `${MATE('good')}\n${MATE('bad').replace('Re8#', 'Re7')}`)).toBe(1);
+  expect(output).toEqual([`${join(folder, 'input.pgn')} no. 2 [bad] (line 6): error: 1. Re7 does not mate`, 'Nothing was added.']);
+  expect(repo.read('sets/mates-in-1/sample.pgn')).toBe(before);
+});
+
+test('add keeps a valid Id, replaces one that is not version 7, and refuses one already in the store', () => {
+  const fresh = '01a24d7c-6d00-7d3a-b1f0-3a9c5e8d2f10';
+  expect(add({ target: 'mates-in-1/sample.pgn' }, `${MATE('kept', `[Id "${fresh}"]\n`)}\n${MATE('replaced', '[Id "polgar-243"]\n')}`)).toBe(0);
+  const [kept, replaced] = records('mates-in-1/sample.pgn').slice(6).map((record) => tagValue(record.tags, 'Id')!);
+  expect(kept).toBe(fresh);
+  expect(isUuidV7(replaced!)).toBe(true);
+  expect(output[0]).toBe(`no. 2: the Id polgar-243 is not a UUID version 7 and was replaced by ${replaced}`);
+
+  output = [];
+  expect(add({ target: 'mates-in-2/sample.pgn' }, MATE('again', `[Id "${fresh}"]\n`))).toBe(1);
+  expect(output.some((line) => /error: the Id .* is already used by sets\/mates-in-1\/sample\.pgn no\. 7/.test(line))).toBe(true);
+});
+
+test('add files rated records by their rating, and --rating gives tactics an estimate', () => {
+  const text = `${FORK('measured', '[Rating "1234"]\n[Themes "fork"]\n')}\n${FORK('estimated', '[Themes "fork short"]\n')}`;
+  expect(add({ target: 'tactics/fork' }, text)).toBe(1);
+  expect(output[0]).toMatch(/no\. 2 \[estimated\].*the record has no Rating/);
+
+  output = [];
+  expect(add({ target: 'tactics/fork', rating: '1090' }, text)).toBe(0);
+  expect(output).toEqual([
+    'sets/tactics/fork/1000-1099.pgn: added 1 position as no. 2',
+    'sets/tactics/fork/1200-1299.pgn: added 1 position as no. 1 (new file)',
+  ]);
+  const estimated = records('tactics/fork/1000-1099.pgn')[1]!;
+  expect(estimated.tags.map((tag) => `${tag.name}=${tag.value}`).slice(1, 5)).toEqual(['SourceRef=estimated', 'Rating=1090', 'RatingDeviation=350', 'Themes=fork short']);
+  expect(tagValue(records('tactics/fork/1200-1299.pgn')[0]!.tags, 'RatingDeviation')).toBeUndefined();
+  expect(runCheck(repo, {}, out)).toBe(0);
+});
+
+test('add refuses what the target does not allow', () => {
+  const rated = FORK('a', '[Rating "1234"]\n[Themes "fork"]\n');
+  const failure = (options: Omit<AddOptions, 'input'>, text: string) => {
+    output = [];
+    expect(add(options, text)).toBe(1);
+    return output[0];
+  };
+  expect(failure({ target: 'tactics/fork/1000-1099.pgn', after: '1' }, rated)).toMatch(/the Rating 1234 is outside its file's range 1000-1099/);
+  expect(failure({ target: 'tactics/fork', after: '1' }, rated)).toMatch(/give the file of the rating range/);
+  expect(failure({ target: 'tactics/pin' }, rated)).toMatch(/filed under the theme pin/);
+  expect(failure({ target: 'tactics/forks' }, rated)).toMatch(/forks is not a known theme/);
+  expect(failure({ target: 'benchmark', rating: '1200' }, rated)).toMatch(/--rating is for tactics only/);
+  expect(failure({ target: 'mates-in-1' }, MATE('a'))).toMatch(/not a \.pgn file in sets\/mates-in-1/);
+  expect(failure({ target: 'puzzles/a.pgn' }, MATE('a'))).toMatch(/it is in no set/);
+  expect(failure({ target: 'mates-in-1/sample.pgn', after: '99' }, MATE('a'))).toMatch(/has no record no\. 99 \(it has 6\)/);
+  expect(failure({ target: 'mates-in-1/sample.pgn' }, MATE('a', '[Theme "fork"]\n'))).toMatch(/unknown tag Theme/);
+  expect(failure({ target: 'mates-in-1/sample.pgn' }, '\n')).toMatch(/has no records/);
+  // A benchmark position must be in no other set, and the other way round.
+  const benchmarkTwin = '[Rating "1150"]\n[FEN "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"]\n\n1. Rd8# *\n';
+  expect(failure({ target: 'benchmark' }, benchmarkTwin)).toMatch(/the same position is in sets\/mates-in-1\/sample\.pgn no\. 1/);
+});
+
+test('fix stamps Ids, orders tags and adds SetUp, and leaves everything else as it is', () => {
+  const path = join(folder, 'sets/mates-in-1/sample.pgn');
+  const before = readFileSync(path, 'utf8');
+  const typed = '[FEN "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1"]\n[SourceRef "typed"]\n[Id "243"]\n\n1. Re8#   { as I typed it }\n*\n';
+  writeFileSync(path, `${before}\n${typed}`);
+
+  expect(runFix(repo, out)).toBe(0);
+  const after = readFileSync(path, 'utf8');
+  expect(after.startsWith(before)).toBe(true);
+  const fixed = records('mates-in-1/sample.pgn')[6]!;
+  expect(fixed.tags.map((tag) => tag.name)).toEqual(['Id', 'SourceRef', 'SetUp', 'FEN']);
+  expect(isUuidV7(tagValue(fixed.tags, 'Id')!)).toBe(true);
+  expect(fixed.movetext).toBe('1. Re8#   { as I typed it }\n*');
+  expect(output).toEqual([
+    `sets/mates-in-1/sample.pgn no. 7: the Id 243 is not a UUID version 7 and was replaced by ${tagValue(fixed.tags, 'Id')}`,
+    'Fixed 1 record in 1 file.',
+  ]);
+
+  output = [];
+  expect(runFix(repo, out)).toBe(0);
+  expect(output).toEqual(['Nothing to fix.']);
+  expect(readFileSync(path, 'utf8')).toBe(after);
+  expect(runCheck(repo, {}, out)).toBe(0);
+});
+
+test('fix moves a record whose Rating left the range of its file', () => {
+  const path = join(folder, 'sets/tactics/fork/1000-1099.pgn');
+  const id = tagValue(records('tactics/fork/1000-1099.pgn')[0]!.tags, 'Id')!;
+  writeFileSync(path, readFileSync(path, 'utf8').replace('[Rating "1050"]', '[Rating "1160"]'));
+  expect(runCheck(repo, {}, out)).toBe(1);
+
+  output = [];
+  expect(runFix(repo, out)).toBe(0);
+  expect(output).toEqual([
+    'sets/tactics/fork/1000-1099.pgn no. 1: moved to the end of sets/tactics/fork/1100-1199.pgn, where its Rating 1160 belongs',
+    'Fixed 1 record in 2 files.',
+  ]);
+  expect(records('tactics/fork/1000-1099.pgn')).toHaveLength(0);
+  expect(records('tactics/fork/1100-1199.pgn').map((record) => tagValue(record.tags, 'Id'))[1]).toBe(id);
+  expect(runCheck(repo, {}, out)).toBe(0);
+});
+
+test('fix leaves a record alone that it cannot read', () => {
+  const path = join(folder, 'sets/mates-in-1/sample.pgn');
+  const broken = `${readFileSync(path, 'utf8')}\n[FEN 6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1]\n\n1. Re8# *\n`;
+  writeFileSync(path, broken);
+  expect(runFix(repo, out)).toBe(0);
+  expect(output).toEqual(['sets/mates-in-1/sample.pgn no. 7: left alone, because line 53 is not a tag', 'Nothing to fix.']);
+  expect(readFileSync(path, 'utf8')).toBe(broken);
+});

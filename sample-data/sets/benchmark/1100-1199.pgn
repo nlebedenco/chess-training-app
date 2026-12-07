@@ -1,0 +1,19 @@
+[Id "01a24ef4-7780-7233-88d6-843f16392fd9"]
+[SourceName "Made-up samples"]
+[SourceRef "benchmark 1"]
+[Rating "1100"]
+[Themes "backRankMate mateIn1"]
+[SetUp "1"]
+[FEN "3r2k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1"]
+
+1. Rxd8# *
+
+[Id "01a24ef4-7782-717f-9075-695c8418f0fa"]
+[SourceName "Made-up samples"]
+[SourceRef "benchmark 2"]
+[Rating "1180"]
+[Themes "fork short"]
+[SetUp "1"]
+[FEN "8/8/8/4k3/7r/8/3N4/4K3 w - - 0 1"]
+
+1. Nf3+ Kf4 2. Nxh4 *

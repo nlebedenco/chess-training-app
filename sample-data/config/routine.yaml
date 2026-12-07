@@ -1,0 +1,203 @@
+# Every number of the training routine. Edited by hand only: the app reads this
+# file and never writes it. The app has no values of its own, so if a setting is
+# missing, misspelt or of the wrong kind it stops and names the line.
+# Shares are written as fractions: 0.90 is 90%.
+version: 1
+
+session:
+  lengths: [150, 120, 90, 60, 30]       # minutes offered at the start of a day
+  standard_length: 120                  # the one preselected; the limits in blocks.yaml are for a day of this length
+  short_day_at_most: 60                 # a day of this length or less is a short day: no breaks, blocks by priority
+  short_day_priority: [mates1, tactics, calc, endings, vision, knight]
+  short_day_drop_below_share: 0.5       # a block that would get less than this share of its minutes is dropped
+  counts_after_minutes: 30              # active minutes before a session takes its place in the sequence
+  consolidation_every: 6                # every 6th counted session is a consolidation session
+  calculation_max_minutes: 45           # with minutes freed by Mates in 1 and Tactics
+  standup_required_after_calc_minutes: 30
+
+grading:                                # mates in 1, tactics, own-game positions
+  easy_under_target_divided_by: 3       # Easy: right in under a third of the target time; Good: up to the target; Hard: slower
+
+vision:
+  run_minutes: { quick: 2, slow: 5 }    # levels 1 to 4 use quick runs, levels 5 to 7 slow ones
+  slipped_pass_days: 2                  # a passed drill that misses its gate at a check returns until it passes on this many days
+  squares:                              # level 1
+    gate: { correct: 0.95, days: 3 }
+    find:    { median_seconds: 1.5 }
+    name:    { median_seconds: 1.5 }    # keyed answer: raise if two taps prove slower than speech
+    colours: { median_seconds: 2.0 }
+  lines:                                # level 2
+    gate: { correct: 0.90, days: 3 }
+    min_diagonal_squares: 3
+    diagonals: { median_seconds: 4 }
+    ranks:     { median_seconds: 4 }
+  reach:                                # level 3
+    gate: { correct: 0.90, days: 3 }
+    median_seconds: 6
+    pieces: { start: 1, max: 6 }        # pieces besides the kings
+    step_up: { correct: 0.90, last: 20 }
+  hidden_knight:                        # level 4
+    gate: { correct: 0.90, days: 3 }
+    median_seconds: 5
+  sequence:                             # level 5
+    gate: { correct: 0.85, days: 3 }
+    moves: { start: 2, max: 8 }         # a move is a turn of each side
+    step_up: { correct: 0.85, last: 30 }
+  flash:                                # level 6
+    gate: { correct: 0.85, days: 3 }
+    show_seconds: 5
+    questions: 3
+    piece_steps: [4, 6, 8, 10, 12, 16, 20, 24, 28, 32]   # most pieces on the board at each step
+    step_up: { correct: 0.85, last: 30 }
+  blindfold_mates:                      # level 7
+    gate: { correct: 0.80, days: 3 }
+
+knight:
+  gate: { correct: 0.95, median_seconds: 10, days: 3 }
+  min_jumps_after_gate: 4               # once the gate is met, only routes of this many jumps or more
+
+mates1:
+  set: sets/mates-in-1
+  target_seconds: 10
+  new_per_day: { normal: 15, raised: 30, raise_at: 0.90, drop_below: 0.85 }
+
+tactics:
+  set: sets/tactics
+  own_games: { set: sets/own-games, target_seconds: 60 }
+  loss_slower_than_target_times: 2      # for your puzzle rating, right but slower than this many times the target is a loss
+  waves:                                # theme names as Lichess writes them
+    - { themes: [fork, pin, skewer, discoveredAttack], target_seconds: 15 }
+    - { themes: [hangingPiece, capturingDefender, deflection, attraction], target_seconds: 30 }
+    - { themes: [doubleCheck, intermezzo, quietMove, trappedPiece], target_seconds: 60 }
+    - { themes: [clearance, interference, xRayAttack, zugzwang, defensiveMove], target_seconds: 60 }
+  start: { themes: 2, mates1_success: 0.90, last: 100, days: 5 }   # the gate that opens tactics
+  add_theme: { per_cycle: 1, solved_in_time: 0.75, last: 20 }      # each active theme's gate before another is added
+  learn: { puzzles: 10, below_rating: 400 }
+  mix:   { below_rating: 250, per_day: { min: 15, max: 20 } }
+  probe: { puzzles: 5, below_rating: 250 }
+  fading: { right_at_most: 2, rating_gap: 200, min_puzzles: 40 }
+
+calc:
+  return_after_days: 14                 # a found or missed position comes back after this many days
+  band: { low: 0.60, high: 0.70, last: 40 }       # below `low`: positions whose first move is a check come first
+  climb: { calculated: 0.80, last: 40, days: 5 }  # the gate to the next level
+  levels:
+    - { name: mate2, set: sets/mates-in-2, moves: 2, soft_limit_minutes: 5 }
+    - { name: mate3, set: sets/mates-in-3, moves: 3, soft_limit_minutes: 10 }
+    - { name: mate2-blindfold, set: sets/mates-in-2, moves: 2, soft_limit_minutes: 5, hide_board_after_seconds: 10 }
+    - { name: mate3-blindfold, set: sets/mates-in-3, moves: 3, soft_limit_minutes: 10, hide_board_after_seconds: 15 }
+  win_material:
+    set: sets/win-material
+    every_nth_block: 3                  # after the mate-in-2 gate
+    below_rating: 250
+    engine: { seconds_per_reply: 0.3, min_advantage_pawns: 2 }
+
+endings:
+  order: [queen, rook, two-rooks, two-bishops, bishop-knight]
+  good:   { par_plus: 2, par_times: 1.25 }
+  slower: { par_times: 2, max_moves: 50 }
+  easy_seconds_per_move: 3
+  pass_share: 0.80
+  extras: { count: 3, min_share_of_longest_par: 0.8 }
+  pawn:
+    opens_after: [queen, rook]
+    order: [king-pawn, queen-pawn, lucena, philidor]
+    extras_for: [king-pawn, queen-pawn]
+    held_after_moves: 15                # a drawn ending counts as held after this many moves without error
+
+scheduler:
+  method: fsrs
+  target_recall: 0.90
+  longest_gap_days: 365
+  mastered: { due_in_days: 30, last_right: 3 }
+  tuning: { first_at_reviews: 1000, again_at_times: 2 }   # tuned at 1,000 graded reviews, then each time that number has doubled
+
+guards:
+  backlog: { share_of_block: 0.6667, median_over_days: 14, unfinished_days: 2 }
+  recall:  { below: 0.85, over_days: 30, new_limit_times: 0.5, new_limit_min: 3 }
+
+consolidation:
+  mixed_test: { items: 20, ending_items: { min: 2, max: 3 }, rolling_cycles: 4 }
+  benchmark: { every_nth_consolidation: 4, puzzles: 20 }
+
+progress:
+  review_load_days: 7
+  game_rating_every_months: 3
+
+sets:
+  rating_range_width: 100               # rating points per file in tactics, win-material and benchmark
+  estimated_rating_deviation: 350       # written by `training add --rating` next to an estimated Rating
+  themes:                               # names allowed in a Themes tag: the Lichess puzzle themes
+    - advancedPawn
+    - advantage
+    - anastasiaMate
+    - arabianMate
+    - attackingF2F7
+    - attraction
+    - backRankMate
+    - balestraMate
+    - bishopEndgame
+    - blindSwineMate
+    - bodenMate
+    - capturingDefender
+    - castling
+    - clearance
+    - collinearMove
+    - cornerMate
+    - crushing
+    - defensiveMove
+    - deflection
+    - discoveredAttack
+    - discoveredCheck
+    - doubleBishopMate
+    - doubleCheck
+    - dovetailMate
+    - enPassant
+    - endgame
+    - epauletteMate
+    - equality
+    - exposedKing
+    - fork
+    - hangingPiece
+    - hookMate
+    - interference
+    - intermezzo
+    - killBoxMate
+    - kingsideAttack
+    - knightEndgame
+    - long
+    - master
+    - masterVsMaster
+    - mate
+    - mateIn1
+    - mateIn2
+    - mateIn3
+    - mateIn4
+    - mateIn5
+    - middlegame
+    - morphysMate
+    - oneMove
+    - opening
+    - operaMate
+    - pawnEndgame
+    - pillsburysMate
+    - pin
+    - promotion
+    - queenEndgame
+    - queenRookEndgame
+    - queensideAttack
+    - quietMove
+    - rookEndgame
+    - sacrifice
+    - short
+    - skewer
+    - smotheredMate
+    - superGM
+    - swallowstailMate
+    - trappedPiece
+    - triangleMate
+    - underPromotion
+    - veryLong
+    - vukovicMate
+    - xRayAttack
+    - zugzwang

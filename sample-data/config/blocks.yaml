@@ -1,0 +1,24 @@
+# The blocks of each session type, in order, with their limits for a standard
+# day. A block ends at its minutes or its positions, whichever comes first; a
+# limit left out does not apply. The app's Settings screen edits this file; it
+# can also be edited by hand.
+version: 1
+
+standard:
+  - { block: vision,  minutes: 10 }                  # time only
+  - { block: knight,  minutes: 5,  positions: 30 }
+  - { block: mates1,  minutes: 15, positions: 30 }
+  - { block: tactics, minutes: 25, positions: 25 }
+  - { block: break,   minutes: 5 }
+  - { block: calc,    minutes: 30, positions: 10 }
+  - { block: endings, minutes: 30, positions: 10 }
+
+consolidation:
+  - { block: vision,  minutes: 10 }
+  - { block: knight,  minutes: 5,  positions: 30 }
+  - { block: mates1,  minutes: 10, positions: 20, reviews_only: true }
+  - { block: tactics, minutes: 15, positions: 15, reviews_only: true }
+  - { block: mixed,   minutes: 20, positions: 20 }
+  - { block: break,   minutes: 5 }
+  - { block: calc,    minutes: 30, positions: 10 }
+  - { block: endings, minutes: 25, positions: 8,  reviews_only: true }

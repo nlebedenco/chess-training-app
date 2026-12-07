@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the training command with the Node.js of the activated environment.
+exec node "$(dirname "$0")/../src/training/main.ts" "$@"

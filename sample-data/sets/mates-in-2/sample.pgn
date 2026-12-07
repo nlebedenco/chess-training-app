@@ -1,0 +1,31 @@
+[Id "01a24ef4-7784-76a0-8538-dce522dac23d"]
+[SourceName "Made-up samples"]
+[SourceRef "#1"]
+[SetUp "1"]
+[FEN "7k/8/5K2/8/8/8/8/6R1 w - - 0 1"]
+
+1. Kf7 Kh7 2. Rh1# *
+
+[Id "01a24ef4-7784-76a1-a693-59f538ac1073"]
+[SourceName "Made-up samples"]
+[SourceRef "#2"]
+[SetUp "1"]
+[FEN "6r1/8/8/8/8/5k2/8/7K b - - 0 1"]
+
+1... Kf2 2. Kh2 Rh8# *
+
+[Id "01a24ef4-7784-76a2-b708-3dbc493cb33d"]
+[SourceName "Made-up samples"]
+[SourceRef "#3"]
+[SetUp "1"]
+[FEN "r5k1/5ppp/8/7Q/8/3B4/8/4R1K1 w - - 0 1"]
+
+1. Qxh7+ Kf8 2. Qh8# *
+
+[Id "01a24ef4-7784-76a3-b2c1-78b776c9eccb"]
+[SourceName "Made-up samples"]
+[SourceRef "#4"]
+[SetUp "1"]
+[FEN "4r1k1/8/3b4/8/7q/8/5PPP/R5K1 b - - 0 1"]
+
+1... Qxh2+ 2. Kf1 Qh1# *
