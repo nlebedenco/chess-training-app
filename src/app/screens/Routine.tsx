@@ -4,18 +4,18 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { knightRetired } from '../../core/drills/vision.ts';
-import type { ReactNode } from 'react';
 import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
 import type { Guards } from '../../core/session/guards.ts';
 import { closeLine, holding, openLines, sessionView } from '../../core/session/session.ts';
 import type { SessionView } from '../../core/session/session.ts';
-import { GUARDED_DRILLS, dueItems } from '../../core/state/state.ts';
+import { dueItems } from '../../core/state/state.ts';
 import type { Drill } from '../../core/state/state.ts';
 import { matesNewPerDay } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { clockText, useTick } from '../drills/shared.tsx';
 import { CycleReview } from '../session/CycleReview.tsx';
+import { guardNotes } from '../session/GuardNotes.tsx';
 import { Levels } from '../session/Levels.tsx';
 import { Session } from '../session/Session.tsx';
 import { savedSitting } from '../session/sitting.ts';
@@ -142,23 +142,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   const finished = view.started && !view.current;
   const counted = view.activeSeconds >= routine.session.counts_after_minutes * 60;
   const newMates = guards.backlog.mates1.active ? 0 : guardedLimit(matesNewPerDay(training.state, routine), guards, routine);
-  const notes: ReactNode[] = [];
-  if (guards.recall.active) {
-    notes.push(
-      <li key="recall">
-        Recall guard: recall on reviews is {Math.round(guards.recall.share * 100)}% over the last {routine.guards.recall.over_days} days, below {Math.round(routine.guards.recall.below * 100)}%. The daily limits for new items are halved.
-      </li>,
-    );
-  }
-  for (const drill of GUARDED_DRILLS) {
-    const backlog = guards.backlog[drill];
-    if (!backlog.active) continue;
-    notes.push(
-      <li key={drill}>
-        Backlog guard, {BLOCK_NAMES[drill]}: {backlog.unfinished ? `due reviews were left unfinished ${routine.guards.backlog.unfinished_days} days running` : `${backlog.due} reviews due would take about ${Math.round(backlog.estimateSeconds / 60)} minutes`}. No new items until the backlog clears.
-      </li>,
-    );
-  }
+  const notes = guardNotes(guards, routine);
 
   return (
     <div className="page">

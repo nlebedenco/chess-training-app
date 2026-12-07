@@ -1,8 +1,470 @@
+// Progress: one card per line of the routine's "What to watch" table, from
+// the state and the record this device holds. Nothing here changes anything.
+
+import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { RUN_NAMES, VISION_LEVELS, knightRetired, runKey, targetSeconds } from '../../core/drills/vision.ts';
+import type { VisionRun } from '../../core/drills/vision.ts';
+import { LOAD_DRILLS, RATINGS_PATH, calcSplit, drillFigures, masteredByCollection, readRatings, recallTrend, reviewLoad, squareStats, trainingTime, weakness } from '../../core/progress/progress.ts';
+import type { CalcSplit, GameRating, SquareStat } from '../../core/progress/progress.ts';
+import { addDays } from '../../core/record/files.ts';
+import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
+import { planDay } from '../../core/session/plan.ts';
+import { calcLevelIndex, climbGate, tacticsOf } from '../../core/state/levels.ts';
+import { endingsProgress, matesNewPerDay } from '../../core/training/queues.ts';
+import type { EndingProgress } from '../../core/training/queues.ts';
+import type { Training } from '../../core/training/training.ts';
+import { BLOCK_NAMES } from '../blocks/names.ts';
+import { useTick } from '../drills/shared.tsx';
+import { guardNotes } from '../session/GuardNotes.tsx';
+import { CALC_NAMES, Levels } from '../session/Levels.tsx';
+import { useStore } from '../store/StoreContext.tsx';
+import { SyncStatus } from '../SyncStatus.tsx';
+import { useTraining } from '../TrainingContext.tsx';
+
+const percent = (share: number): string => `${Math.round(share * 100)}%`;
+const hours = (minutes: number): string => `${(minutes / 60).toFixed(1)} h`;
+const secs = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
+const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
+const dayName = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+const dateName = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+const squareName = (square: number): string => 'abcdefgh'[square & 7]! + String((square >> 3) + 1);
+const folderOf = (set: string): string => set.replace(/^sets\//, '');
+
 export function Progress() {
+  const { state } = useStore();
+  const { training } = useTraining();
+  if (!state) return null;
+  if (!state.config || !training) {
+    return (
+      <div className="page">
+        <Head />
+        <p className="muted">{state.config ? 'Reading the record…' : 'The data store has not been read yet, or its config has errors: see the Sets screen.'}</p>
+      </div>
+    );
+  }
+  return <Cards training={training} />;
+}
+
+function Head() {
   return (
-    <div className="page">
+    <header className="page-head">
       <h1>Progress</h1>
-      <p className="muted">No sessions recorded yet.</p>
+      <SyncStatus />
+    </header>
+  );
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="panel card">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Cards({ training }: { training: Training }) {
+  const config = training.config!;
+  const { routine } = config;
+  // The day changes at midnight whether or not anything else happens.
+  useTick(60_000);
+  const today = training.today();
+  const { revision } = training;
+  const state = training.standing;
+
+  const history = useMemo(() => training.history(), [training, revision]);
+  const time = useMemo(() => trainingTime(history, today, config), [history, today, config]);
+  const recall = useMemo(() => recallTrend(training.attempts, today, routine), [training, revision, today, routine]);
+  const mastered = useMemo(() => masteredByCollection(state, today, routine), [state, today, routine]);
+  const guards = useMemo(() => {
+    const plan = planDay(config, 'standard', routine.session.standard_length, { knightRetired: knightRetired(state, routine) });
+    return guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(plan.map((block) => [block.block, block.seconds])));
+  }, [training, revision, state, today, config, routine]);
+  const load = useMemo(() => reviewLoad(training.state, today, routine.progress.review_load_days), [training, revision, today, routine]);
+
+  const [endings, setEndings] = useState<EndingProgress[]>();
+  const [ratings, setRatings] = useState<{ ratings: GameRating[]; problems: string[] }>();
+  useEffect(() => {
+    let alive = true;
+    void endingsProgress(training).then((progress) => alive && setEndings(progress));
+    void training.store.read(RATINGS_PATH).then((text) => alive && setRatings(readRatings(text)));
+    return () => {
+      alive = false;
+    };
+  }, [training, revision]);
+
+  // Training time
+  const { cycle } = time;
+  const tallest = Math.max(time.sessionTarget, ...time.sessions.map((session) => session.minutes));
+
+  // Positions mastered
+  const masteredNow = mastered.reduce((sum, entry) => sum + entry.mastered, 0);
+  const shownNow = mastered.reduce((sum, entry) => sum + entry.shown, 0);
+  const change = cycle.masteredBefore === undefined ? undefined : masteredNow - cycle.masteredBefore;
+
+  // Calculation
+  const calcIndex = calcLevelIndex(state, routine);
+  const level = routine.calc.levels[calcIndex]!;
+  const climb = climbGate(state, level, routine);
+  const split = calcSplit(training.attempts, folderOf(level.set), routine.calc.climb.last);
+  const material = calcSplit(training.attempts, folderOf(routine.calc.win_material.set), routine.calc.band.last);
+
+  // Vision
+  const squareRuns = VISION_LEVELS[0]!;
+  const laterRuns: VisionRun[] = [...VISION_LEVELS.slice(1).flat()];
+  const otherDrills = [...laterRuns.map((run) => ({ name: RUN_NAMES[runKey(run)]!, drill: run.drill as string, side: run.side as string })), { name: 'Knight routes', drill: 'knight', side: '' }]
+    .map((entry) => ({ ...entry, figures: drillFigures(training.vision, entry.drill, entry.side) }))
+    .filter((entry) => entry.figures.answers > 0);
+  const anySquares = squareRuns.some((run) => training.vision.some((line) => line.drill === run.drill && line.side === run.side));
+
+  // Guards and today's limits
+  const notes = guardNotes(guards, routine);
+  const newMates = guards.backlog.mates1.active ? 0 : guardedLimit(matesNewPerDay(training.state, routine), guards, routine);
+  const themesOpen = tacticsOf(state).started !== '';
+  const newPuzzles = guards.backlog.tactics.active ? 0 : guardedLimit(routine.tactics.mix.per_day.max, guards, routine);
+
+  const latestRating = ratings?.ratings.at(-1);
+  const ratingDue = latestRating !== undefined && addDays(latestRating.date, routine.progress.game_rating_every_months * 30) < today;
+  const current = endings?.find((ending) => !ending.passed);
+
+  return (
+    <div className="page progress">
+      <Head />
+      {history.length === 0 && <p className="muted">No sessions recorded yet: the cards fill as you train.</p>}
+
+      <Card title="Training time">
+        <p className="figure digits">
+          {hours(cycle.activeMinutes)} <span className="muted">of about {hours(cycle.targetMinutes)} this cycle</span>
+        </p>
+        <p className="muted">
+          {cycle.sessions.length} of {cycle.of} sessions done in the cycle ·{' '}
+          {time.untilConsolidation === 0 ? 'the next session is the consolidation session' : `${plural(time.untilConsolidation, 'session')} before the consolidation session`} · about{' '}
+          {Math.round(time.sessionTarget)} active minutes a session
+        </p>
+        {time.sessions.length > 0 && (
+          <div className="bars" role="img" aria-label={`Active minutes of the last ${plural(time.sessions.length, 'session')}: ${time.sessions.map((session) => Math.round(session.minutes)).join(', ')}`}>
+            <span className="bars-target" style={{ bottom: `${(time.sessionTarget / tallest) * 100}%` }} />
+            {time.sessions.map((session) => (
+              <div key={session.day} className={`bar${session.counted ? '' : ' uncounted'}${session.type === 'consolidation' ? ' consolidation' : ''}`} title={`${dateName(session.day)}: session ${session.session}, ${Math.round(session.minutes)} active minutes${session.counted ? '' : ', not counted'}`}>
+                <span style={{ height: `${Math.max(2, (session.minutes / tallest) * 100)}%` }} />
+                <small className="digits">{Math.round(session.minutes)}</small>
+              </div>
+            ))}
+          </div>
+        )}
+        {time.sessions.length > 0 && <p className="muted small">Active minutes of the latest sessions; the line is the aim. A session under {routine.session.counts_after_minutes} minutes is drawn pale and does not count.</p>}
+      </Card>
+
+      <Card title="Recall on reviews">
+        {recall.recall.reviews === 0 ? (
+          <p className="muted">No reviews in the last {routine.guards.recall.over_days} days. Target {percent(routine.scheduler.target_recall)}.</p>
+        ) : (
+          <>
+            <p className="figure digits">
+              {percent(recall.recall.share)}{' '}
+              <span className="muted">
+                of {plural(recall.recall.reviews, 'review')} in the last {routine.guards.recall.over_days} days · target {percent(routine.scheduler.target_recall)}
+              </span>
+            </p>
+            <p className="digits">
+              <span className="muted">Week by week: </span>
+              {recall.weeks.map((week) => (week.reviews === 0 ? '–' : `${percent(week.right / week.reviews)} (${week.reviews})`)).join(' · ')}
+            </p>
+            <p className="digits">
+              <span className="muted">Misses: </span>
+              {recall.wrong} wrong · {recall.unknown} “I don’t know”
+            </p>
+          </>
+        )}
+      </Card>
+
+      <Card title="Positions mastered">
+        <p className="figure digits">
+          {masteredNow} <span className="muted">of {shownNow} shown{change === undefined ? '' : ` · ${change >= 0 ? '+' : '−'}${Math.abs(change)} since the last cycle`}</span>
+        </p>
+        {mastered.length > 0 && (
+          <table className="day-table figures">
+            <thead>
+              <tr>
+                <th>Collection</th>
+                <th>Shown</th>
+                <th>Mastered</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mastered.map((entry) => (
+                <tr key={entry.collection}>
+                  <td>{entry.collection}</td>
+                  <td className="digits">{entry.shown}</td>
+                  <td className="digits">{entry.mastered}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="muted small">
+          Mastered: the next review is at least {routine.scheduler.mastered.due_in_days} days away and the last {routine.scheduler.mastered.last_right} attempts were right within the target time.
+        </p>
+      </Card>
+
+      <Card title="Calculation accuracy">
+        <p className="figure digits">
+          {climb.results === 0 ? '–' : percent(climb.share)}{' '}
+          <span className="muted">
+            {climb.results === 0 ? 'no new positions at this level yet' : `of the last ${plural(climb.results, 'new position')} fully calculated`} · level {calcIndex + 1}, {CALC_NAMES[level.name] ?? level.name}
+          </span>
+        </p>
+        <Split split={split} />
+        <p className="muted small">
+          {percent(routine.calc.band.low)}–{percent(routine.calc.band.high)} is the aim in training; {percent(routine.calc.climb.calculated)} over {routine.calc.climb.last} new positions on {routine.calc.climb.days} days opens the next level.
+        </p>
+        {(calcIndex >= 1 || material.results > 0) && (
+          <>
+            <p className="digits">
+              <span className="muted">Win material: </span>
+              {material.results === 0 ? 'none shown yet' : `${percent(material.calculated / material.results)} of ${material.results} calculated`}
+            </p>
+            {material.results > 0 && <Split split={material} />}
+          </>
+        )}
+      </Card>
+
+      <Card title="Endings">
+        {!endings ? (
+          <p className="muted">Reading the endings…</p>
+        ) : (
+          <>
+            <p>
+              {endings.filter((ending) => ending.passed).length} of {endings.length} passed
+              {current ? ` · current: ${current.name.replaceAll('-', ' ')}` : ' · all passed'}
+            </p>
+            <ul className="endings">
+              {endings.map((ending) => (
+                <li key={ending.name}>
+                  <span className={ending.passed ? 'verdict-right' : ending === current ? 'here' : 'muted'}>
+                    {ending.name.replaceAll('-', ' ')}
+                    {ending.passed ? ' ✓' : ''}
+                  </span>
+                  <span className="grades" aria-label={`Latest grades: ${ending.positions.map((position) => position.grade ?? 'not played').join(', ') || 'no positions in the data store'}`}>
+                    {ending.positions.length === 0 ? (
+                      <small className="muted">no positions in the data store</small>
+                    ) : (
+                      ending.positions.map((position) => (
+                        <i key={position.id} className={`grade grade-${position.grade ?? 'none'}`} title={`No. ${position.number}: ${position.grade ?? 'not played yet'}`}>
+                          {position.grade ? position.grade[0]!.toUpperCase() : '·'}
+                        </i>
+                      ))
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="muted small">The latest grade of every position: Easy, Good, Hard, Again. An ending is passed when {percent(routine.endings.pass_share)} of its positions are Good or better.</p>
+          </>
+        )}
+      </Card>
+
+      <Card title="Vision speed">
+        {!anySquares && otherDrills.length === 0 ? (
+          <p className="muted">No Vision answers in the record this device holds.</p>
+        ) : (
+          <>
+            <div className="heats">
+              {squareRuns.map((run) => (
+                <Heat key={runKey(run)} run={run} stats={squareStats(training.vision, run.drill, run.side)} targetMs={targetSeconds(run.drill, routine) * 1000} />
+              ))}
+            </div>
+            <p className="muted small">Each board is seen from the side of its drill. A square is the redder the more often it was missed or the further its median time is over the target; a square never asked is left empty.</p>
+            {otherDrills.length > 0 && (
+              <table className="day-table figures">
+                <thead>
+                  <tr>
+                    <th>Drill</th>
+                    <th>Answers</th>
+                    <th>Right</th>
+                    <th>Median</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {otherDrills.map((entry) => (
+                    <tr key={entry.name}>
+                      <td>{entry.name}</td>
+                      <td className="digits">{entry.figures.answers}</td>
+                      <td className="digits">{percent(entry.figures.right / entry.figures.answers)}</td>
+                      <td className="digits">{secs(entry.figures.ms)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </>
+        )}
+      </Card>
+
+      <Card title={`Review load, next ${routine.progress.review_load_days} days`}>
+        <div className="scroll-x">
+          <table className="day-table figures load">
+            <thead>
+              <tr>
+                <th>Block</th>
+                {load.map((entry, index) => (
+                  <th key={entry.day}>{index === 0 ? 'Today' : dayName(entry.day)}</th>
+                ))}
+                <th>Guard at</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LOAD_DRILLS.map((drill) => {
+                const backlog = drill === 'calc' ? undefined : guards.backlog[drill];
+                const fits = backlog && backlog.secondsEach > 0 && backlog.limitSeconds > 0 ? Math.floor(backlog.limitSeconds / backlog.secondsEach) : undefined;
+                return (
+                  <tr key={drill}>
+                    <td>{BLOCK_NAMES[drill]}</td>
+                    {load.map((entry) => (
+                      <td key={entry.day} className={`digits${fits !== undefined && entry.due[drill] > fits ? ' over-guard' : ''}`}>
+                        {entry.due[drill] === 0 ? <span className="muted">·</span> : entry.due[drill]}
+                      </td>
+                    ))}
+                    <td className="digits muted">{fits === undefined ? '–' : fits}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted small">
+          Reviews falling due each day, as the review dates stand now; today includes what is overdue. “Guard at” is how many reviews fit {percent(routine.guards.backlog.share_of_block)} of the block at your median time for a review: more than that holds new items back.
+        </p>
+      </Card>
+
+      <Card title="Tests and ratings">
+        <dl className="facts">
+          <dt>Mixed test</dt>
+          <dd className="digits">
+            {cycle.test.items === 0 ? 'not taken yet' : `${percent(cycle.test.right / cycle.test.items)} (${cycle.test.right} of ${cycle.test.items}) over the last ${plural(cycle.test.cycles, 'cycle')}`}
+          </dd>
+          <dt>Benchmark</dt>
+          <dd className="muted">The benchmark test comes with release 2.</dd>
+          <dt>Game rating</dt>
+          <dd>
+            {!ratings ? (
+              <span className="muted">Reading…</span>
+            ) : latestRating === undefined ? (
+              <span className="muted">
+                None entered yet. It is kept by hand in <code>{RATINGS_PATH}</code> of the data repo: a first line <code>date,rating</code>, then a line such as <code>{today},1500</code> every {routine.progress.game_rating_every_months} months.
+              </span>
+            ) : (
+              <>
+                <span className="digits">
+                  {latestRating.rating} on {dateName(latestRating.date)}
+                  {latestRating.note ? ` · ${latestRating.note}` : ''}
+                </span>
+                {ratings.ratings.length > 1 && (
+                  <span className="muted digits">
+                    {' '}
+                    · before: {ratings.ratings.slice(-6, -1).map((entry) => `${entry.rating} (${entry.date})`).join(', ')}
+                  </span>
+                )}
+                {ratingDue && <span className="muted"> · more than {routine.progress.game_rating_every_months} months old: time for a new entry</span>}
+              </>
+            )}
+            {ratings && ratings.problems.length > 0 && (
+              <span className="problem small">
+                {' '}
+                {RATINGS_PATH}: {ratings.problems.join('; ')}
+              </span>
+            )}
+          </dd>
+        </dl>
+      </Card>
+
+      <Card title="Guards">
+        {notes.length > 0 ? <ul className="guard-notes">{notes}</ul> : <p>No guard is active.</p>}
+        <p className="digits">
+          <span className="muted">New items today: </span>
+          up to {newMates} mates in 1{themesOpen ? ` · up to ${newPuzzles} theme puzzles` : ''}
+        </p>
+      </Card>
+
+      <Levels training={training} />
     </div>
+  );
+}
+
+/** The latest new Calculation positions as one bar: calculated, found on the board, missed. */
+function Split({ split }: { split: CalcSplit }) {
+  if (split.results === 0) return null;
+  const parts: [string, number, string][] = [
+    ['calculated', split.calculated, 'split-right'],
+    ['found on the board', split.found, 'split-found'],
+    ['missed', split.missed, 'split-wrong'],
+  ];
+  return (
+    <>
+      <div className="split" role="img" aria-label={parts.map(([name, count]) => `${count} ${name}`).join(', ')}>
+        {parts.map(([name, count, tone]) => (count === 0 ? null : <span key={name} className={tone} style={{ flexGrow: count }} title={`${count} ${name}`} />))}
+      </div>
+      <p className="digits small">
+        {parts.map(([name, count]) => `${count} ${name}`).join(' · ')} <span className="muted">of the {plural(split.results, 'new position')} this device holds</span>
+      </p>
+    </>
+  );
+}
+
+/** One square drill as a small board: each square shaded by how weak it is. */
+function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; targetMs: number }) {
+  const asked = stats.reduce((sum, stat) => sum + stat.asked, 0);
+  const wrong = stats.reduce((sum, stat) => sum + stat.wrong, 0);
+  const name = RUN_NAMES[runKey(run)]!;
+  if (asked === 0) {
+    return (
+      <figure className="heat">
+        <figcaption>
+          {name} <span className="muted">· no answers yet</span>
+        </figcaption>
+      </figure>
+    );
+  }
+  // From Black's side h1 is at the top left.
+  const order = Array.from({ length: 64 }, (_, index) => {
+    const row = index >> 3;
+    const column = index & 7;
+    return run.side === 'black' ? row * 8 + (7 - column) : (7 - row) * 8 + column;
+  });
+  const seen = stats.map((stat, square) => ({ ...stat, square })).filter((stat) => stat.asked > 0);
+  const slowest = [...seen].sort((a, b) => b.ms - a.ms).slice(0, 3).filter((stat) => stat.ms > targetMs);
+  const missed = [...seen].sort((a, b) => b.wrong / b.asked - a.wrong / a.asked).slice(0, 3).filter((stat) => stat.wrong > 0);
+  return (
+    <figure className="heat">
+      <figcaption>
+        {name}
+        <span className="muted digits">
+          {' '}
+          · {asked} answers · {percent((asked - wrong) / asked)} right
+        </span>
+      </figcaption>
+      <div className="heat-board" role="img" aria-label={`${name}: slow and missed squares`}>
+        {order.map((square) => {
+          const stat = stats[square]!;
+          const weak = weakness(stat, targetMs);
+          return (
+            <span
+              key={square}
+              className={weak === undefined ? 'unasked' : undefined}
+              style={weak === undefined ? undefined : { background: `color-mix(in srgb, var(--wrong) ${Math.round(weak * 100)}%, var(--raised))` }}
+              title={stat.asked === 0 ? `${squareName(square)}: not asked` : `${squareName(square)}: ${stat.asked} asked, ${stat.wrong} missed, median ${secs(stat.ms)}`}
+            />
+          );
+        })}
+      </div>
+      <p className="small digits">
+        <span className="muted">Slowest: </span>
+        {slowest.length === 0 ? 'none over the target' : slowest.map((stat) => `${squareName(stat.square)} ${secs(stat.ms)}`).join(', ')}
+        <br />
+        <span className="muted">Most missed: </span>
+        {missed.length === 0 ? 'none' : missed.map((stat) => `${squareName(stat.square)} ${stat.wrong} of ${stat.asked}`).join(', ')}
+      </p>
+    </figure>
   );
 }

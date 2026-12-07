@@ -33,6 +33,8 @@ export interface ItemRunProps {
   minJumps: number;
   random: () => number;
   head?: ReactNode;
+  /** Told each answer as it is given; Practice keeps its own count this way. */
+  onAnswer?: (answer: VisionFields) => void;
   onDone: (answers: VisionFields[]) => void;
 }
 
@@ -46,7 +48,7 @@ const SHOWN_MS = 900;
 const askedOf = (item: Item): string =>
   item.type === 'line' ? lineKey(item.line) : item.type === 'reach' ? item.question.asked : `${makeSquare(item.route.from)}-${makeSquare(item.route.to)}`;
 
-export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, pieces, minJumps, random, head, onDone }: ItemRunProps) {
+export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, pieces, minJumps, random, head, onAnswer, onDone }: ItemRunProps) {
   const lines = useRef<BoardLine[] | undefined>(undefined);
   const make = (previous?: string): Item => {
     if (run.drill === 'reach') return { type: 'reach', question: makeReach(random, pieces) };
@@ -96,7 +98,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const answer = (given: string, ok: boolean, text: string, marks?: Map<Key, string>) => {
     if (over.current) return;
     const now = current.current!;
-    answers.current.push({
+    const fields: VisionFields = {
       time: new Date().toISOString(),
       drill: run.drill,
       side: run.side,
@@ -106,7 +108,9 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
       answer: given,
       ok: ok ? '1' : '0',
       ms: String(Math.round(performance.now() - asked.current)),
-    });
+    };
+    answers.current.push(fields);
+    onAnswer?.(fields);
     setLast({ ok, text });
     setCount((before) => (ok ? { ...before, right: before.right + 1 } : { ...before, wrong: before.wrong + 1 }));
     if (ok || !marks) return next();

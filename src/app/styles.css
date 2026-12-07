@@ -827,3 +827,306 @@ button.tiny {
 .piece-list .prompt {
   margin-top: 12px;
 }
+
+/* Progress: one card per measure. */
+
+.progress > .panel + .panel {
+  margin-top: var(--gap);
+}
+
+.card h2 {
+  margin-bottom: 8px;
+}
+
+.figure {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.figure .muted {
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+/* Active minutes of the latest sessions, with the aim as a line across. */
+.bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 92px;
+  /* Under the bars, room for their figures. */
+  margin: 14px 0 26px;
+}
+
+.bars-target {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--muted);
+}
+
+.bar {
+  position: relative;
+  flex: 1;
+  max-width: 44px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.bar > span {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+
+.bar.consolidation > span {
+  background: var(--right);
+}
+
+.bar.uncounted > span {
+  opacity: 0.4;
+}
+
+.bar > small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -18px;
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.figures td:not(:first-child),
+.figures th:not(:first-child) {
+  text-align: right;
+  padding-right: 0;
+  padding-left: 8px;
+}
+
+.figures th:first-child {
+  width: auto;
+}
+
+.scroll-x {
+  overflow-x: auto;
+}
+
+.load td.over-guard {
+  color: var(--wrong);
+  font-weight: 700;
+}
+
+/* The latest Calculation results as one bar. */
+.split {
+  display: flex;
+  height: 12px;
+  margin: 8px 0 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--raised);
+}
+
+.split-right {
+  background: var(--right);
+}
+
+.split-found {
+  background: var(--accent);
+}
+
+.split-wrong {
+  background: var(--wrong);
+}
+
+.endings {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.endings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.endings li > span:first-child {
+  min-width: 9em;
+  text-transform: capitalize;
+}
+
+.endings .here {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.grades {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.grade {
+  width: 1.5em;
+  height: 1.5em;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  font-style: normal;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--raised);
+}
+
+.grade-easy,
+.grade-good {
+  background: var(--right);
+}
+
+.grade-hard {
+  background: var(--accent);
+}
+
+.grade-again {
+  color: #fff;
+  background: var(--wrong);
+}
+
+.grade-none {
+  color: var(--muted);
+}
+
+/* A square drill as a small board, shaded by weakness. */
+.heats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.heat {
+  margin: 0;
+}
+
+.heat figcaption {
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+}
+
+.heat-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  max-width: 220px;
+  margin-bottom: 6px;
+}
+
+.heat-board > span {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--raised);
+}
+
+.heat-board > .unasked {
+  background: none;
+  outline: 1px dashed var(--line);
+  outline-offset: -1px;
+}
+
+.figures th:nth-child(3) {
+  width: auto;
+}
+
+/* Nine columns do not fit a phone: the table keeps its own width and its frame scrolls. */
+.load {
+  table-layout: auto;
+  min-width: 100%;
+  width: max-content;
+}
+
+.load td:first-child,
+.load th {
+  white-space: nowrap;
+}
+
+.load td:not(:first-child),
+.load th:not(:first-child) {
+  padding-left: 14px;
+}
+
+.load th:first-child {
+  width: auto;
+}
+
+/* Practice: a tile per drill. */
+
+.tile-group {
+  margin-top: 18px;
+}
+
+.tile-group > h2 {
+  margin-bottom: 8px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.tile {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 64px;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tile small {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.tile.chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tile:disabled {
+  opacity: 0.55;
+}
+
+.tile-options {
+  margin-top: 8px;
+}
+
+.tile-options .choices {
+  margin: 8px 0;
+}
+
+.option {
+  display: grid;
+  gap: 5px;
+  max-width: 320px;
+  margin-bottom: 4px;
+}
+
+.option > span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}

@@ -1,9 +1,11 @@
-// training check: reports every problem in the data store's config and sets.
+// training check: reports every problem in the data store's config and sets,
+// and in the game ratings kept by hand.
 // It changes nothing.
 
 import { loadConfig, setRules } from '../core/config/load.ts';
 import { formatFinding } from '../core/finding.ts';
 import type { Finding } from '../core/finding.ts';
+import { RATINGS_PATH, readRatings } from '../core/progress/progress.ts';
 import { SetsChecker } from '../core/sets/checkStore.ts';
 import { checkpointDrift, recordLines } from '../core/state/rebuild.ts';
 import type { DataRepo } from './dataRepo.ts';
@@ -35,6 +37,9 @@ export function runCheck(repo: DataRepo, options: CheckOptions, out: (line: stri
       findings.push({ level: 'note', path, message: 'does not say what the record gives (run: training rebuild)' });
     }
   }
+
+  // The game ratings are written by hand: a line the app cannot read is left out of the Progress screen.
+  for (const problem of readRatings(repo.read(RATINGS_PATH)).problems) findings.push({ level: 'note', path: RATINGS_PATH, message: problem });
 
   for (const finding of findings) out(formatFinding(finding));
 

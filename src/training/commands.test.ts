@@ -1,6 +1,6 @@
 // The training command against copies of the sample data store.
 
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
@@ -57,6 +57,14 @@ test('check fails on a broken set file and on a broken config', () => {
   expect(runCheck(repo, {}, out)).toBe(1);
   expect(output).toContain('config/blocks.yaml (line 1): error: standard: missing');
   expect(output).toContain('sets/mates-in-1/more.pgn no. 1 [new] (line 1): error: the record has no Id (run: training fix)');
+});
+
+test('check says which lines of the game ratings cannot be read', () => {
+  mkdirSync(join(folder, 'log'), { recursive: true });
+  writeFileSync(join(folder, 'log/ratings.csv'), 'date,rating,note\n2026-06-01,1480,club games\n1 June,1500,\n');
+  expect(runCheck(repo, {}, out)).toBe(0);
+  expect(output).toContain('log/ratings.csv: note: line 3: 1 June is not a date written as 2026-12-07');
+  expect(output.at(-2)).toBe('35 positions in 16 set files: 0 errors, 1 note');
 });
 
 test('add stamps Ids, orders the tags and appends in the order of the input', () => {

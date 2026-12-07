@@ -24,6 +24,8 @@ export interface SquareRunProps {
   weights?: readonly number[];
   random: () => number;
   head?: ReactNode;
+  /** Told each answer as it is given; Practice keeps its own count this way. */
+  onAnswer?: (answer: VisionFields) => void;
   onDone: (answers: VisionFields[]) => void;
 }
 
@@ -32,7 +34,7 @@ const RANKS = ['1', '2', '3', '4', '5', '6', '7', '8'];
 /** How long the square that was right stays marked after a wrong answer. */
 const SHOWN_MS = 500;
 
-export function SquareRun({ run, seconds, number, gate, weights, random, head, onDone }: SquareRunProps) {
+export function SquareRun({ run, seconds, number, gate, weights, random, head, onAnswer, onDone }: SquareRunProps) {
   // What is asked is kept where a tap finds it at once, whether or not the screen was drawn again since the last one.
   const question = useRef<number | undefined>(undefined);
   question.current ??= pickSquare(random, undefined, gate ? undefined : weights);
@@ -67,7 +69,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
     const right = run.drill === 'colours' ? (isLight(square) ? 'light' : 'dark') : name;
     const ok = given === right;
     const now = performance.now();
-    answers.current.push({
+    const fields: VisionFields = {
       time: new Date().toISOString(),
       drill: run.drill,
       side: run.side,
@@ -77,7 +79,9 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
       answer: given,
       ok: ok ? '1' : '0',
       ms: String(Math.round(now - shown.current)),
-    });
+    };
+    answers.current.push(fields);
+    onAnswer?.(fields);
     const marks = new Map<Key, string>();
     if (!ok && run.drill === 'find') {
       marks.set(name, 'right');

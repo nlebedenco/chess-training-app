@@ -6,7 +6,7 @@ The app holds logic and looks only. Positions, the routine's numbers and the tra
 
 ## What is built
 
-Stages 1 to 5 of the plan:
+Stages 1 to 6 of the plan, which is all of release 1:
 
 - the app shell: five destinations, a layout for phone, tablet and PC, and the board with the Merida pieces;
 - the `training` command with `check`, `add`, `fix`, `import` and `rebuild`, for looking after the data repo;
@@ -16,6 +16,8 @@ Stages 1 to 5 of the plan:
 - review dates by the FSRS method, and reviews shown colour-swapped or mirrored;
 - the session: the day planned from the block limits for any day length, block clocks, pause and resuming on another device, the limits table in Settings, the recall and backlog guards, consolidation sessions with the mixed test and the cycle review, and the checkpoint under `state/` with Rebuild;
 - the later levels: Vision levels 2 to 4 (Lines, Reach, Hidden knight routes) with checks of passed drills and the retirement of the Knight routes block; tactics themes with Learn, Mix and Maintain, probes, fading, and puzzle ratings by the Glicko-2 method; Calculation at mate in 3, and win-material blocks judged by the Stockfish engine, which runs in the browser;
+- Progress: a card per line of the routine's “What to watch” table, among them training time per session and cycle, recall on reviews, positions mastered by collection, the Calculation split, the endings' grades, a board-shaped heat map per square drill, the review load of the coming days, and the guards;
+- Practice: a tile per drill and per level or ending already opened, for a time or a number of positions, drawing only on positions the routine has shown, and recording nothing;
 - an installable app that works offline and updates itself at its next start.
 
 ## Setting up
@@ -47,11 +49,13 @@ Every push to `master` is tested, built and published to GitHub Pages by [.githu
 
 | Command | What it does |
 | --- | --- |
-| `training check` | Reports every problem in the config and the position sets, and says when the checkpoint and the record disagree. Changes nothing |
+| `training check` | Reports every problem in the config and the position sets, says when the checkpoint and the record disagree, and names the lines of `log/ratings.csv` that cannot be read. Changes nothing |
 | `training add <set> <file.pgn>` | Checks the records of a PGN file and, if all pass, stamps their Ids and writes them into a set file |
 | `training fix` | Tidies set files edited by hand: missing Ids, tag order, `SetUp "1"`, records in the wrong rating range |
 | `training import <set> --rating <low>-<high> --count <n>` | Takes puzzles from the Lichess puzzle database, by theme and rating, and adds them to a rated set: `tactics/<theme>`, `win-material` or `benchmark`. The database is downloaded once, about 310 MB, into `.cache/` |
 | `training rebuild` | Replays the whole record under `log/` and rewrites the checkpoint under `state/` |
+
+The game rating shown on the Progress screen is the one file of the record that is written by hand: `log/ratings.csv`, with a first line `date,rating` and then a line per entry such as `2026-12-07,1500`. A third column named `note` is shown beside the figure.
 
 `training help` lists the options. To try it without a data repo:
 

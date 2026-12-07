@@ -93,6 +93,8 @@ export function daysBetween(from: string, to: string): number {
 export const attemptsPath = (day: string): string => `log/attempts/${day.slice(0, 7)}/${day.slice(8)}.csv`;
 export const visionPath = (day: string): string => `log/vision/${day.slice(0, 7)}/${day.slice(8)}.csv`;
 export const sessionsPath = (day: string): string => `log/sessions/${day.slice(0, 7)}.csv`;
+/** Your game rating, entered by hand every few months. The app reads it and never writes it. */
+export const RATINGS_PATH = 'log/ratings.csv';
 
 const DAY_FILE = /^log\/(attempts|vision)\/(\d{4}-\d{2})\/(\d{2})\.csv$/;
 const MONTH_FILE = /^log\/sessions\/(\d{4}-\d{2})\.csv$/;
