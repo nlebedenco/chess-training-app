@@ -82,8 +82,10 @@ export interface GatedDrill {
   run?: GateRun;
   /** A passed drill: the day of its latest run that counted, which is a check. */
   checked?: string;
-  /** A passed drill that missed its gate at a check: the days it has met the gate since. Absent while it has not slipped. */
+  /** A passed drill that missed what a check asked: the days it has met it since. Absent while the drill is not back in the daily block. */
   slip?: string[];
+  /** How many tighter time steps the drill has met since it passed. Absent while it has met none. */
+  step?: number;
 }
 
 /** The drills whose due reviews the backlog guard watches. */
@@ -168,10 +170,22 @@ export interface Gate {
   correct: number;
   days: number;
   medianSeconds?: number;
+  /** The average time an answer may take, with each answer counted as `capSeconds` at most. */
+  averageSeconds?: number;
+  capSeconds?: number;
 }
 
-/** The gate of a gated drill, by its key. */
-export function gateOf(key: string, routine: Routine): Gate | undefined {
+const SQUARES = ['find', 'name', 'colors'] as const;
+const isSquares = (drill: string): drill is (typeof SQUARES)[number] => (SQUARES as readonly string[]).includes(drill);
+
+/** How many time steps a gated drill has: one, unless its time tightens after it has passed. */
+export function stepsOf(key: string, routine: Routine): number {
+  const [drill] = key.split(':') as [string];
+  return isSquares(drill) ? routine.vision.squares[drill].average_seconds.length : 1;
+}
+
+/** The gate of a gated drill, by its key, at one of its time steps: the first is the one the drill passes at. */
+export function gateOf(key: string, routine: Routine, step = 0): Gate | undefined {
   const [drill] = key.split(':') as [string];
   const { vision } = routine;
   switch (drill) {
@@ -179,8 +193,10 @@ export function gateOf(key: string, routine: Routine): Gate | undefined {
       return { correct: routine.knight.gate.correct, days: routine.knight.gate.days, medianSeconds: routine.knight.gate.median_seconds };
     case 'find':
     case 'name':
-    case 'colors':
-      return { ...vision.squares.gate, medianSeconds: vision.squares[drill].median_seconds };
+    case 'colors': {
+      const steps = vision.squares[drill].average_seconds;
+      return { ...vision.squares.gate, averageSeconds: steps[Math.min(step, steps.length - 1)]!, capSeconds: vision.squares.answer_cap_seconds };
+    }
     case 'diagonals':
     case 'ranks':
       return { ...vision.lines.gate, medianSeconds: vision.lines[drill].median_seconds };
@@ -200,35 +216,56 @@ export function median(values: readonly number[]): number {
   return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
+/** The average of times in milliseconds, each counted as `capMs` at most, so that one long pause does not decide it. */
+export function average(values: readonly number[], capMs = Infinity): number {
+  if (values.length === 0) return 0;
+  return values.reduce((sum, value) => sum + Math.min(value, capMs), 0) / values.length;
+}
+
 /** Whether a day's answers meet a gate. */
 export function meetsGate(run: Pick<GateRun, 'right' | 'wrong' | 'times'>, gate: Gate): boolean {
   const answers = run.right + run.wrong;
   if (answers === 0 || run.right / answers < gate.correct) return false;
+  if (gate.averageSeconds !== undefined && average(run.times, (gate.capSeconds ?? Infinity) * 1000) >= gate.averageSeconds * 1000) return false;
   return gate.medianSeconds === undefined || median(run.times) < gate.medianSeconds * 1000;
 }
 
 /**
  * A gated drill as it stands once the run in hand is counted. Until the drill
- * has passed, a run that meets the gate adds its day. Once it has passed, a
- * run is a check: missing the gate there makes the drill slip, and it stays
- * slipped until it has met the gate on the routine's number of days.
+ * has passed, a run that meets the gate at its first time step adds its day.
+ * Once it has passed, a run is a check, and a check asks for the next time
+ * step while the drill has one left. Meeting it there takes the step. Missing
+ * it brings the drill back into the daily block, where it stays until it has
+ * met what was asked on the routine's number of days.
  */
 export function settled(drill: GatedDrill, key: string, routine: Routine): GatedDrill {
-  const next: GatedDrill = { passed: [...drill.passed], ...(drill.checked === undefined ? {} : { checked: drill.checked }), ...(drill.slip ? { slip: [...drill.slip] } : {}) };
+  const last = stepsOf(key, routine) - 1;
+  const step = Math.min(drill.step ?? 0, last);
+  const next: GatedDrill = {
+    passed: [...drill.passed],
+    ...(drill.checked === undefined ? {} : { checked: drill.checked }),
+    ...(drill.slip ? { slip: [...drill.slip] } : {}),
+    ...(step > 0 ? { step } : {}),
+  };
   const gate = gateOf(key, routine);
   const { run } = drill;
   if (!run || !gate || !run.complete) return next;
-  const met = meetsGate(run, gate);
   if (next.passed.length < gate.days) {
-    if (met && !next.passed.includes(run.day)) next.passed.push(run.day);
+    if (meetsGate(run, gate) && !next.passed.includes(run.day)) next.passed.push(run.day);
     return next;
   }
+  const asked = Math.min(step + 1, last);
+  const met = meetsGate(run, gateOf(key, routine, asked)!);
   next.checked = run.day;
   if (!next.slip) {
     if (!met) next.slip = [];
+    else if (asked > 0) next.step = asked;
   } else if (met) {
     if (!next.slip.includes(run.day)) next.slip.push(run.day);
-    if (next.slip.length >= routine.vision.slipped_pass_days) delete next.slip;
+    if (next.slip.length >= routine.vision.slipped_pass_days) {
+      delete next.slip;
+      if (asked > 0) next.step = asked;
+    }
   }
   return next;
 }
@@ -245,10 +282,28 @@ export function hasPassed(state: TrainingState, key: string, routine: Routine): 
   return gate !== undefined && daysPassed(state, key, routine).length >= gate.days;
 }
 
-/** Whether a passed drill missed its gate at a check and has not made up for it yet. */
+/** Whether a passed drill missed what a check asked and has not made up for it yet: it is back in the daily block. */
 export function hasSlipped(state: TrainingState, key: string, routine: Routine): boolean {
   const drill = state.gated.get(key);
   return drill !== undefined && settled(drill, key, routine).slip !== undefined;
+}
+
+/** The days a drill that is back in the daily block has met what it is asked for. Nothing while it is not back. */
+export function daysBack(state: TrainingState, key: string, routine: Routine): string[] | undefined {
+  const drill = state.gated.get(key);
+  return drill ? settled(drill, key, routine).slip : undefined;
+}
+
+/** The time step a drill has met: the first until it takes a tighter one at a check. */
+export function stepOf(state: TrainingState, key: string, routine: Routine): number {
+  const drill = state.gated.get(key);
+  return drill ? (settled(drill, key, routine).step ?? 0) : 0;
+}
+
+/** The time step a drill's next run is measured at: the first until it has passed, then the one after the last it met, while there is one. */
+export function askedStep(state: TrainingState, key: string, routine: Routine): number {
+  if (!hasPassed(state, key, routine)) return 0;
+  return Math.min(stepOf(state, key, routine) + 1, stepsOf(key, routine) - 1);
 }
 
 // Reading the state

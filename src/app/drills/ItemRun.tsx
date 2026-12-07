@@ -190,7 +190,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
     <section className="panel">
       <h2>{RUN_NAMES[runKey(run)]}</h2>
       {seconds !== undefined && (left > 0 ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
-      {gate && <p className="muted small">Counts toward the gate.</p>}
+      {gate && <p className="muted small">Counts toward the target.</p>}
       {note && <p className="verdict-wrong">{note}</p>}
     </section>
   );

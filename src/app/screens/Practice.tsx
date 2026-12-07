@@ -13,9 +13,9 @@ import type { Route } from '../../core/drills/knight.ts';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
 import type { VisionRun as SquaresRun } from '../../core/drills/squares.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
-import { itemWeights, reachPieces, targetSeconds } from '../../core/drills/vision.ts';
+import { itemWeights, reachPieces, runKey, targetSeconds } from '../../core/drills/vision.ts';
 import type { VisionRun } from '../../core/drills/vision.ts';
-import { hasPassed, median } from '../../core/state/state.ts';
+import { askedStep, hasPassed, median } from '../../core/state/state.ts';
 import { PracticeQueue, practiceTiles } from '../../core/training/practice.ts';
 import type { PracticeSource, PracticeTile, TileGroup } from '../../core/training/practice.ts';
 import { calcMoves, isMaterial } from '../../core/training/queues.ts';
@@ -95,7 +95,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const { revision } = training;
   const tiles = useMemo(() => practiceTiles(training.standing, routine), [training, revision, routine]);
   const [picked, setPicked] = useState<string>();
-  const [by, setBy] = useState<Limit['by']>('minutes');
+  const [by, setBy] = useState<Limit['by']>('count');
   const [minutes, setMinutes] = useState<number>();
   const [count, setCount] = useState(COUNTS[1]!);
   const [source, setSource] = useState('');
@@ -222,8 +222,8 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
         <div className="option-group">
           <span>Limit</span>
           <div className="choices" role="radiogroup" aria-label="Limit">
-            {radio(by === 'minutes', () => setBy('minutes'), 'By time')}
             {radio(by === 'count', () => setBy('count'), 'By number')}
+            {radio(by === 'minutes', () => setBy('minutes'), 'By time')}
             {radio(by === 'none', () => setBy('none'), 'No limit')}
           </div>
         </div>
@@ -405,7 +405,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       </div>
     </section>
   );
-  const targetMs = targetSeconds(run.drill, routine) * 1000;
+  const targetMs = targetSeconds(run.drill, routine, askedStep(training.state, runKey(run), routine)) * 1000;
   // The weak items come more often, as in the routine's later runs of a day.
   if (isSquares(run)) {
     return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={head} onAnswer={count} onDone={() => end('time')} />;

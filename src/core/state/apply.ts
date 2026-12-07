@@ -26,6 +26,8 @@ function settle(drill: GatedDrill, key: string, routine: Routine): void {
   else drill.checked = next.checked;
   if (next.slip === undefined) delete drill.slip;
   else drill.slip = next.slip;
+  if (next.step === undefined) delete drill.step;
+  else drill.step = next.step;
   delete drill.run;
 }
 

@@ -20,12 +20,14 @@ grading:                                # mates in 1, tactics, own-game position
 
 vision:
   run_minutes: { quick: 2, slow: 5 }    # levels 1 to 4 use quick runs, levels 5 to 7 slow ones
-  slipped_pass_days: 2                  # a passed drill that misses its gate at a check returns until it passes on this many days
+  slipped_pass_days: 2                  # a passed drill that misses what a check asks returns until it meets it on this many days
   squares:                              # level 1
-    gate: { correct: 0.95, days: 3 }
-    find:    { median_seconds: 1.5 }
-    name:    { median_seconds: 1.5 }    # keyed answer: raise if two taps prove slower than speech
-    colors: { median_seconds: 2.0 }
+    gate: { correct: 0.96, days: 3 }
+    answer_cap_seconds: 5               # for the average, an answer counts as this long at most
+    # The average time of an answer. The first step passes the drill; each later one is asked for at a check.
+    find:   { average_seconds: [1.5, 1.3, 1.15, 1.0] }
+    name:   { average_seconds: [1.5, 1.3, 1.15, 1.0] }   # keyed answer: raise if two taps prove slower than speech
+    colors: { average_seconds: [2.0, 1.7, 1.5, 1.3] }
   lines:                                # level 2
     gate: { correct: 0.90, days: 3 }
     min_diagonal_squares: 3

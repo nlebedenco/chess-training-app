@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../config/load.ts';
 import { addDays } from '../record/files.ts';
 import type { VisionLine } from '../record/files.ts';
-import { emptyState, hasPassed, hasSlipped, settled } from '../state/state.ts';
+import { readStatus, statusText } from '../state/checkpoint.ts';
+import { askedStep, average, daysBack, emptyState, gateOf, hasPassed, hasSlipped, meetsGate, settled, stepOf } from '../state/state.ts';
 import type { GatedDrill, TrainingState } from '../state/state.ts';
 import { sampleFiles, seeded } from '../testSupport.ts';
 import type { PlannedRun } from './vision.ts';
@@ -124,25 +125,110 @@ describe('a check of a passed drill', () => {
   const good = (on: string) => ({ day: on, right: 20, wrong: 0, times, complete: true });
   const poor = (on: string) => ({ day: on, right: 10, wrong: 10, times, complete: true });
 
-  it('leaves the drill passed when the gate is met, and makes it slip when not', () => {
-    const met = settled({ passed: three(0), run: good(day(6)) }, 'find:white', routine);
+  it('leaves the drill passed when the gate is met, and brings it back when not', () => {
+    const met = settled({ passed: three(0), run: good(day(6)) }, 'ranks:white', routine);
     expect(met).toEqual({ passed: three(0), checked: day(6) });
-    const missed = settled({ passed: three(0), run: poor(day(6)) }, 'find:white', routine);
+    const missed = settled({ passed: three(0), run: poor(day(6)) }, 'ranks:white', routine);
     expect(missed).toEqual({ passed: three(0), checked: day(6), slip: [] });
     const state = emptyState();
-    state.gated.set('find:white', { passed: three(0), run: poor(day(6)) });
-    expect(hasSlipped(state, 'find:white', routine)).toBe(true);
-    // Slipped or not, the level it belongs to stays passed.
-    expect(hasPassed(state, 'find:white', routine)).toBe(true);
+    state.gated.set('ranks:white', { passed: three(0), run: poor(day(6)) });
+    expect(hasSlipped(state, 'ranks:white', routine)).toBe(true);
+    // Back in the daily block or not, the level it belongs to stays passed.
+    expect(hasPassed(state, 'ranks:white', routine)).toBe(true);
   });
 
   it('is made up for by meeting the gate on the routine\'s number of days', () => {
-    const once = settled({ passed: three(0), checked: day(6), slip: [], run: good(day(7)) }, 'find:white', routine);
+    const once = settled({ passed: three(0), checked: day(6), slip: [], run: good(day(7)) }, 'ranks:white', routine);
     expect(once).toEqual({ passed: three(0), checked: day(7), slip: [day(7)] });
-    const missedAgain = settled({ ...once, run: poor(day(8)) }, 'find:white', routine);
+    const missedAgain = settled({ ...once, run: poor(day(8)) }, 'ranks:white', routine);
     expect(missedAgain.slip).toEqual([day(7)]);
-    const twice = settled({ ...once, run: good(day(8)) }, 'find:white', routine);
+    const twice = settled({ ...once, run: good(day(8)) }, 'ranks:white', routine);
     expect(twice).toEqual({ passed: three(0), checked: day(8) });
+  });
+});
+
+describe('the time steps of a square drill', () => {
+  // The sample routine: 96% right; an average under 1.5 s passes Find square, and the checks ask for 1.3, 1.15 and 1.0 s.
+  const KEY = 'find:white';
+  /** A whole run of 50 answers, all taking the same time. */
+  const at = (on: string, ms: number, wrong = 0) => ({ day: on, right: 50 - wrong, wrong, times: Array.from({ length: 50 }, () => ms), complete: true });
+  const withRun = (drill: GatedDrill): TrainingState => {
+    const state = emptyState();
+    state.gated.set(KEY, drill);
+    return state;
+  };
+
+  it('measures a run by its average, with a long pause counted as the cap', () => {
+    const gate = gateOf(KEY, routine)!;
+    expect(gate).toEqual({ correct: 0.96, days: 3, averageSeconds: 1.5, capSeconds: 5 });
+    // One answer of a minute among 49 quick ones: 1.08 s with the cap, 2.18 s without it.
+    const paused = [...Array.from({ length: 49 }, () => 1000), 60_000];
+    expect(average(paused, 5000)).toBe(1080);
+    expect(meetsGate({ right: 50, wrong: 0, times: paused }, gate)).toBe(true);
+    // A slow part of the board shows: 30 quick answers and 20 of 3 s have a median of 1 s and an average of 1.8 s.
+    const uneven = [...Array.from({ length: 30 }, () => 1000), ...Array.from({ length: 20 }, () => 3000)];
+    expect(meetsGate({ right: 50, wrong: 0, times: uneven }, gate)).toBe(false);
+    // 96% of 50 answers is 48 right.
+    expect(meetsGate({ right: 48, wrong: 2, times: uneven.map(() => 1000) }, gate)).toBe(true);
+    expect(meetsGate({ right: 47, wrong: 3, times: uneven.map(() => 1000) }, gate)).toBe(false);
+  });
+
+  it('are asked for one after the other: the first to pass, the next at each check', () => {
+    expect(askedStep(emptyState(), KEY, routine)).toBe(0);
+    expect(askedStep(withRun({ passed: [day(0), day(1)] }), KEY, routine)).toBe(0);
+    const passed = withRun({ passed: three(0) });
+    expect(stepOf(passed, KEY, routine)).toBe(0);
+    expect(askedStep(passed, KEY, routine)).toBe(1);
+    expect(targetSeconds('find', routine, askedStep(passed, KEY, routine))).toBe(1.3);
+    const last = withRun({ passed: three(0), step: 3 });
+    expect(askedStep(last, KEY, routine)).toBe(3);
+    expect(targetSeconds('find', routine, 3)).toBe(1);
+    // A drill with one time has one step.
+    expect(askedStep(withRun({ passed: three(0) }), 'ranks:white', routine)).toBe(0);
+  });
+
+  it('takes the next step at a check that meets it', () => {
+    expect(settled({ passed: three(0), run: at(day(6), 1200) }, KEY, routine)).toEqual({ passed: three(0), checked: day(6), step: 1 });
+    expect(settled({ passed: three(0), step: 1, run: at(day(12), 1100) }, KEY, routine)).toEqual({ passed: three(0), checked: day(12), step: 2 });
+  });
+
+  it('comes back into the daily block when a check finds it slower than the next step, however well it holds the one it met', () => {
+    // 1.4 s is under the 1.5 s it passed at, and over the 1.3 s the check asks for.
+    const back = settled({ passed: three(0), run: at(day(6), 1400) }, KEY, routine);
+    expect(back).toEqual({ passed: three(0), checked: day(6), slip: [] });
+    const state = withRun({ passed: three(0), run: at(day(6), 1400) });
+    expect(hasSlipped(state, KEY, routine)).toBe(true);
+    expect(daysBack(state, KEY, routine)).toEqual([]);
+    expect(stepOf(state, KEY, routine)).toBe(0);
+    expect(askedStep(state, KEY, routine)).toBe(1);
+    // Fast enough but not accurate enough is a miss too.
+    expect(settled({ passed: three(0), run: at(day(6), 1200, 3) }, KEY, routine).slip).toEqual([]);
+  });
+
+  it('takes the step once it has met it on the routine\'s number of days, and leaves the daily block', () => {
+    const slow = settled({ passed: three(0), checked: day(6), slip: [], run: at(day(7), 1400) }, KEY, routine);
+    expect(slow).toEqual({ passed: three(0), checked: day(7), slip: [] });
+    const once = settled({ passed: three(0), checked: day(6), slip: [], run: at(day(8), 1250) }, KEY, routine);
+    expect(once).toEqual({ passed: three(0), checked: day(8), slip: [day(8)] });
+    const twice = settled({ ...once, run: at(day(9), 1250) }, KEY, routine);
+    expect(twice).toEqual({ passed: three(0), checked: day(9), step: 1 });
+    expect(hasSlipped(withRun(twice), KEY, routine)).toBe(false);
+  });
+
+  it('at its last step is checked at the time it holds', () => {
+    expect(settled({ passed: three(0), step: 3, run: at(day(30), 900) }, KEY, routine)).toEqual({ passed: three(0), checked: day(30), step: 3 });
+    const missed = settled({ passed: three(0), step: 3, run: at(day(30), 1050) }, KEY, routine);
+    expect(missed).toEqual({ passed: three(0), checked: day(30), slip: [], step: 3 });
+    const once = settled({ ...missed, run: at(day(31), 950) }, KEY, routine);
+    expect(settled({ ...once, run: at(day(32), 950) }, KEY, routine)).toEqual({ passed: three(0), checked: day(32), step: 3 });
+  });
+
+  it('is kept in the checkpoint', () => {
+    const state = withRun({ passed: three(0), checked: day(12), step: 2 });
+    state.gated.set('find:black', { passed: three(0) });
+    const read = readStatus(statusText(state, { written: `${day(12)}T20:00:00.000Z`, sessions: 12 }))!;
+    expect(read.state.gated.get(KEY)).toEqual({ passed: three(0), checked: day(12), step: 2 });
+    expect(read.state.gated.get('find:black')).toEqual({ passed: three(0) });
   });
 });
 

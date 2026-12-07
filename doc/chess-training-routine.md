@@ -88,7 +88,7 @@ Squares come at random, but more often the ones you miss or answer slowly, and n
 1. A start square and a target square are named. Find them on the board, which stays in view.
 2. Find the shortest knight route between them and play it on the board with a white knight, naming each square on the way.
 3. Check that every jump is legal and that no shorter route exists, and note the time.
-4. If you cannot find a route, say "I don't know": it is a miss. Look at a shortest route and play it once.
+4. If you cannot find a route, say "I don't know": it is a miss. Look at a shortest route.
 
 The side makes no difference to route finding, so always use a white knight with White at the bottom.
 
@@ -246,7 +246,7 @@ Rated tactics puzzles fill the Tactics block, one theme at a time, once mates in
 
 Vision grows level by level; each level is passed on 3 separate days before the next opens:
 
-1. **Squares:** Find, Name, Square colors. 95% right, median under 1.5 s (colors 2 s). *"Find f6." "c7: light or dark?"*
+1. **Squares:** Find, Name, Square colors. 96% right, average under 1.5 s (colors 2 s). *"Find f6." "c7: light or dark?"*
 2. **Lines:** diagonals and ranks. 90%, 4 s. *"Name the squares on the diagonal from c1 to h6."*
 3. **Reach:** piece lists in text, starting with a single piece. 90%, 6 s. *"White Bb3, Black Kg8: is it check?"*
 4. **Knight routes with the board hidden.** 90%, 5 s. *"b1 to f7: name the route."*
@@ -254,7 +254,7 @@ Vision grows level by level; each level is passed on 3 separate days before the 
 6. **Flash:** a position shown for 5 s, then 3 questions, from 4 pieces up to full boards. 85%. *"Where was the black knight? Which piece was undefended?"*
 7. **Blindfold mates** in 1 and 2 from piece lists. 80%. *"White Kg1 Qd1 Rf1, Black Kh8 and pawns g7, h7: mate in 1?"*
 
-Passed levels get a short check on consolidation days and return to the daily Vision block if they slip.
+Passed levels get a short check on consolidation days and return to the daily Vision block if they miss what the check asks. For the square drills each check asks for a tighter time than the last one met: 1.5 s, then 1.3, 1.15 and 1.0 s (colors 2.0, 1.7, 1.5 and 1.3 s).
 
 ### Calculation
 
@@ -268,10 +268,11 @@ Levels change what a block asks, never its steps, its limits or its place in the
 
 - It trains only the lowest level not yet passed, starting with Find square, Name square and Square colors.
 - **Runs.** The block is a series of runs, each one drill from one side. Quick levels (squares, lines, reach, hidden knight routes) use 2-minute runs; slow levels (sequence, flash, blindfold mates), where each item takes 20–60 seconds, use 5-minute runs.
-- **Each drill and side climbs on its own.** Each has its own gate (for squares: 95% right, median under 1.5 s, colors 2 s, on 3 separate days), so a strong side does not wait for a weak one. The first run of each drill each day draws items evenly and is the one that counts toward its gate; later runs favor weak items.
+- **Each drill and side climbs on its own.** Each has its own gate (for squares: 96% right, average under 1.5 s, colors 2 s, on 3 separate days), so a strong side does not wait for a weak one. The time of a square drill is the average over the run's answers, with an answer counted as 5 s at most so that one pause does not decide it; an average shows a slow part of the board that a median would hide. The first run of each drill each day draws items evenly and is the one that counts toward its gate; later runs favor weak items.
 - **Freed time goes to what is still weak.** When a drill passes, its runs go to the drills of the same level still in play, and the block keeps its length.
 - **A level opens when the one before it has fully passed.** Its drills then share the block's runs evenly.
 - **Passed drills are checked on consolidation days.** The Vision block checks them in rotation, one 2-minute run each, oldest check first; the remaining minutes go to the current level. A drill that misses its gate there takes one run a day until it passes on 2 days, while the rest of the block stays on the current level.
+- **The square drills come back faster.** Passing at 1.5 s shows that the squares are known, not that they are automatic. So a check of a square drill asks for the next tighter time, at the same 96%. Met there, the drill holds that time and its next check asks for the one after. Missed, it takes one run a day beside the current level until it has met that time on 2 days. At the last time the checks only hold it.
 - The steps stay the same: prompt, answer, time, record, with weak items coming back more often. Only the questions change.
 
 **Knight routes block**

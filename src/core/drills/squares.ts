@@ -39,7 +39,7 @@ export const RUN_NAMES: Record<string, string> = {
 
 export const isLight = (square: Square): boolean => (squareFile(square) + squareRank(square)) % 2 === 1;
 
-export const targetSeconds = (drill: SquareDrill, routine: Routine): number => routine.vision.squares[drill].median_seconds;
+export const targetSeconds = (drill: SquareDrill, routine: Routine): number => routine.vision.squares[drill].average_seconds[0]!;
 
 /**
  * The runs that fill a Vision block of `count` runs: the drills of the level

@@ -8,11 +8,11 @@ import { DRILL_NAMES, VISION_LEVELS, knightRetired, reachPieces, runKey, visionL
 import type { VisionDrill, VisionRun } from '../../core/drills/vision.ts';
 import { calcLevelIndex, climbGate, materialDue, ratingBehind, ratingsOf, tacticsGate, tacticsOf, themeGate } from '../../core/state/levels.ts';
 import type { ThemeState } from '../../core/state/levels.ts';
-import { daysPassed, gateOf, hasPassed, hasSlipped, share, newCalc } from '../../core/state/state.ts';
-import type { Gate } from '../../core/state/state.ts';
+import { askedStep, daysBack, daysPassed, gateOf, hasPassed, hasSlipped, share, newCalc, stepOf, stepsOf } from '../../core/state/state.ts';
 import { endingsProgress, themeName } from '../../core/training/queues.ts';
 import type { EndingProgress } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
+import { targetText } from '../targetText.ts';
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
 const days = (count: number): string => `${count} ${count === 1 ? 'day' : 'days'}`;
@@ -20,9 +20,6 @@ const days = (count: number): string => `${count} ${count === 1 ? 'day' : 'days'
 const PHASES: Record<ThemeState['phase'], string> = { learn: 'Learn', refresh: 'refresher', mix: 'Mix', maintain: 'Maintain' };
 export const CALC_NAMES: Record<string, string> = { mate2: 'mate in 2', mate3: 'mate in 3', 'mate2-blindfold': 'mate in 2, blindfold', 'mate3-blindfold': 'mate in 3, blindfold' };
 const SIDES: Record<string, string> = { white: 'White’s side', black: 'Black’s side' };
-
-/** What a day must show to count toward a gate. */
-const gateText = (gate: Gate): string => `a day counts at ${percent(gate.correct)} right${gate.medianSeconds === undefined ? '' : ` with a median under ${gate.medianSeconds} s`}`;
 
 const endingName = (name: string): string => themeName(name.replaceAll('-', ' '));
 
@@ -50,25 +47,38 @@ export function Targets({ training }: { training: Training }) {
   const byDrill = new Map<VisionDrill, VisionRun[]>();
   for (const run of [...slipped, ...VISION_LEVELS[level]!]) byDrill.set(run.drill, [...(byDrill.get(run.drill) ?? []), run]);
 
-  /** How far one run is: its days toward the gate, or what became of it. */
+  /** How far one run is: its days toward passing, the time it passed at, or what it is back for. */
   const standing = (run: VisionRun): string => {
     const key = runKey(run);
     const gate = gateOf(key, routine)!;
-    if (hasSlipped(state, key, routine)) return 'back after a missed check';
-    if (hasPassed(state, key, routine)) return 'passed';
+    const stepped = stepsOf(key, routine) > 1;
+    const back = daysBack(state, key, routine);
+    if (back) {
+      const met = stepOf(state, key, routine);
+      const asked = askedStep(state, key, routine);
+      const count = `${back.length} of ${days(routine.vision.slipped_pass_days)}`;
+      // A drill is back either for a tighter time than it has met, or because it missed the one it holds.
+      return asked > met ? `back for ${gateOf(key, routine, asked)!.averageSeconds} s: ${count}` : `back after a missed check: ${count}`;
+    }
+    if (hasPassed(state, key, routine)) return stepped ? `passed at ${gateOf(key, routine, stepOf(state, key, routine))!.averageSeconds} s` : 'passed';
     return `${Math.min(daysPassed(state, key, routine).length, gate.days)} of ${days(gate.days)}`;
   };
 
   const visionRows: [string, ReactNode][] = [...byDrill].map(([drill, runs]) => {
-    const open = runs.some((run) => !hasPassed(state, runKey(run), routine) || hasSlipped(state, runKey(run), routine));
+    const unpassed = runs.some((run) => !hasPassed(state, runKey(run), routine));
+    const back = runs.some((run) => hasSlipped(state, runKey(run), routine));
     const parts = runs.map((run) => (run.side === '' ? standing(run) : `${SIDES[run.side]} ${standing(run)}`));
     if (drill === 'reach') parts.push(`${reachPieces(state, routine)} of ${routine.vision.reach.pieces.max} pieces`);
     const text = parts.join(' · ');
+    const first = runKey(runs[0]!);
+    const gate = gateOf(first, routine)!;
+    // A drill not yet passed is measured at its first time; one that is back names its own time above.
+    const counts = unpassed || stepsOf(first, routine) === 1 ? targetText(gate) : `${percent(gate.correct)} right with an average under that time`;
     return [
       DRILL_NAMES[drill],
       <>
         {text.charAt(0).toUpperCase() + text.slice(1)}
-        {open && <span className="muted"> · {gateText(gateOf(runKey(runs[0]!), routine)!)}</span>}
+        {(unpassed || back) && <span className="muted"> · a day counts at {counts}</span>}
       </>,
     ];
   });
@@ -114,7 +124,7 @@ export function Targets({ training }: { training: Training }) {
           ) : (
             <>
               {Math.min(daysPassed(state, 'knight', routine).length, routine.knight.gate.days)} of {days(routine.knight.gate.days)}
-              <span className="muted"> · {gateText(gateOf('knight', routine)!)}</span>
+              <span className="muted"> · a day counts at {targetText(gateOf('knight', routine)!)}</span>
             </>
           )}
         </dd>

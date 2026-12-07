@@ -11,6 +11,7 @@ import { addDays } from '../../core/record/files.ts';
 import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
 import { planDay } from '../../core/session/plan.ts';
 import { calcLevelIndex, climbGate, tacticsOf, themeOrder } from '../../core/state/levels.ts';
+import { askedStep } from '../../core/state/state.ts';
 import { endingsProgress, matesNewPerDay, themeName } from '../../core/training/queues.ts';
 import type { EndingProgress } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
@@ -302,10 +303,10 @@ function Cards({ training }: { training: Training }) {
           <>
             <div className="heats">
               {squareRuns.map((run) => (
-                <Heat key={runKey(run)} run={run} stats={squareStats(training.vision, run.drill, run.side)} targetMs={targetSeconds(run.drill, routine) * 1000} />
+                <Heat key={runKey(run)} run={run} stats={squareStats(training.vision, run.drill, run.side)} targetMs={targetSeconds(run.drill, routine, askedStep(state, runKey(run), routine)) * 1000} />
               ))}
             </div>
-            <p className="muted small">Each board is seen from the side of its drill. A square is the redder the more often it was missed or the further its median time is over the target; a square never asked is left empty.</p>
+            <p className="muted small">Each board is seen from the side of its drill. A square is the redder the more often it was missed or the further its median time is over the time its drill is asked for now; a square never asked is left empty.</p>
             {otherDrills.length > 0 && (
               <table className="day-table figures">
                 <thead>
@@ -471,7 +472,7 @@ function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; t
         {name}
         <span className="muted digits">
           {' '}
-          · {asked} answers · {percent((asked - wrong) / asked)} right
+          · {asked} answers · {percent((asked - wrong) / asked)} right · asked for {targetMs / 1000} s
         </span>
       </figcaption>
       <div className="heat-board" role="img" aria-label={`${name}: slow and missed squares`}>

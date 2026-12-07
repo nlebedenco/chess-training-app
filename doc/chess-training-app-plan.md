@@ -324,10 +324,12 @@ mates1:
 
 vision:
   squares:
-    gate: { correct: 0.95, days: 3 }
-    find:    { median_seconds: 1.5 }
-    name:    { median_seconds: 1.5 }   # keyed answer: raise if two taps prove slower than speech
-    colors: { median_seconds: 2.0 }
+    gate: { correct: 0.96, days: 3 }
+    answer_cap_seconds: 5              # for the average, an answer counts as this long at most
+    # The average time of an answer. The first step passes the drill; each later one is asked for at a check.
+    find:   { average_seconds: [1.5, 1.3, 1.15, 1.0] }
+    name:   { average_seconds: [1.5, 1.3, 1.15, 1.0] }   # keyed answer: raise if two taps prove slower than speech
+    colors: { average_seconds: [2.0, 1.7, 1.5, 1.3] }
 
 scheduler:
   method: fsrs
@@ -583,7 +585,7 @@ One device holds the session at a time: the one whose sitting is the latest in t
 
 Each drill is one component used by both the session and Practice; Practice simply switches recording off.
 
-**"I don't know."** Every position drill (Knight routes, Mate in 1, Tactics, Calculation, Endings, the mixed test) has this button, so that you never have to guess. It is a miss, as the routine treats a solution looked at, and is recorded as `unknown` so that honest blanks and wrong moves can be told apart. What follows is the same as after a wrong move: the solution is shown, you play it once, and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
+**"I don't know."** Every position drill (Knight routes, Mate in 1, Tactics, Calculation, Endings, the mixed test) has this button, so that you never have to guess. It is a miss, as the routine treats a solution looked at, and is recorded as `unknown` so that honest blanks and wrong moves can be told apart. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
 
 **Vision, level 1.** Five 2-minute runs.
 - *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if "Use voice" is on in Settings; tap the square. A tap on the square asked shows green for a moment. A tap on another square is a miss: that square shows red for a few seconds, the message reads "That is b2, not f5", and the square asked has to be tapped before the next one comes. The correction is not recorded as a second answer.
@@ -592,7 +594,7 @@ Each drill is one component used by both the session and Practice; Practice simp
 - No count of right and wrong answers is shown while a run is on; only the last wrong answer is, in words. The figures come when the run is over.
 - Squares come at random, weak and slow ones more often, never twice running. The first run of each drill each day draws evenly and counts toward that drill's gate; each drill and side passes on its own, and a passed drill's runs go to the ones still open.
 
-**Knight routes.** A white knight stands on the start square and the target square has a green contour; both are also named. Tap each square the knight jumps to, in order; each tap gets its number (1, 2, 3, …). The app checks each jump is legal and the route is shortest, and records the time. After a miss one shortest route is shown, all its numbers at once, and you play it once by tapping its squares in order. After the gate is met, only routes of 4 or more jumps are set.
+**Knight routes.** A white knight stands on the start square and the target square has a green contour; both are also named. Tap each square the knight jumps to, in order; each tap gets its number (1, 2, 3, …). The app checks each jump is legal and the route is shortest, and records the time. After a miss one shortest route is shown on the board, all its numbers at once, with Next under it; it is not played again. After the gate is met, only routes of 4 or more jumps are set.
 
 **Mate in 1.** Reviews due today first (oldest first, unlabeled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. Each graded answer sets the next review date.
 
@@ -644,6 +646,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - **Targets.** Tapping or keying an answer can be slower than saying it. Each drill's time target starts at the routine's figure (4, 6 and 5 seconds for levels 2 to 4) and has its own config value, as Name square already has.
 - **Knight routes block.** When level 4 becomes the current level, the Knight routes block retires and its 5 minutes join Vision.
 - **Passed drills** are checked on consolidation days, in rotation, as the routine says.
+- **Time steps.** A square drill has a list of times in the config. It passes at the first. From then on each check measures it at the step after the last it met, and the checkpoint keeps how many it has met. A check that meets the step takes it; one that misses brings the drill back into the daily block until it has met the step on `slipped_pass_days` days. Its runs, their weights and the Progress boards are all measured at the step it is asked for now. Since checks fill half the block at most and a drill that is back takes one run, the current level always keeps at least half the block.
 - **Which shown positions, for Flash and blindfold mates.** Those the routine has finished with come first: tactics puzzles that were retired and Calculation positions that were calculated. They have no review date left, so an extra look cannot disturb the schedule. Positions still under review are used when the finished ones do not offer the wanted number of pieces.
 - **Flash grows gradually.** Every step is taken in turn and none is skipped. The small steps are fed mostly by ending positions and sparse mates, the large ones by middlegame puzzles. If the positions shown so far do not yet include enough of a step's size, the drill stays on the step below until they do, and the Vision card says which size is missing.
 - **Opening lines** come from `sets/openings/`, which you fill with `training import openings/lichess.pgn --source openings`, with lines of your own, or both. Sequence cannot run while that set is empty, and its last step needs lines of 8 moves. The app says so from the day level 4 opens, and `check` reports it too. The lines are drawn at random, as Vision draws its squares: they are not worked through in file order and not scheduled.
@@ -700,7 +703,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 **Practice** is a selection screen with one tile per drill, under four headings. Vision: Find square, Name square, Square colors, each later Vision drill already opened, and Knight routes (a block of its own in the routine; here it stands with the other board-vision drills). Patterns: Mate in 1 and Tactics. Calculation: each level already opened. Endings: every elementary mate of the routine's order, open from the first day whatever the routine has reached. A heading with nothing opened yet shows one grayed-out tile, so that every drill of the routine can be seen from the first day.
 
-A tile opens the drill's own screen, which holds its options and Start: a duration, a count or no limit at all (a run without a limit goes on until you stop it), the side at the bottom for the drills trained from both sides, and for positions the collection or theme. Once the drill starts, the options give way to it. When the run is over the same screen shows its summary above the options, ready to start again; the summary is dropped when you leave. On a wide screen the board is in its place the whole time; on a phone it appears when the drill starts. Set positions come only from those the routine has already shown you, so that Practice never spoils a first try. The endings need none: each practice position is new, a random placement of the ending's pieces that is won and among the hardest, made the way the routine makes its fresh extras, with either side as the winner, so there is no end to them. The pieces are read from the ending's name in the config (`two-rooks`, `bishop-knight`), so no set file is needed. Nothing is recorded.
+A tile opens the drill's own screen, which holds its options and Start: a count (the choice it opens with), a duration or no limit at all (a run without a limit goes on until you stop it; the square drills of Vision are limited by time only), the side at the bottom for the drills trained from both sides, and for positions the collection or theme. Once the drill starts, the options give way to it. When the run is over the same screen shows its summary above the options, ready to start again; the summary is dropped when you leave. On a wide screen the board is in its place the whole time; on a phone it appears when the drill starts. Set positions come only from those the routine has already shown you, so that Practice never spoils a first try. The endings need none: each practice position is new, a random placement of the ending's pieces that is won and among the hardest, made the way the routine makes its fresh extras, with either side as the winner, so there is no end to them. The pieces are read from the ending's name in the config (`two-rooks`, `bishop-knight`), so no set file is needed. Nothing is recorded.
 
 **Settings** holds, besides the data store and the block limits, four choices that belong to the device, all off at first: *Drag pieces* (a move is always made by tapping the piece and then its square; with this on, a piece can also be dragged), *Show legal moves* (the squares a picked piece may go to are marked), *Piece symbols* (moves, solutions and lists of pieces are written with the pieces' symbols instead of their English initials; the record and the set files keep the letters) and, on a device that can speak, *Use voice* (Find square says each square's name as well as showing it).
 

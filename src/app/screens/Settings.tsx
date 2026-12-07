@@ -115,7 +115,7 @@ export function Settings() {
         <section className="panel">
           <h2>Checkpoint</h2>
           <p className="muted small">
-            Review dates, gates and the session count are kept in the data store&apos;s <code>state/</code> folder and brought up to date after each session. Rebuild
+            Review dates, targets and the session count are kept in the data store&apos;s <code>state/</code> folder and brought up to date after each session. Rebuild
             replays the whole record and writes them afresh. It is needed only after a record line was corrected by hand, or if the checkpoint is in doubt.
           </p>
           <div className="actions">

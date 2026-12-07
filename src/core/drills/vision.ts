@@ -141,14 +141,16 @@ export function visionShares(plan: readonly PlannedRun[], done: readonly VisionD
   return [...shares.values()];
 }
 
-/** The time a drill's answers are measured against, in seconds. */
-export function targetSeconds(drill: VisionDrill, routine: Routine): number {
+/** The time a drill's answers are measured against, in seconds, at one of its time steps. */
+export function targetSeconds(drill: VisionDrill, routine: Routine, step = 0): number {
   const { vision } = routine;
   switch (drill) {
     case 'find':
     case 'name':
-    case 'colors':
-      return vision.squares[drill].median_seconds;
+    case 'colors': {
+      const steps = vision.squares[drill].average_seconds;
+      return steps[Math.min(step, steps.length - 1)]!;
+    }
     case 'diagonals':
     case 'ranks':
       return vision.lines[drill].median_seconds;

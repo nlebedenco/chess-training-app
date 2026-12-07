@@ -1,8 +1,7 @@
 // Knight routes: a white knight stands on the start square and the target
 // square is marked. Tap each square the knight jumps to, in order; each tap
 // gets its number. Every jump has to be legal and the route the shortest
-// there is. After a miss one shortest route is shown, all its numbers at once,
-// and is played once by tapping its squares in turn.
+// there is. After a miss one shortest route is shown, all its numbers at once.
 
 import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useRef, useState } from 'react';
@@ -46,8 +45,6 @@ export function KnightDrill({ route, head, onAnswer, onNext }: KnightDrillProps)
   const taps = useRef<number[]>([]);
   const closed = useRef(false);
   const [outcome, setOutcome] = useState<{ ok: boolean; ms: number; why: string }>();
-  /** After a miss: how many squares of the route shown have been played. */
-  const [played, setPlayed] = useState(0);
   const started = useRef(performance.now());
   const timer = useRef<number>(undefined);
   const gone = useRef(false);
@@ -72,15 +69,9 @@ export function KnightDrill({ route, head, onAnswer, onNext }: KnightDrillProps)
   const missed = outcome !== undefined && !outcome.ok;
   // After a miss one shortest route takes the place of what was tapped.
   const answer = missed ? shortestRoute(route.from, route.to) : undefined;
-  const replayed = answer !== undefined && played >= answer.length;
 
   const tap = (key: Key) => {
     const square = parseSquare(key)!;
-    if (answer) {
-      // Playing the route shown once: only its next square is taken.
-      if (square === answer[played]) setPlayed(played + 1);
-      return;
-    }
     if (closed.current) return;
     // A tap on the knight itself, before any jump, is no answer.
     if (taps.current.length === 0 && square === route.from) return;
@@ -95,16 +86,16 @@ export function KnightDrill({ route, head, onAnswer, onNext }: KnightDrillProps)
   };
 
   useKeys((key) => {
-    if ((key === 'Enter' || key === ' ') && outcome && (outcome.ok || replayed)) next();
+    if ((key === 'Enter' || key === ' ') && outcome) next();
   });
 
   const marks = new Map<Key, string>();
   marks.set(makeSquare(route.to), 'asked');
   if (answer) {
     const wrong = tapped.at(-1);
-    // The square tapped by mistake stays marked until the route is being played.
-    if (played === 0 && wrong !== undefined && wrong !== route.from && !answer.includes(wrong)) marks.set(makeSquare(wrong), 'missed');
-    answer.forEach((square, index) => marks.set(makeSquare(square), `${index < played ? 'right' : 'picked'} step-${index + 1}${square === route.to ? ' asked' : ''}`));
+    // The square tapped by mistake stays marked beside the route.
+    if (wrong !== undefined && wrong !== route.from && !answer.includes(wrong)) marks.set(makeSquare(wrong), 'missed');
+    answer.forEach((square, index) => marks.set(makeSquare(square), `picked step-${index + 1}${square === route.to ? ' asked' : ''}`));
   } else {
     tapped.forEach((square, index) => marks.set(makeSquare(square), `${outcome?.ok ? 'right' : 'picked'} step-${index + 1}${square === route.to ? ' asked' : ''}`));
   }
@@ -135,9 +126,8 @@ export function KnightDrill({ route, head, onAnswer, onNext }: KnightDrillProps)
           <>
             <p className="prompt verdict-wrong">A miss: {outcome.why}</p>
             <p className="moves solution">{[route.from, ...answer].map(makeSquare).join(' → ')}</p>
-            <p className="muted">{replayed ? 'Played through.' : 'Play it once: tap its squares in order.'}</p>
             <div className="actions">
-              <button type="button" onClick={next} disabled={!replayed}>
+              <button type="button" onClick={next}>
                 Next
               </button>
             </div>

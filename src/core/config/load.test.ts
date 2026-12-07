@@ -53,6 +53,16 @@ test('values that contradict each other are reported', () => {
   ]);
 });
 
+test('the time steps of a square drill must each be shorter than the one before', () => {
+  const messages = (text: string) => readConfigFile('routine', text).findings.map((finding) => finding.message);
+  expect(messages(sample('routine').replace('find:   { average_seconds: [1.5, 1.3, 1.15, 1.0] }', 'find:   { average_seconds: [1.5, 1.3, 1.3, 1.0] }'))).toEqual([
+    'vision.squares.find.average_seconds: each step must be shorter than the one before it',
+  ]);
+  expect(messages(sample('routine').replace('find:   { average_seconds: [1.5, 1.3, 1.15, 1.0] }', 'find:   { average_seconds: [] }'))).toHaveLength(1);
+  // One step alone is allowed: the drill then never tightens.
+  expect(messages(sample('routine').replace('find:   { average_seconds: [1.5, 1.3, 1.15, 1.0] }', 'find:   { average_seconds: [1.5] }'))).toEqual([]);
+});
+
 test('block limits are checked', () => {
   const messages = (text: string) => readConfigFile('blocks', text).findings.map((finding) => finding.message);
   expect(messages(sample('blocks').replace('{ block: vision,  minutes: 10 }  ', '{ block: vision,  minutes: 10, positions: 5 }'))).toEqual([
