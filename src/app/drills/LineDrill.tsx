@@ -127,15 +127,27 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
   const missed = outcome !== undefined && outcome.answer !== 'right';
 
   return (
-    <Stage board={<PlayBoard pos={pos} orientation={turn} lastMove={lastMove} canMove={(phase === 'solve' || phase === 'replay') && !waiting} onPlay={play} />}>
-      {head}
-      <section className="panel">
-        {phase === 'solve' && (
+    <Stage
+      board={<PlayBoard pos={pos} orientation={turn} lastMove={lastMove} canMove={(phase === 'solve' || phase === 'replay') && !waiting} onPlay={play} />}
+      head={head}
+      prompt={
+        phase === 'solve' ? (
           <>
             <p className="prompt">
               {sideName(turn)} to move{retry ? ' · second try, not graded' : ''}
             </p>
             {item.label && <p className="muted">Theme: {item.label}</p>}
+          </>
+        ) : phase === 'right' && outcome ? (
+          <p className="prompt verdict-right">Right · {seconds(outcome.ms)}</p>
+        ) : (
+          <p className="prompt verdict-wrong">{outcome?.answer === 'wrong' ? 'Wrong' : 'Not known'}: a miss</p>
+        )
+      }
+    >
+      <section className="panel">
+        {phase === 'solve' && (
+          <>
             <p className="clock digits">{seconds(elapsed)}</p>
             <div className="actions">
               <button type="button" className="quiet" onClick={() => answer('unknown')} disabled={waiting}>
@@ -146,7 +158,6 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
         )}
         {phase === 'right' && outcome && (
           <>
-            <p className="prompt verdict-right">Right · {seconds(outcome.ms)}</p>
             {outcome.shown && <p className="muted">{outcome.shown}</p>}
             <div className="actions">
               <button type="button" onClick={next}>
@@ -157,7 +168,6 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
         )}
         {missed && phase !== 'right' && (
           <>
-            <p className="prompt verdict-wrong">{outcome.answer === 'wrong' ? 'Wrong' : 'Not known'}: a miss</p>
             {outcome.shown && <p className="muted">{outcome.shown}</p>}
             {(phase === 'replay' || phase === 'replayed') && (
               <>

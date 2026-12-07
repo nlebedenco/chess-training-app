@@ -8,6 +8,7 @@ import type { StoreInfo } from '../../core/store/provider.ts';
 import type { StoredPosition } from '../../core/sets/readSet.ts';
 import { solutionText, startOf } from '../../core/sets/solution.ts';
 import { Board } from '../Board.tsx';
+import { Stage } from '../drills/shared.tsx';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 
@@ -221,17 +222,19 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
 
   const opening = position.kind === 'opening';
   return (
-    <div className="stage">
-      <div className="stage-board">
-        {/* The side to move is at the bottom, as in the drills. Nothing can be moved here. */}
-        <Board fen={view.fen} orientation={view.start.turn} turn={view.start.turn} lastMove={view.lastMove} check={view.start.isCheck()} />
-      </div>
-      <aside className="stage-panel">
-        <section className="panel">
+    <Stage
+      // The side to move is at the bottom, as in the drills. Nothing can be moved here.
+      board={<Board fen={view.fen} orientation={view.start.turn} turn={view.start.turn} lastMove={view.lastMove} check={view.start.isCheck()} />}
+      prompt={
+        <>
           <h2>{file}</h2>
           <p className="prompt">
             No. {position.number} <span className="muted">of {positions.at(-1)!.number}</span>
           </p>
+        </>
+      }
+    >
+        <section className="panel">
           <dl className="facts">
             {position.sourceName !== undefined && (
               <>
@@ -290,7 +293,6 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
             </button>
           </div>
         </section>
-      </aside>
-    </div>
+    </Stage>
   );
 }

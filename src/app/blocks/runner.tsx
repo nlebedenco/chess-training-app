@@ -1,11 +1,15 @@
 // What every block does the same way: take the next item, show it, and on a
 // pause hide it. An item that was on screen unanswered when the pause came is
 // void and is shown afresh afterwards; an answered one is done with.
+//
+// A block's time limit never cuts an item off. The clock is only looked at
+// when the next item is asked for (each block's `next` does it), so the item
+// on screen when the time runs out is still solved or given up, with its
+// feedback, and the block ends after it.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { clockText, useTick } from '../drills/shared.tsx';
-import { DayPanel } from '../session/DayPanel.tsx';
 import type { BlockClock, EndedBy } from './clock.ts';
 
 export type Next<T> = { item: T } | { end: EndedBy };
@@ -91,7 +95,7 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
 }
 
 /** The line above a drill: the block, its clock, how far it is, and the way out. */
-export function BlockHead({ title, clock, count, controls }: { title: string; clock: BlockClock; count?: string | undefined; controls?: ReactNode }) {
+export function BlockHead({ title, clock, count, controls, runs = false }: { title: string; clock: BlockClock; count?: string | undefined; controls?: ReactNode; /** The block is made of whole timed runs, not of items. */ runs?: boolean }) {
   useTick(500);
   const left = clock.left();
   return (
@@ -101,12 +105,11 @@ export function BlockHead({ title, clock, count, controls }: { title: string; cl
           <h2>{title}</h2>
           <p className="digits">
             {count !== undefined && `${count} · `}
-            {Number.isFinite(left) ? `${clockText(left)} left` : clockText(clock.usedSeconds())}
+            {!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? `${clockText(left)} left` : runs ? 'time is up' : 'time is up: this one is the last'}
           </p>
         </div>
         {controls && <div className="block-controls">{controls}</div>}
       </section>
-      <DayPanel />
     </>
   );
 }

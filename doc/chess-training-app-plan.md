@@ -473,44 +473,46 @@ The first start on a new device does not grow with the years either: it fetches 
 
 Five destinations: **Routine** (the session), **Practice**, **Progress** (the dashboard), **Sets** (the data sets), **Settings**.
 
-Phone, portrait: the board takes the full width; everything else is above or below it. While a drill runs, the tab bar gives way to the drill's own controls.
+**Reading order.** A screen is read from the top left to the bottom right, so what is read comes first and the board after it: text to the left of the board on a wide screen, above it on a phone. Buttons sit on the left or at the bottom. Every screen with a board follows this: the drills, Practice and the position viewer of Sets.
+
+Phone, portrait: a short reading area on top (the block's line and what is asked), the board at full width under it, then the answer area and the buttons. While a drill runs, the tab bar gives way to the drill's own controls.
 
 ```
 +--------------------------------+
 | Mates in 1 12/30 07:42 II 38:10|  block, positions done of the maximum, time left, pause, session clock
+| White to move                  |  what is asked; the verdict after the answer
 +--------------------------------+
 |                                |
 |          board (square,        |
 |          full width)           |
 |                                |
 +--------------------------------+
-| White to move        4.2 s     |  prompt and answer area
-| due 12 · new 9 · retry 1       |  (keys for Name square, line editor for Calculation)
-| [ I don't know ]               |
+| 4.2 s                          |  answer area
+| [ I don't know ]               |  (keys for Name square, line editor for Calculation)
 +--------------------------------+
 | Routine Practice Progress Sets |  hidden while a drill runs
 +--------------------------------+
 ```
 
-Tablet in landscape and PC: a narrow navigation rail on the left, the board as large as the window height allows, and a side panel that shows what the phone has to hide: the day's blocks with planned and used minutes, the queue, the Calculation line editor at full size, and running figures for the block.
+Tablet in landscape and PC: a narrow navigation rail on the left, then the reading column, then the board on the right, as large as the window height allows. The reading column holds what is asked at the top, the answer area and buttons under it, and what the phone has to hide: the day's blocks with planned and used minutes, and the Calculation line editor at full size.
 
 ```
-+----+-------------------------------+--------------------------+
-| R  |                               | Routine · session 14     |
-| P  |                               | Vision        10/10  ok  |
-| Pr |                               | Knight routes  5/5   ok  |
-| S  |        board                  | > Mates in 1   7/15      |
-|    |        (as tall as the        |   Tactics      0/25      |
-|    |         window allows)        |   Break · Calculation …  |
-|    |                               +--------------------------+
-|    |                               | White to move     4.2 s  |
-| St |                               | due 12 · new 9 · retry 1 |
-|    |                               | last: no. 243 miss (Qh5) |
-|    |                               | [ I don't know ]         |
-+----+-------------------------------+--------------------------+
++----+--------------------------+-------------------------------+
+| R  | Mates in 1 7/15  07:42 II|                               |
+| P  | White to move            |                               |
+| Pr +--------------------------+                               |
+| S  | 4.2 s                    |        board                  |
+|    | [ I don't know ]         |        (as tall as the        |
+|    +--------------------------+         window allows)        |
+|    | Session 14               |                               |
+|    | Vision        10/10  ok  |                               |
+| St | > Mates in 1   7/15      |                               |
+|    |   Tactics      0/25      |                               |
+|    |   Break · Calculation …  |                               |
++----+--------------------------+-------------------------------+
 ```
 
-iPad in portrait uses the phone arrangement with the area under the board split in two columns.
+iPad in portrait uses the phone arrangement with the area under the board split in two columns, and a board narrow enough to leave the buttons under it in view.
 
 ### Connecting a device
 
@@ -543,7 +545,7 @@ If the guess is already used by another device in the record, a number is added 
 ## 6. The session (Routine)
 
 - **Start.** The screen shows what today is (standard or consolidation, session number, reviews due per block, whether any guard is active) and offers the day lengths from the config, 120 preselected. Blocks are scaled or dropped by the routine's rules for other lengths and short days.
-- **Running.** Blocks follow in order. Vision ends on time. Every other block ends at its time limit or its maximum number of positions, whichever comes first: the current item is finished and no new one starts. A block with nothing left ends early. Minutes freed by Mates in 1 and Tactics, including minutes left when they stop on their position count, move to Calculation up to the configured cap.
+- **Running.** Blocks follow in order. Vision is a fixed number of timed runs. Every other block ends at its time limit or its maximum number of positions, whichever comes first. Time never cuts an item off, in a block or in a Vision run: the item open when the time runs out is still solved or given up, and the block or run ends after it, before the next one. A block with nothing left ends early. Minutes freed by Mates in 1 and Tactics, including minutes left when they stop on their position count, move to Calculation up to the configured cap.
 - **What counts as a position.** Each position shown for the first time in the block, whether a review or a new one. The ungraded retries of missed positions come after the maximum is reached and do not count toward it, but they do stop at the time limit.
 - **Reviews keep their priority.** Reviews due come first, so the maximum is filled with reviews before any new position; today's limit for new positions still applies inside it.
 - **Block limits in Settings.** A table of the blocks of each session type with two fields each, minutes and maximum positions. A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
@@ -583,12 +585,13 @@ Each drill is one component used by both the session and Practice; Practice simp
 **"I don't know."** Every position drill (Knight routes, Mates in 1, Tactics, Calculation, Endings, the mixed test) has this button, so that you never have to guess. It is a miss, as the routine treats a solution looked at, and is recorded as `unknown` so that honest blanks and wrong moves can be told apart. What follows is the same as after a wrong move: the solution is shown, you play it once, and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
 
 **Vision, level 1.** Five 2-minute runs.
-- *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large; tap the square.
-- *Name square:* a square lights up; answer with a file key then a rank key (or two keystrokes).
+- *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if the device's "Say the square aloud" option is on; tap the square. Every tap is marked for a moment: green on the square asked, and red on the one tapped when it was another.
+- *Name square:* a square gets a green contour; answer with a file key then a rank key (or two keystrokes). A wrong name is a miss: the square named gets a red contour for a few seconds, the message reads "This is f5 not b2", and the right name has to be given before the next square comes. The correction is not recorded as a second answer.
 - *Square colours:* no board; the name is shown; tap Light or Dark.
+- No count of right and wrong answers is shown while a run is on; only the last wrong answer is, in words. The figures come when the run is over.
 - Squares come at random, weak and slow ones more often, never twice running. The first run of each drill each day draws evenly and counts toward that drill's gate; each drill and side passes on its own, and a passed drill's runs go to the ones still open.
 
-**Knight routes.** The start and target squares are named, not marked. Tap the start square, then each jump. The app checks each jump is legal and the route is shortest, and records the time. After the gate is met, only routes of 4 or more jumps are set.
+**Knight routes.** A white knight stands on the start square and the target square has a green contour; both are also named. Tap each square the knight jumps to, in order; each tap gets its number (1, 2, 3, …). The app checks each jump is legal and the route is shortest, and records the time. After a miss one shortest route is shown, all its numbers at once, and you play it once by tapping its squares in order. After the gate is met, only routes of 4 or more jumps are set.
 
 **Mates in 1.** Reviews due today first (oldest first, unlabelled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. Each graded answer sets the next review date.
 
@@ -693,7 +696,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 **Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and the findings of `training check`. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask.
 
-**Practice** is a selection screen with a tile per drill: Find, Name and Colours for either side, Knight routes, Mates in 1, Tactics, Calculation, each ending already opened, and each later Vision drill and Calculation level already opened. Options are duration or count and, for positions, the collection or theme. Positions come only from those the routine has already shown you; nothing is recorded; a summary is shown when you stop and then dropped.
+**Practice** is a selection screen with a tile per drill: Find, Name and Colours for either side, Knight routes, Mates in 1, Tactics, Calculation, each ending already opened, and each later Vision drill and Calculation level already opened. Options are a duration, a count or no limit at all (a run without a limit goes on until you stop it) and, for positions, the collection or theme. Positions come only from those the routine has already shown you; nothing is recorded; a summary is shown when you stop and then dropped. On a wide screen the summary takes the reading column and the board stays where it was; on a phone it has the screen to itself.
 
 ## 9. Security
 

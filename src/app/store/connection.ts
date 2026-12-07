@@ -19,11 +19,13 @@ export interface Connection {
 export interface DeviceSettings {
   /** Whether set files no session needs yet are fetched in the background. */
   backgroundSets: boolean;
+  /** Whether Find square says the square's name aloud. */
+  voice: boolean;
 }
 
 const CONNECTION = 'chess-training.connection';
 const SETTINGS = 'chess-training.settings';
-const DEFAULTS: DeviceSettings = { backgroundSets: true };
+const DEFAULTS: DeviceSettings = { backgroundSets: true, voice: false };
 
 /** The name of the device's database. */
 export const DEVICE_DATABASE = 'chess-training';

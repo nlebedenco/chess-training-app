@@ -1,6 +1,7 @@
 // Vision levels 2 to 4: one timed run of Lines, Reach or hidden knight routes.
-// As with the squares, the answers are handed over together when the run's
-// time is up, so a run that was broken off leaves nothing behind.
+// As with the squares, the answers are handed over together when the run is
+// over, so a run that was broken off leaves nothing behind, and the time never
+// cuts an item off: the one on screen when it runs out is still answered.
 
 import type { Square } from 'chessops/types';
 import { makeSquare, parseSquare } from 'chessops/util';
@@ -13,12 +14,12 @@ import type { BoardLine, ReachQuestion, VisionRun } from '../../core/drills/visi
 import type { VisionFields } from '../../core/training/training.ts';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Key } from '../Board.tsx';
-import { clockText, useKeys, useTick } from './shared.tsx';
+import { Stage, clockText, useKeys, useTick } from './shared.tsx';
 
 export interface ItemRunProps {
   run: VisionRun;
-  /** How long the run lasts. */
-  seconds: number;
+  /** How long the run lasts. Left out, it has no time limit and goes on until it is stopped. */
+  seconds?: number | undefined;
   /** The number of this run in today's block. */
   number: number;
   /** Whether this run draws evenly and counts toward the gate. */
@@ -65,26 +66,28 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const entered = useRef<Square[]>([]);
   const [squares, setSquares] = useState<Square[]>([]);
   const [file, setFile] = useState<string>();
-  const [last, setLast] = useState<{ ok: boolean; text: string }>();
+  /** What the last wrong answer was, in words. */
+  const [note, setNote] = useState<string>();
   /** After a wrong answer the right one is shown for a moment, and nothing is taken. */
   const [shown, setShown] = useState<Map<Key, string>>();
-  const [count, setCount] = useState({ right: 0, wrong: 0 });
   const started = useRef(performance.now());
   const asked = useRef(performance.now());
   const answers = useRef<VisionFields[]>([]);
   const over = useRef(false);
   const timer = useRef<number>(undefined);
-  useTick(200);
+  useTick(200, seconds !== undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const left = seconds - (performance.now() - started.current) / 1000;
-  useEffect(() => {
-    if (left > 0 || over.current) return;
-    over.current = true;
-    onDone(answers.current);
-  });
+  const left = seconds === undefined ? Infinity : seconds - (performance.now() - started.current) / 1000;
+  const timeIsUp = () => seconds !== undefined && performance.now() - started.current >= seconds * 1000;
 
   const next = () => {
+    // The run ends between two items: after the answer to the one that was open when the time ran out.
+    if (timeIsUp()) {
+      over.current = true;
+      onDone(answers.current);
+      return;
+    }
     const now = current.current!;
     current.current = make(askedOf(now));
     entered.current = [];
@@ -111,8 +114,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
     };
     answers.current.push(fields);
     onAnswer?.(fields);
-    setLast({ ok, text });
-    setCount((before) => (ok ? { ...before, right: before.right + 1 } : { ...before, wrong: before.wrong + 1 }));
+    setNote(ok ? undefined : text);
     if (ok || !marks) return next();
     // The line that was asked stays marked for a moment; that moment is part of the run.
     setShown(marks);
@@ -185,11 +187,9 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const status = (
     <section className="panel">
       <h2>{RUN_NAMES[runKey(run)]}</h2>
-      <p className="clock digits">{clockText(left)}</p>
-      <p className="digits muted">
-        {count.right} right · {count.wrong} wrong{gate ? ' · counts toward the gate' : ''}
-      </p>
-      <p className={last ? (last.ok ? 'verdict-right' : 'verdict-wrong') : 'muted'}>{last ? last.text : 'Answer as fast as you can be sure.'}</p>
+      {seconds !== undefined && (left > 0 ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up: this one is the last.</p>)}
+      {gate && <p className="muted small">Counts toward the gate.</p>}
+      {note && <p className="verdict-wrong">{note}</p>}
     </section>
   );
 
@@ -197,21 +197,20 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
     const marks = shown ?? new Map<Key, string>(squares.map((square) => [makeSquare(square), 'picked']));
     const { line } = item;
     return (
-      <div className="stage">
-        <div className="stage-board">
-          <Board fen={EMPTY_BOARD} orientation={run.side === 'black' ? 'black' : 'white'} coordinates={false} marks={marks} onSelect={tapLine} />
-        </div>
-        <aside className="stage-panel">
-          {head}
-          <section className="panel">
+      <Stage
+        board={<Board fen={EMPTY_BOARD} orientation={run.side === 'black' ? 'black' : 'white'} coordinates={false} marks={marks} onSelect={tapLine} />}
+        head={head}
+        prompt={
+          <>
             <p className="asked">
               {makeSquare(line.squares[0]!)} to {makeSquare(line.squares.at(-1)!)}
             </p>
             <p className="muted">Tap its squares in order.</p>
-          </section>
-          {status}
-        </aside>
-      </div>
+          </>
+        }
+      >
+        {status}
+      </Stage>
     );
   }
 

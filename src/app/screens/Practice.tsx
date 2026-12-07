@@ -20,6 +20,7 @@ import type { Training, VisionFields } from '../../core/training/training.ts';
 import { BlockClock } from '../blocks/clock.ts';
 import type { EndedBy } from '../blocks/clock.ts';
 import { BlockHead, BlockWait, useRunner } from '../blocks/runner.tsx';
+import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Next } from '../blocks/runner.tsx';
 import { CalcDrill } from '../drills/CalcDrill.tsx';
 import { EndingDrill } from '../drills/EndingDrill.tsx';
@@ -27,14 +28,14 @@ import { ItemRun } from '../drills/ItemRun.tsx';
 import { KnightDrill } from '../drills/KnightDrill.tsx';
 import { LineDrill } from '../drills/LineDrill.tsx';
 import { SquareRun } from '../drills/SquareRun.tsx';
-import { clockText, seconds as secondsText } from '../drills/shared.tsx';
+import { Stage, clockText, seconds as secondsText } from '../drills/shared.tsx';
 import { engine } from '../engine/stockfish.ts';
 import { keepScreenOn, setSessionOpen } from '../session/sitting.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 
 /** What a practice run is limited by. */
-type Limit = { by: 'minutes'; value: number } | { by: 'count'; value: number };
+type Limit = { by: 'minutes'; value: number } | { by: 'count'; value: number } | { by: 'none' };
 
 interface Choice {
   tile: PracticeTile;
@@ -58,13 +59,12 @@ interface Summary {
 const GROUPS: TileGroup[] = ['Vision', 'Knight routes', 'Patterns', 'Calculation', 'Endings'];
 const MINUTES = { vision: [1, 2, 5, 10], other: [5, 10, 15, 30] };
 const COUNTS = [5, 10, 20, 30];
+/** Worth saying about how a run ended: only what the choice of limit does not already tell. */
 const ENDED: Record<string, string> = {
-  time: 'The time was up.',
-  count: 'The number was reached.',
   empty: 'Every position the routine has shown you from this choice came once.',
-  stopped: 'Stopped.',
-  skipped: 'Stopped.',
 };
+/** The Vision runs that are answered on a board. */
+const BOARD_RUNS = ['find', 'name', 'diagonals', 'ranks'];
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 const isSquares = (run: VisionRun): run is SquaresRun => (SQUARE_DRILLS as readonly string[]).includes(run.drill);
@@ -118,17 +118,15 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
 
   if (summary) {
     const answers = summary.results.reduce((sum, [, n]) => sum + n, 0);
-    return (
-      <div className="page">
-        <h1>Practice</h1>
+    const { tile: done } = summary.choice;
+    const said = [ENDED[summary.by], summary.note].filter((part) => part !== undefined).join(' ');
+    const result = (
         <section className="panel">
-          <h2>{summary.choice.tile.name}</h2>
+          <h2>{done.name}</h2>
           <p className="prompt">
             {plural(answers, 'answer')} in {clockText(summary.seconds)}
           </p>
-          <p className="muted">
-            {ENDED[summary.by] ?? 'Over.'} {summary.note}
-          </p>
+          {said !== '' && <p className="muted">{said}</p>}
           {answers > 0 && (
             <dl className="facts">
               {summary.results.map(([name, n]) => (
@@ -137,7 +135,6 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
               {summary.times.length > 0 && <FactRow name="Median time" value={secondsText(median(summary.times))} />}
             </dl>
           )}
-          <p className="muted small">Nothing of this was recorded, and this summary is gone when you leave it.</p>
           <div className="actions">
             <button type="button" onClick={() => start(summary.choice)}>
               Again
@@ -147,6 +144,21 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
             </button>
           </div>
         </section>
+    );
+    // A drill with a board keeps its screen: the result takes the place of the prompt, beside the board.
+    const boarded = done.kind === 'vision' ? BOARD_RUNS.includes(done.run!.drill) : true;
+    if (boarded) {
+      const bare = done.kind === 'vision' || done.kind === 'knight';
+      return (
+        <Stage result board={<Board fen={EMPTY_BOARD} orientation={done.run?.side === 'black' ? 'black' : 'white'} coordinates={!bare} />} head={<h1 className="stage-title">Practice</h1>}>
+          {result}
+        </Stage>
+      );
+    }
+    return (
+      <div className="page">
+        <h1>Practice</h1>
+        {result}
       </div>
     );
   }
@@ -156,7 +168,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const minuteChoices = isVision ? MINUTES.vision : MINUTES.other;
   const chosenMinutes = minutes !== undefined && minuteChoices.includes(minutes) ? minutes : isVision ? routine.vision.run_minutes.quick : minuteChoices[1]!;
   // A timed Vision run has no count: its answers take a second or two each.
-  const limit: Limit = isVision || by === 'minutes' ? { by: 'minutes', value: chosenMinutes } : { by: 'count', value: count };
+  const limit: Limit = by === 'none' ? { by: 'none' } : isVision || by === 'minutes' ? { by: 'minutes', value: chosenMinutes } : { by: 'count', value: count };
   const sources = tile ? (tile.sources.find((item) => item.key === source) ? tile.sources.filter((item) => item.key === source) : tile.sources) : [];
   const positions = sources.reduce((sum, item) => sum + item.ids.length, 0);
 
@@ -214,17 +226,38 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
                     <button type="button" role="radio" aria-checked={by === 'count'} className={by === 'count' ? 'chosen' : 'quiet'} onClick={() => setBy('count')}>
                       By number
                     </button>
+                    <button type="button" role="radio" aria-checked={by === 'none'} className={by === 'none' ? 'chosen' : 'quiet'} onClick={() => setBy('none')}>
+                      No limit
+                    </button>
                   </div>
                 )}
-                {limit.by === 'minutes' ? (
+                {isVision || limit.by === 'minutes' ? (
                   <div className="choices" role="radiogroup" aria-label="Minutes">
-                    {minuteChoices.map((value) => (
-                      <button type="button" key={value} role="radio" aria-checked={value === chosenMinutes} className={value === chosenMinutes ? 'chosen' : 'quiet'} onClick={() => setMinutes(value)}>
-                        {value} min
+                    {minuteChoices.map((value) => {
+                      const chosen = limit.by === 'minutes' && value === chosenMinutes;
+                      return (
+                        <button
+                          type="button"
+                          key={value}
+                          role="radio"
+                          aria-checked={chosen}
+                          className={chosen ? 'chosen' : 'quiet'}
+                          onClick={() => {
+                            setMinutes(value);
+                            if (by === 'none') setBy('minutes');
+                          }}
+                        >
+                          {value} min
+                        </button>
+                      );
+                    })}
+                    {isVision && (
+                      <button type="button" role="radio" aria-checked={by === 'none'} className={by === 'none' ? 'chosen' : 'quiet'} onClick={() => setBy('none')}>
+                        No limit
                       </button>
-                    ))}
+                    )}
                   </div>
-                ) : (
+                ) : limit.by === 'none' ? null : (
                   <div className="choices" role="radiogroup" aria-label={tile.kind === 'knight' ? 'Routes' : 'Positions'}>
                     {COUNTS.map((value) => (
                       <button type="button" key={value} role="radio" aria-checked={value === count} className={value === count ? 'chosen' : 'quiet'} onClick={() => setCount(value)}>
@@ -305,6 +338,7 @@ function PracticeRun({ training, tablebase, choice, onEnd }: RunProps) {
   return <PositionPractice training={training} tablebase={tablebase} choice={choice} onEnd={onEnd} />;
 }
 
+/** The seconds a run may take; none when it is limited by a number, or not at all. */
 const limitSeconds = (limit: Limit): number | undefined => (limit.by === 'minutes' ? limit.value * 60 : undefined);
 
 function StopButton({ onStop }: { onStop: () => void }) {
@@ -318,7 +352,8 @@ function StopButton({ onStop }: { onStop: () => void }) {
 function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>) {
   const routine = training.config!.routine;
   const run = choice.tile.run!;
-  const total = limitSeconds(choice.limit) ?? routine.vision.run_minutes.quick * 60;
+  // Without a limit the run goes on until it is stopped.
+  const total = limitSeconds(choice.limit);
   const clock = useMemo(() => new BlockClock(total), [total]);
   const tally = useRef(new Tally(['Right', 'Wrong']));
   useEffect(() => {
@@ -328,7 +363,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
 
   const end = (by: EndedBy) => {
     clock.stop();
-    onEnd({ choice, by, seconds: Math.min(total, clock.usedSeconds()), results: tally.current.results(), times: tally.current.times });
+    onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times });
   };
   const count = (answer: VisionFields) => tally.current.add(answer.ok === '1' ? 'Right' : 'Wrong', Number(answer.ms));
   const head = (
@@ -478,12 +513,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   }
   if (!runner.current) return <BlockWait head={head}><p className="muted">Getting the positions…</p></BlockWait>;
   const shown = runner.current.item;
-  const plain: ReactNode = (
-    <>
-      {head}
-      <p className="muted small drill-note">Practice: not recorded.</p>
-    </>
-  );
+  const plain: ReactNode = head;
   if (shown.type === 'ending') {
     return <EndingDrill key={runner.current.key} item={shown.item} tablebase={tablebase} rules={routine.endings} head={plain} onAnswer={(given) => count(given.result, given.ms)} onSkip={runner.advance} onNext={runner.advance} />;
   }

@@ -365,11 +365,27 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     );
 
   return (
-    <Stage board={board}>
-      {head}
+    <Stage
+      board={board}
+      head={head}
+      prompt={
+        phase === 'write' ? (
+          <p className="prompt">{material ? `${sideName(turn)} wins material in ${moves} moves` : `${sideName(turn)} mates in ${moves}`}</p>
+        ) : phase === 'checking' ? (
+          <p className="prompt">The engine is checking your lines…</p>
+        ) : phase === 'failed' ? (
+          <p className="prompt">No result</p>
+        ) : phase === 'solution' && result ? (
+          <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
+            {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Not known: missed' }[result]}
+          </p>
+        ) : (
+          <p className="prompt">{material ? 'Find the move now' : 'Find the mate now'}</p>
+        )
+      }
+    >
       {phase === 'write' && (
         <section className="panel">
-          <p className="prompt">{material ? `${sideName(turn)} wins material in ${moves} moves` : `${sideName(turn)} mates in ${moves}`}</p>
           <p className="muted small">The board is locked. Tap two squares to write a move; tap a line to change it.</p>
           <div className="plan">
             <span className="line-lead">your first move</span>
@@ -392,12 +408,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       )}
       {phase === 'checking' && (
         <section className="panel">
-          <p className="prompt">The engine is checking your lines…</p>
-          {progress && (
-            <p className="digits muted">
-              {progress.done} of {progress.of} replies
-            </p>
-          )}
+          <p className="digits muted">{progress ? `${progress.done} of ${progress.of} replies` : 'One moment…'}</p>
         </section>
       )}
       {phase === 'failed' && (
@@ -413,7 +424,6 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       )}
       {phase === 'find' && task && found && check && !check.missed && (
         <section className="panel">
-          <p className="prompt">{material ? 'Find the move now' : 'Find the mate now'}</p>
           <p>
             After <span className="moves">{task.path.join(' ')}</span>{' '}
             {material ? `nothing you wrote keeps the advantage. ${sideName(turn)} to move.` : `nothing you wrote mates. ${sideName(turn)} to move and mate in ${found.moves}.`}
@@ -426,9 +436,6 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       )}
       {phase === 'solution' && result && (
         <section className="panel">
-          <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
-            {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Not known: missed' }[result]}
-          </p>
           <p>{explain(result, check, moves, material !== undefined)}</p>
           <p className="moves solution">{solutionText(position)}</p>
           <p className="muted">{replay.done ? 'Played through.' : 'Play the full solution on the board.'}</p>

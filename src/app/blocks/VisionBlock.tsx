@@ -79,7 +79,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
 
   const done = runsDone().size;
   const total = plan.current?.length ?? 0;
-  const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} count={total > 0 ? `run ${Math.min(done + 1, total)} of ${total}` : undefined} controls={controls} />;
+  const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} count={total > 0 ? `run ${Math.min(done + 1, total)} of ${total}` : undefined} controls={controls} runs />;
 
   if (!runner.current || runner.loading) {
     const upcoming = plan.current?.[done]?.run;

@@ -10,6 +10,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { moveFromSquares } from '../../core/chess/position.ts';
 import { Board } from '../Board.tsx';
+import { DayPanel } from '../session/DayPanel.tsx';
 import type { DrawShape, Key } from '../Board.tsx';
 
 /** The two squares of a move, for the board's highlight. */
@@ -54,12 +55,24 @@ export function useKeys(handler: (key: string, event: KeyboardEvent) => void): v
   }, []);
 }
 
-/** A screen with the board and, beside or under it, what belongs to it. */
-export function Stage({ board, children }: { board: ReactNode; children: ReactNode }) {
+/**
+ * A screen with a board. What is read comes first: the head and a short prompt
+ * lead, then the board, then the buttons and whatever changes with the answer.
+ * A phone stacks the three; a wide screen puts lead and rest in a column on
+ * the left and the board on the right.
+ */
+export function Stage({ board, head, prompt, result = false, children }: { board: ReactNode; head?: ReactNode; prompt?: ReactNode; /** Shows a result, not a drill: a phone leaves the board out. */ result?: boolean; children?: ReactNode }) {
   return (
-    <div className="stage">
+    <div className={result ? 'stage result' : 'stage'}>
+      <div className="stage-lead">
+        {head}
+        {prompt && <section className="panel stage-prompt">{prompt}</section>}
+      </div>
       <div className="stage-board">{board}</div>
-      <aside className="stage-panel">{children}</aside>
+      <aside className="stage-tail">
+        {children}
+        <DayPanel />
+      </aside>
     </div>
   );
 }

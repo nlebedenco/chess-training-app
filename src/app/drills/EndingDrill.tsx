@@ -169,12 +169,18 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
   return (
     <Stage
       board={<PlayBoard pos={shown} orientation={winner} lastMove={line ? undefined : lastMove} canMove={!outcome && !busy && par !== undefined && !problem} onPlay={play} />}
+      head={head}
+      prompt={
+        outcome ? (
+          <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
+        ) : (
+          <p className="prompt">{sideName(winner)} to move and mate</p>
+        )
+      }
     >
-      {head}
       <section className="panel">
         {!outcome && (
           <>
-            <p className="prompt">{sideName(winner)} to move and mate</p>
             {par !== undefined && limits && (
               <p className="digits">
                 Move {moves + 1} · par {par} · Good up to {limits.good}, solved up to {limits.slower}
@@ -203,9 +209,6 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
         )}
         {outcome && (
           <>
-            <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>
-              {RESULT_NAMES[outcome.result]}
-            </p>
             <p className="digits">
               {outcome.result === 'unknown'
                 ? `Par is ${outcome.par} moves.`

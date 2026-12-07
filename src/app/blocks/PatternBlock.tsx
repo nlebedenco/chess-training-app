@@ -98,7 +98,9 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
     if (retry) return undefined;
     // In Mix, in reviews and in probes the theme is named only now.
     const theme = item.theme !== undefined && item.label === undefined ? ` Theme: ${themeName(item.theme)}.` : '';
-    return (given.answer === 'right' ? `Grade: ${GRADE_NAMES[grade as keyof typeof GRADE_NAMES]}.` : 'It comes back at the end of the block for one more try.') + theme;
+    // The second tries need time left: a position missed after the time ran out is the block's last.
+    const again = clock.expired() ? "The block's time is up, so it has no second try today." : 'It comes back at the end of the block for one more try.';
+    return (given.answer === 'right' ? `Grade: ${GRADE_NAMES[grade as keyof typeof GRADE_NAMES]}.` : again) + theme;
   };
 
   const done = run.current?.done ?? 0;
