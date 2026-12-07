@@ -18,6 +18,14 @@
   background-size: 25% 25%;
 }
 
+/* A piece is drawn a little smaller than its square and centred in it; Chessground's
+   own setting fills the square edge to edge. The whole square still takes the click. */
+.cg-wrap piece {
+  background-size: 88%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
 /* Merida pieces, as shipped by Lichess. */
 .cg-wrap piece.pawn.white { background-image: url('./assets/piece/merida/wP.svg'); }
 .cg-wrap piece.knight.white { background-image: url('./assets/piece/merida/wN.svg'); }
