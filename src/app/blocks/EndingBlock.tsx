@@ -84,7 +84,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
   if (offline) {
     return (
       <BlockWait head={head}>
-        <p>Endings are played against the tablebase, which needs a connection. There is none now.</p>
+        <p>Endings need an internet connection.</p>
         <div className="actions">
           <button type="button" onClick={() => setOffline(!navigator.onLine)}>
             Try again
