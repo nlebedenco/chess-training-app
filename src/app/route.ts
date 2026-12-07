@@ -3,11 +3,11 @@
 
 import { useEffect, useState } from 'react';
 
-export const DESTINATIONS = ['today', 'practice', 'progress', 'sets', 'settings'] as const;
+export const DESTINATIONS = ['routine', 'practice', 'progress', 'sets', 'settings'] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
 export const DESTINATION_NAMES: Record<Destination, string> = {
-  today: 'Today',
+  routine: 'Routine',
   practice: 'Practice',
   progress: 'Progress',
   sets: 'Sets',
@@ -16,7 +16,7 @@ export const DESTINATION_NAMES: Record<Destination, string> = {
 
 const fromHash = (hash: string): Destination => {
   const name = hash.replace(/^#\/?/, '');
-  return (DESTINATIONS as readonly string[]).includes(name) ? (name as Destination) : 'today';
+  return (DESTINATIONS as readonly string[]).includes(name) ? (name as Destination) : 'routine';
 };
 
 export const hrefOf = (destination: Destination): string => `#/${destination}`;

@@ -6,10 +6,10 @@ import { Practice } from './screens/Practice.tsx';
 import { Progress } from './screens/Progress.tsx';
 import { Sets } from './screens/Sets.tsx';
 import { Settings } from './screens/Settings.tsx';
-import { Today } from './screens/Today.tsx';
+import { Routine } from './screens/Routine.tsx';
 
 const SCREENS: Record<Destination, () => ReactNode> = {
-  today: Today,
+  routine: Routine,
   practice: Practice,
   progress: Progress,
   sets: Sets,

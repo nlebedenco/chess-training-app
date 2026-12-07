@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { Destination } from './route.ts';
 
 const PATHS: Record<Destination, ReactNode> = {
-  today: (
+  routine: (
     <>
       <rect x="4" y="5" width="16" height="15" rx="2" />
       <path d="M4 10h16M8 3v4M16 3v4" />

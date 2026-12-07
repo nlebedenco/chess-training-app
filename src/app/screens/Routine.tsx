@@ -17,10 +17,10 @@ interface Game {
 const newGame = (): Game => ({ pos: Chess.default(), moves: [], lastMove: undefined });
 
 /**
- * Today will run the day's session. Until sessions exist it shows a board on
+ * Routine will run the day's session. Until sessions exist it shows a board on
  * which both sides can be moved by the rules, which is what this version has.
  */
-export function Today() {
+export function Routine() {
   const [game, setGame] = useState(newGame);
   const [orientation, setOrientation] = useState<'white' | 'black'>('white');
   const { pos } = game;
@@ -52,7 +52,7 @@ export function Today() {
       </div>
       <aside className="stage-panel">
         <section className="panel">
-          <h1>Today</h1>
+          <h1>Routine</h1>
           <p className="muted">No session yet: this version has the board and the navigation. Sessions come once a data store can be connected.</p>
         </section>
         <section className="panel">

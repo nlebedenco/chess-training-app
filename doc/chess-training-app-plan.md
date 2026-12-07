@@ -471,7 +471,7 @@ The first start on a new device does not grow with the years either: it fetches 
 
 ## 5. Screens and layout
 
-Five destinations: **Today** (the session), **Practice**, **Progress** (the dashboard), **Sets** (the data sets), **Settings**.
+Five destinations: **Routine** (the session), **Practice**, **Progress** (the dashboard), **Sets** (the data sets), **Settings**.
 
 Phone, portrait: the board takes the full width; everything else is above or below it. While a drill runs, the tab bar gives way to the drill's own controls.
 
@@ -488,7 +488,7 @@ Phone, portrait: the board takes the full width; everything else is above or bel
 | due 12 · new 9 · retry 1       |  (keys for Name square, line editor for Calculation)
 | [ I don't know ]               |
 +--------------------------------+
-| Today  Practice  Progress Sets |  hidden while a drill runs
+| Routine Practice Progress Sets |  hidden while a drill runs
 +--------------------------------+
 ```
 
@@ -496,7 +496,7 @@ Tablet in landscape and PC: a narrow navigation rail on the left, the board as l
 
 ```
 +----+-------------------------------+--------------------------+
-| T  |                               | Today · session 14       |
+| R  |                               | Routine · session 14     |
 | P  |                               | Vision        10/10  ok  |
 | Pr |                               | Knight routes  5/5   ok  |
 | S  |        board                  | > Mates in 1   7/15      |
@@ -540,7 +540,7 @@ If the guess is already used by another device in the record, a number is added 
 - **Disconnect** in Settings forgets the token and removes the device's copy of the data. Anything not yet pushed is pushed first, or you are warned.
 - **Provider as a seam.** Everything the app needs from the data store is behind one small interface: list files with their fingerprints, fetch a file, and commit several files at once only if nothing changed in between. GitHub is its one implementation. Another provider can be added later if it offers the same three things to a browser page; nothing else in the app would change.
 
-## 6. The session (Today)
+## 6. The session (Routine)
 
 - **Start.** The screen shows what today is (standard or consolidation, session number, reviews due per block, whether any guard is active) and offers the day lengths from the config, 120 preselected. Blocks are scaled or dropped by the routine's rules for other lengths and short days.
 - **Running.** Blocks follow in order. Vision ends on time. Every other block ends at its time limit or its maximum number of positions, whichever comes first: the current item is finished and no new one starts. A block with nothing left ends early. Minutes freed by Mates in 1 and Tactics, including minutes left when they stop on their position count, move to Calculation up to the configured cap.
@@ -732,7 +732,7 @@ The code is split so that the routine's rules are plain TypeScript with no scree
 
 ### App updates and data format versions
 
-- **How an installed app updates.** At every start with a connection, the app asks GitHub Pages whether a newer version is published. If so, and no session is open, it loads the new version before showing Today. It never switches version in the middle of a session: an open session is finished on the version that started it, and the update is applied at the next start.
+- **How an installed app updates.** At every start with a connection, the app asks GitHub Pages whether a newer version is published. If so, and no session is open, it loads the new version before showing Routine. It never switches version in the middle of a session: an open session is finished on the version that started it, and the update is applied at the next start.
 - **Which version did what.** Settings shows the app's version. Each line of the session record carries the version that wrote it.
 - **The data store has a format number,** in `config/profile.yaml`. It changes only when the layout or the columns of the record, the checkpoint or the config change in a way an older app could not read.
 - **App older than the data:** it refuses to read or write, says that an update is needed, and updates itself as above. This arises only when a device has been offline since the format changed.
