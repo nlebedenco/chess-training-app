@@ -157,10 +157,8 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
       return;
     }
     const letter = pressed.toLowerCase();
-    if (run.drill === 'colors') {
-      if (letter === 'l') answer('light');
-      else if (letter === 'd') answer('dark');
-    } else if (run.drill === 'name') {
+    // Only Name square is answered with keys.
+    if (run.drill === 'name') {
       if (FILES.includes(letter)) setFile(letter);
       else if (RANKS.includes(letter) && file) answer(file + letter);
       else if (letter === 'backspace') setFile(undefined);
@@ -197,10 +195,10 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
             <p className="asked">{name}</p>
             <div className="answers two">
               <button type="button" className="answer-light" onClick={() => answer('light')}>
-                Light <kbd>L</kbd>
+                Light
               </button>
               <button type="button" className="answer-dark" onClick={() => answer('dark')}>
-                Dark <kbd>D</kbd>
+                Dark
               </button>
             </div>
           </>
