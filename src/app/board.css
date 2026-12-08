@@ -1,6 +1,8 @@
-/* The board: Chessground's brown squares, the Merida pieces, coordinates inside the edge. */
+/* The board: Chessground's brown squares in a darker frame that holds the coordinates, and the Merida pieces. */
 
 .board {
+  /* How wide the frame is, on every side. */
+  --frame: clamp(13px, 2.4vmin, 22px);
   position: relative;
   width: 100%;
   aspect-ratio: 1;
@@ -8,7 +10,15 @@
 
 .board .cg-wrap {
   position: absolute;
-  inset: 0;
+  inset: var(--frame);
+}
+
+/* The frame is drawn around the squares themselves, not behind them: Chessground makes
+   the squares a few pixels smaller than the room they are given, and the frame has to
+   fit them. It is there whether the coordinates are shown or not, so that the board is
+   the same size in every drill. */
+.board cg-container {
+  box-shadow: 0 0 0 var(--frame) var(--board-frame);
 }
 
 /* The squares in the app's two browns. One tile is two squares by two, with the light square top left. */
@@ -40,10 +50,10 @@
 .cg-wrap piece.queen.black { background-image: url('./assets/piece/merida/bQ.svg'); }
 .cg-wrap piece.king.black { background-image: url('./assets/piece/merida/bK.svg'); }
 
-/* Coordinates: rank numbers down the left edge, file letters along the bottom. */
+/* Coordinates, in the frame: rank numbers down the left side, file letters along the bottom. */
 .cg-wrap coords {
   font-family: inherit;
-  font-size: clamp(9px, 1.5vmin, 13px);
+  font-size: clamp(10px, 1.5vmin, 13px);
   font-weight: 700;
   line-height: 1;
   opacity: 1;
@@ -51,42 +61,26 @@
 
 .cg-wrap coords.ranks {
   top: 0;
-  left: 0;
-  width: auto;
+  left: calc(-1 * var(--frame));
+  width: var(--frame);
   height: 100%;
 }
 
-.cg-wrap coords.ranks coord {
-  flex: 1 1 0;
-  padding: 3px 0 0 3px;
-  transform: none;
-}
-
 .cg-wrap coords.files {
-  bottom: 0;
+  bottom: calc(-1 * var(--frame));
   left: 0;
   width: 100%;
-  height: auto;
-  text-align: right;
+  height: var(--frame);
   text-transform: none;
 }
 
-.cg-wrap coords.files coord {
+/* Each one sits in the middle of the frame, beside its rank or under its file.
+   The selector is this long so that it wins over Chessground's own colors and places. */
+.board .cg-wrap coords coord:nth-child(n) {
   flex: 1 1 0;
-  padding: 0 3px 2px 0;
-}
-
-/* Each coordinate takes the color of the other squares: light on a dark square,
-   dark on a light one. With White at the bottom, a1 is dark, so the odd ranks
-   (down the a-file) and the odd files (along the first rank) sit on dark squares;
-   with Black at the bottom it is the other way round.
-   The selectors carry .board so that they win over Chessground's own colors. */
-.board .cg-wrap.orientation-white coords coord:nth-child(odd),
-.board .cg-wrap.orientation-black coords coord:nth-child(even) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: none;
   color: var(--board-light);
-}
-
-.board .cg-wrap.orientation-white coords coord:nth-child(even),
-.board .cg-wrap.orientation-black coords coord:nth-child(odd) {
-  color: var(--board-dark);
 }

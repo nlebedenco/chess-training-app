@@ -24,6 +24,7 @@
   --slow: #f0842c;
   --board-light: #f0d9b5;
   --board-dark: #b58863;
+  --board-frame: #6d4c33; /* the frame around the squares, where the coordinates are */
 
   --rail: 76px;
   --side: 340px;

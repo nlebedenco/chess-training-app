@@ -740,7 +740,7 @@ A tile opens the drill's own screen, which holds its options and Start: a count 
 ## 10. Look
 
 - Dark interface in the manner of chess.com: charcoal page, slightly lighter panels, little chrome, the board as the largest thing on screen.
-- Brown board (light `#f0d9b5`, dark `#b58863`) with the Merida pieces as vector images. The Merida set shipped by Lichess is licensed GPL v2 or later, so it can be bundled.
+- Brown board (light `#f0d9b5`, dark `#b58863`) in a darker frame (`#6d4c33`) with the Merida pieces as vector images. The coordinates are in the frame, rank numbers on the left and file letters at the bottom, so no piece covers them; the frame stays when they are hidden, so the board is one size in every drill. The Merida set shipped by Lichess is licensed GPL v2 or later, so it can be bundled.
 - An amber accent for actions instead of chess.com's green; green and red are kept for right and wrong.
 - System font for text, fixed-width digits for clocks.
 - Move, capture, right and wrong sounds, switchable.

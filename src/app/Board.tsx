@@ -1,5 +1,5 @@
 // The board: Lichess's Chessground, shown in the app's colors with the Merida
-// pieces. Every drill that shows a position uses this component.
+// pieces, in a frame that holds the coordinates. Every drill that shows a position uses this component.
 
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
@@ -106,7 +106,9 @@ export function Board({
     // A mouse press counts at once; a finger counts when it is lifted where it came down, so that it can still scroll.
     let down: { id: number; x: number; y: number } | undefined;
     const tap = (x: number, y: number) => {
-      const square = squareAt(wrap.getBoundingClientRect(), x, y, facing.current);
+      // Measured on the squares themselves: the frame around them is not part of the board.
+      const squares = wrap.querySelector('cg-board') ?? wrap;
+      const square = squareAt(squares.getBoundingClientRect(), x, y, facing.current);
       if (square) selected.current?.(square);
     };
     const pressed = (event: PointerEvent) => {
