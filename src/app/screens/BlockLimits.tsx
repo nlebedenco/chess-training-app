@@ -120,7 +120,7 @@ export function BlockLimits() {
                 </td>
                 <td>
                   {TIME_ONLY.has(entry.block) ? (
-                    <span className="muted">–</span>
+                    <span className="muted none">–</span>
                   ) : (
                     <input
                       type="number"

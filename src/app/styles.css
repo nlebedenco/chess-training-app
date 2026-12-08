@@ -1038,6 +1038,13 @@ button.tiny {
   max-width: 5.5em;
 }
 
+/* The dash of a block without a positions limit stands in the middle of where the field would be. */
+.limits .none {
+  display: block;
+  max-width: 5.5em;
+  text-align: center;
+}
+
 .limits,
 .day-table {
   table-layout: fixed;
@@ -1047,13 +1054,23 @@ button.tiny {
   width: 46%;
 }
 
-/* The day's table has to fit a phone: its "Positions" heading is the widest word of the three. */
+/* The day's table has to fit a phone: each column is as wide as its heading needs, "Positions" the widest
+   of them, and "Due", the shortest, takes the least. */
 .day-table th:first-child {
-  width: 38%;
+  width: 37%;
+}
+
+.day-table:not(.figures) th:nth-child(2) {
+  width: 23%;
 }
 
 .day-table th:nth-child(3) {
-  width: 26%;
+  width: 27%;
+}
+
+.day-table:not(.figures) th:nth-child(4) {
+  width: 13%;
+  padding-right: 0;
 }
 
 /* Where the routine stands: a name, then its lines. */
