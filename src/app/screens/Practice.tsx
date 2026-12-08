@@ -407,15 +407,17 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
     onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times });
   };
   const count = (answer: VisionFields) => tally.current.add(answer.ok === '1' ? 'Right' : 'Wrong', Number(answer.ms));
-  /** The line above a run: its name with the side, the time beside "Not recorded", and Next when it is over. */
-  const runHead = ({ title, time, next }: RunHead) => (
+  /**
+   * The line above a run: its name with the side, and the time beside "Not recorded". It has no Next: a run's Next
+   * comes only when the run is over, and would lead where the back arrow leads.
+   */
+  const runHead = ({ title, time }: RunHead) => (
     <section className="panel block-head">
       <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>{title}</h2>
         <p className="muted small digits">Not recorded{time !== undefined && ` · ${time}`}</p>
       </div>
-      {next && <div className="block-controls">{next}</div>}
     </section>
   );
   const targetMs = targetSeconds(run.drill, routine, askedStep(training.state, runKey(run), routine)) * 1000;
@@ -461,6 +463,10 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
     return { item: randomRoute(training.random, hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1) };
   };
   const runner = useRunner<Route>({ clock, paused: false, next, onEnd: end });
+  /** The route that has its answer. */
+  const answered = useRef<number>(undefined);
+  // Once the last route has its answer, Next would only end the run, which the back arrow does: it is left out.
+  const over = () => answered.current === runner.current?.key && (clock.expired() || (limit.by === 'count' && tally.current.answers >= limit.value));
   // The routes done are not shown: they only take the eye off the board. A run limited by time shows its countdown.
   const head = (next?: ReactNode) => (
     <section className="panel block-head">
@@ -475,16 +481,18 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
           <p className="muted small digits">Not recorded</p>
         )}
       </div>
-      {next && <div className="block-controls">{next}</div>}
+      {next && !over() && <div className="block-controls">{next}</div>}
     </section>
   );
   if (!runner.current) return <BlockWait head={head()}><p className="muted">One moment…</p></BlockWait>;
+  const { key } = runner.current;
   return (
     <KnightDrill
-      key={runner.current.key}
+      key={key}
       route={runner.current.item}
       head={head}
       onAnswer={(given) => {
+        answered.current = key;
         runner.answered();
         tally.current.add(given.ok ? 'Shortest' : 'Missed', given.ms);
       }}
@@ -583,6 +591,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       {controls && <div className="block-controls">{controls}</div>}
     </section>
   );
+  // Once the last position has its answer, Next would only end the run, which the back arrow does: it is left out.
+  const over = clock.expired() || (limit.by === 'count' && done >= limit.value);
   /** The line above a set position, with Next at its right end once the position has its answer. */
   const blockHead = (next?: ReactNode) => (
     <BlockHead
@@ -590,7 +600,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       clock={clock}
       count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`}
       back={<StopArrow onStop={() => end('stopped')} />}
-      next={next}
+      next={over ? undefined : next}
     />
   );
   const head = tile.ending ? positionHead(clockText(choice.positionSeconds ?? 0)) : blockHead();

@@ -488,7 +488,7 @@ The first start on a new device does not grow with the years either: it fetches 
 
 Five destinations: **Routine** (the session), **Practice**, **Progress** (the dashboard), **Sets** (the data sets), **Settings**.
 
-**Reading order.** A screen is read from the top left to the bottom right, so what is read comes first and the board after it: text to the left of the board on a wide screen, above it on a phone. Buttons sit on the left or at the bottom. **Next** is the exception: where a screen has one, it is at the top right, the last button of the line above the drill, so it is in the same place in every drill. The position viewer of Sets keeps its pair, Previous and Next, together. Every screen with a board follows this: the drills, Practice and the position viewer of Sets.
+**Reading order.** A screen is read from the top left to the bottom right, so what is read comes first and the board after it: text to the left of the board on a wide screen, above it on a phone. Buttons sit on the left or at the bottom. **Next** is the exception: where a screen has one, it is at the top right, the last button of the line above the drill, so it is in the same place in every drill. In Practice it is left out where it would only end the run (the time is up, or the last position of the count has its answer): the back arrow, at the top left, leads to the same screen. The position viewer of Sets keeps its pair, Previous and Next, together. Every screen with a board follows this: the drills, Practice and the position viewer of Sets.
 
 Phone, portrait: a short reading area on top (the block's line and what is asked), the board at full width under it, then the answer area and the buttons. While a drill runs, the tab bar gives way to the drill's own controls.
 
