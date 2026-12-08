@@ -439,6 +439,11 @@ select {
   min-width: 0;
 }
 
+/* A token is shown in a font that tells O from 0, and I from l and 1. */
+input.token {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
 input[type='checkbox'] {
   width: 18px;
   height: 18px;

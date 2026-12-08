@@ -3,7 +3,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { checkStore, labelProblem } from '../../core/store/connect.ts';
+import { checkStore, cleanToken, labelProblem } from '../../core/store/connect.ts';
 import { DataStore } from '../../core/store/dataStore.ts';
 import type { StoreState } from '../../core/store/dataStore.ts';
 import { isStoreError } from '../../core/store/provider.ts';
@@ -123,7 +123,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       settings,
 
       async connect(connection) {
-        const details = { ...connection, repository: connection.repository.trim(), token: connection.token.trim(), label: connection.label.trim() };
+        const details = { ...connection, repository: connection.repository.trim(), token: cleanToken(connection.token), label: connection.label.trim() };
         try {
           const problem = await checkStore(await providerFor(details));
           if (problem) return problem;
@@ -148,7 +148,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       async replaceToken(token) {
         const now = current.current;
         if (!now) return 'No data store is connected.';
-        const connection = { ...now.connection, token: token.trim() };
+        const connection = { ...now.connection, token: cleanToken(token) };
         const problem = await checkStore(await providerFor(connection));
         if (problem) return problem;
         now.device.close();

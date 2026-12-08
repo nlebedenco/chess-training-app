@@ -53,11 +53,14 @@ export type StoreErrorKind =
 
 export class StoreError extends Error {
   readonly kind: StoreErrorKind;
+  /** What the person can do about it, in a sentence for the screen, where the provider can tell. */
+  readonly hint: string | undefined;
 
-  constructor(kind: StoreErrorKind, message: string) {
+  constructor(kind: StoreErrorKind, message: string, hint?: string) {
     super(message);
     this.name = 'StoreError';
     this.kind = kind;
+    this.hint = hint;
   }
 }
 
