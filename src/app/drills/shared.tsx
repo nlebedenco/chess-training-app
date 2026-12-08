@@ -61,14 +61,36 @@ export function useKeys(handler: (key: string, event: KeyboardEvent) => void): v
  * A phone stacks the three; a wide screen puts lead and rest in a column on
  * the left and the board on the right.
  */
-export function Stage({ board, head, prompt, result = false, children }: { board: ReactNode; head?: ReactNode; prompt?: ReactNode; /** Shows a result, not a drill: a phone leaves the board out. */ result?: boolean; children?: ReactNode }) {
+export function Stage({
+  board,
+  under,
+  head,
+  prompt,
+  result = false,
+  children,
+}: {
+  board: ReactNode;
+  /**
+   * What sits right below the board: the buttons that step through the moves. A drill that can have them passes
+   * `null` while it has none, so that on a wide screen the board keeps its size when they come.
+   */
+  under?: ReactNode;
+  head?: ReactNode;
+  prompt?: ReactNode;
+  /** Shows a result, not a drill: a phone leaves the board out. */
+  result?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <div className={result ? 'stage result' : 'stage'}>
+    <div className={`stage${result ? ' result' : ''}${under !== undefined ? ' with-under' : ''}`}>
       <div className="stage-lead">
         {head}
         {prompt && <section className="panel stage-prompt">{prompt}</section>}
       </div>
-      <div className="stage-board">{board}</div>
+      <div className="stage-board">
+        {board}
+        {under !== undefined && <div className="stage-under">{under}</div>}
+      </div>
       <aside className="stage-tail">
         {children}
         <DayPanel />
@@ -77,10 +99,10 @@ export function Stage({ board, head, prompt, result = false, children }: { board
   );
 }
 
-/** The four buttons that step through a line of moves: to its start, a move back, a move forward, to its end. */
+/** The four buttons that step through a line of moves: to its start, a move back, a move forward, to its end. They go right below the board. */
 export function Navigator({ atStart, atEnd, disabled = false, onStart, onBack, onForward, onEnd }: { atStart: boolean; atEnd: boolean; disabled?: boolean; onStart: () => void; onBack: () => void; onForward: () => void; onEnd: () => void }) {
   return (
-    <div className="actions navigator">
+    <div className="navigator">
       <button type="button" className="quiet" aria-label="To the start" onClick={onStart} disabled={disabled || atStart}>
         |&lt;
       </button>

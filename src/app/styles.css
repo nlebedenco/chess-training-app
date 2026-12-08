@@ -241,6 +241,15 @@ button.plus {
   flex: 1;
 }
 
+/* Right below the board: the buttons that step through the moves. */
+.stage-under {
+  padding: 8px var(--gap) 0;
+}
+
+.stage-under:empty {
+  display: none;
+}
+
 /* The one line that says what is asked. */
 .stage-prompt {
   padding-block: 10px;
@@ -569,7 +578,7 @@ input[type='checkbox'] {
 
   .stage {
     display: grid;
-    grid-template-columns: minmax(var(--side), 460px) min(100dvh - 2 * var(--gap), 100vw - var(--rail) - var(--side) - 3 * var(--gap));
+    grid-template-columns: minmax(var(--side), 460px) min(100dvh - 2 * var(--gap) - var(--under, 0px), 100vw - var(--rail) - var(--side) - 3 * var(--gap));
     grid-template-rows: auto 1fr;
     grid-template-areas: 'lead board' 'tail board';
     align-items: start;
@@ -592,6 +601,18 @@ input[type='checkbox'] {
     grid-area: board;
     width: 100%;
     margin: 0;
+  }
+
+  /* The room under the board is kept from the start, so that the board keeps its size when the buttons come. */
+  .stage.with-under {
+    --under: 50px;
+  }
+
+  .stage-under,
+  .stage-under:empty {
+    display: block;
+    height: var(--under);
+    padding-inline: 0;
   }
 }
 
@@ -670,9 +691,16 @@ input[type='checkbox'] {
   font-size: 1.05rem;
 }
 
-/* The buttons that step through a line of moves. */
+/* The buttons that step through a line of moves: a row as wide as the board on a phone, in its middle on a wide one. */
+.navigator {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
 .navigator button {
-  min-width: 46px;
+  flex: 1;
+  max-width: 96px;
   padding-inline: 10px;
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 }

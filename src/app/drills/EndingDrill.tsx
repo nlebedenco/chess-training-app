@@ -173,6 +173,11 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
   return (
     <Stage
       board={<PlayBoard pos={shown} orientation={winner} lastMove={line ? undefined : lastMove} canMove={!outcome && !busy && par !== undefined && !problem} onPlay={play} />}
+      under={
+        outcome && line ? (
+          <Navigator atStart={line.at === 0} atEnd={line.at === line.positions.length - 1} onStart={() => step(-Infinity)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={() => step(Infinity)} />
+        ) : null
+      }
       head={head}
       prompt={
         outcome ? (
@@ -209,12 +214,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
         {outcome && (
           <>
             <p className="digits">{tryText({ ...outcome, shortest: outcome.par })}</p>
-            {line && (
-              <>
-                <p className="moves solution">{written(line.text)}</p>
-                <Navigator atStart={line.at === 0} atEnd={line.at === line.positions.length - 1} onStart={() => step(-Infinity)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={() => step(Infinity)} />
-              </>
-            )}
+            {line && <p className="moves solution">{written(line.text)}</p>}
             {problem && <p className="problem">{problem}</p>}
             <div className="actions">
               <button type="button" onClick={onNext} disabled={busy}>

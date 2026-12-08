@@ -302,6 +302,11 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
           onPlay={move}
         />
       }
+      under={
+        tokens.length > 0 ? (
+          <Navigator atStart={node.parent === undefined} atEnd={node.next === undefined} disabled={busy} onStart={() => go(0)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={toEnd} />
+        ) : null
+      }
       head={head?.(limited ? `${clockText(limitSeconds - spent() / 1000)} left` : clockText(Math.floor(spent() / 1000)))}
       prompt={
         outcome ? (
@@ -329,20 +334,17 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
           </div>
         )}
         {tokens.length > 0 && (
-          <>
-            <p className="moves solution lines">
-              {tokens.map((token, index) =>
-                token.node === undefined ? (
-                  <span key={index}>{token.text}</span>
-                ) : (
-                  <button type="button" key={index} className={token.node === now.at ? 'chosen' : undefined} aria-current={token.node === now.at} onClick={() => go(token.node!)}>
-                    {written(token.text)}
-                  </button>
-                ),
-              )}
-            </p>
-            <Navigator atStart={node.parent === undefined} atEnd={node.next === undefined} disabled={busy} onStart={() => go(0)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={toEnd} />
-          </>
+          <p className="moves solution lines">
+            {tokens.map((token, index) =>
+              token.node === undefined ? (
+                <span key={index}>{token.text}</span>
+              ) : (
+                <button type="button" key={index} className={token.node === now.at ? 'chosen' : undefined} aria-current={token.node === now.at} onClick={() => go(token.node!)}>
+                  {written(token.text)}
+                </button>
+              ),
+            )}
+          </p>
         )}
         {/* A new position is offered once the try is over, or where the position cannot be played at all. */}
         <div className="actions">
