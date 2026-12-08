@@ -67,11 +67,7 @@ export function Connect() {
             </label>
             <label>
               <span>Token</span>
-              <input type="password" value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" spellCheck={false} />
-              <small className="muted">
-                A fine-grained personal access token limited to that one repository, with the single permission &quot;Contents: read and write&quot;. It is
-                kept in this browser and sent only to GitHub.
-              </small>
+              <input value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
             </label>
           </>
         )}
@@ -119,7 +115,7 @@ export function NewToken() {
       <form className="panel form" onSubmit={(event) => void submit(event)}>
         <label>
           <span>Token</span>
-          <input type="password" value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" spellCheck={false} />
+          <input value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </label>
         {problem && (
           <p className="problem" role="alert">
