@@ -104,8 +104,8 @@ export function Ratings({ training, onClose }: { training: Training; onClose: ()
           <ul className="ratings">
             <li>
               <Fields typed={added} name="New entry" onChange={(typed) => (setAdded(typed), setProblem(undefined))} />
-              <button type="button" onClick={add}>
-                Add
+              <button type="button" className="rating-add" aria-label="Add" title="Add" onClick={add}>
+                +
               </button>
             </li>
             {entries.map((entry, at) =>

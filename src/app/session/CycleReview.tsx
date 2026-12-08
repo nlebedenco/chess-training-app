@@ -32,7 +32,7 @@ export function CycleReview({ training, day }: { training: Training; day: string
         </dd>
         <dt>Mixed test</dt>
         <dd className="digits">
-          {review.test.items === 0 ? 'not taken yet' : `${percent(review.test.right / review.test.items)} (${review.test.right} of ${review.test.items}) over the last ${review.test.cycles} ${review.test.cycles === 1 ? 'cycle' : 'cycles'}`}
+          {review.test.items === 0 ? <span className="muted">Not taken yet</span> : `${percent(review.test.right / review.test.items)} (${review.test.right} of ${review.test.items}) over the last ${review.test.cycles} ${review.test.cycles === 1 ? 'cycle' : 'cycles'}`}
         </dd>
       </dl>
     </section>

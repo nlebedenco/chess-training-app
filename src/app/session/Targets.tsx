@@ -19,7 +19,7 @@ const days = (count: number): string => `${count} ${count === 1 ? 'day' : 'days'
 
 const PHASES: Record<ThemeState['phase'], string> = { learn: 'Learn', refresh: 'refresher', mix: 'Mix', maintain: 'Maintain' };
 export const CALC_NAMES: Record<string, string> = { mate2: 'mate in 2', mate3: 'mate in 3', 'mate2-blindfold': 'mate in 2, blindfold', 'mate3-blindfold': 'mate in 3, blindfold' };
-const SIDES: Record<string, string> = { white: 'White’s side', black: 'Black’s side' };
+const SIDES: Record<string, string> = { white: 'White', black: 'Black' };
 
 const endingName = (name: string): string => themeName(name.replaceAll('-', ' '));
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -59,7 +59,7 @@ export function Targets({ training }: { training: Training }) {
       const asked = askedStep(state, key, routine);
       const count = `${back.length} of ${days(routine.vision.slipped_pass_days)}`;
       // A drill is back either for a tighter time than it has met, or because it missed the one it holds.
-      return asked > met ? `back for ${gateOf(key, routine, asked)!.averageSeconds} s: ${count}` : `back after a missed check: ${count}`;
+      return asked > met ? `back for ${gateOf(key, routine, asked)!.averageSeconds} s, ${count}` : `back after a missed check, ${count}`;
     }
     if (hasPassed(state, key, routine)) return stepped ? `passed at ${gateOf(key, routine, stepOf(state, key, routine))!.averageSeconds} s` : 'passed';
     return `${Math.min(daysPassed(state, key, routine).length, gate.days)} of ${days(gate.days)}`;
@@ -68,7 +68,7 @@ export function Targets({ training }: { training: Training }) {
   const visionRows: [string, ReactNode][] = [...byDrill].map(([drill, runs]) => {
     const unpassed = runs.some((run) => !hasPassed(state, runKey(run), routine));
     const back = runs.some((run) => hasSlipped(state, runKey(run), routine));
-    const parts = runs.map((run) => (run.side === '' ? standing(run) : `${SIDES[run.side]} ${standing(run)}`));
+    const parts = runs.map((run) => (run.side === '' ? standing(run) : `${SIDES[run.side]}: ${standing(run)}`));
     if (drill === 'reach') parts.push(`${reachPieces(state, routine)} of ${routine.vision.reach.pieces.max} pieces`);
     const first = runKey(runs[0]!);
     const gate = gateOf(first, routine)!;
@@ -88,7 +88,7 @@ export function Targets({ training }: { training: Training }) {
   // Mate in 1
   const mates = routine.mates1.new_per_day;
   const firstTry = tacticsGate(state, routine);
-  const firstTryNow = firstTry.results === 0 ? 'None shown yet' : `Now ${percent(firstTry.share)} over the last ${firstTry.results}`;
+  const firstTryNow = firstTry.results === 0 ? 'None played yet' : `Now ${percent(firstTry.share)} over the last ${firstTry.results}`;
 
   // Tactics
   const tactics = tacticsOf(state);
@@ -110,7 +110,7 @@ export function Targets({ training }: { training: Training }) {
 
   return (
     <section className="panel targets">
-      <h2>Targets</h2>
+      <h2>Status</h2>
       <dl>
         {visionRows.map(([name, text]) => (
           <Entry key={name} name={name}>
@@ -150,7 +150,7 @@ export function Targets({ training }: { training: Training }) {
                 {days(routine.tactics.start.days)} or more
               </div>
               <div className="muted">
-                {firstTry.results === 0 ? 'None shown yet' : `Now ${percent(firstTry.share)} over ${firstTry.results} on ${days(firstTry.days)}`}
+                {firstTry.results === 0 ? 'None played yet' : `Now ${percent(firstTry.share)} over ${firstTry.results} on ${days(firstTry.days)}`}
                 {firstTry.recall ? '' : ', and recall on reviews is below its line'}
               </div>
             </>
@@ -183,10 +183,10 @@ export function Targets({ training }: { training: Training }) {
                 : 'The blindfold levels come with release 2'
               : 'The last level'}
           </div>
-          <div className="muted">{climb.results === 0 ? 'None shown yet' : `Now ${percent(climb.share)} over ${climb.results} on ${days(climb.days)}`}</div>
+          <div className="muted">{climb.results === 0 ? 'None played yet' : `Now ${percent(climb.share)} over ${climb.results} on ${days(climb.days)}`}</div>
           {calcIndex >= 1 && (
             <div>
-              Win material: {material.results === 0 ? 'none shown yet' : `${percent(material.share)} of the last ${material.results} calculated`}.
+              Win material: {material.results === 0 ? 'none played yet' : `${percent(material.share)} of the last ${material.results} calculated`}.
               {materialDue(state, routine) && ' The next block is a win-material block.'}
             </div>
           )}
@@ -203,7 +203,7 @@ export function Targets({ training }: { training: Training }) {
                 {endingName(ending.name)} ({endingIndex + 1} of {endings.length}){later.length > 0 && `, then ${later.map((item) => endingName(item.name)).join(', ')}`}.
               </div>
               {ending.positions.length === 0 ? (
-                <div>No positions in the data store yet.</div>
+                <div className="muted">No positions in the data store yet</div>
               ) : (
                 <>
                   <div>Passed once every position is played and {percent(routine.endings.pass_share)} of them are Good or better</div>

@@ -182,6 +182,24 @@ button:disabled {
   margin: 0;
 }
 
+/* A row with a button at its right end. */
+.facts dd.with-action {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.facts dd.with-action > span {
+  flex: 1;
+}
+
+/* A button that is a plus sign. */
+button.plus {
+  min-width: 34px;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
 /* A row with a blank line above it. */
 .facts .apart {
   margin-top: 1.2em;
@@ -1346,10 +1364,27 @@ button.tiny {
   margin-top: 10px;
 }
 
+/* The rating is typed: without the arrows of a number field, its few digits and its hint fit a phone. */
 .ratings input[type='number'] {
-  width: 4em;
+  width: 4.6em;
   padding-left: 7px;
   padding-right: 7px;
+  appearance: textfield;
+}
+
+.ratings input[type='number']::-webkit-inner-spin-button,
+.ratings input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+/* The plus that adds the entry, in line with the buttons of the entries below. */
+.rating-add {
+  align-self: stretch;
+  margin-left: auto;
+  min-width: 46px;
+  font-size: 1.3rem;
+  line-height: 1;
 }
 
 .rating-actions {

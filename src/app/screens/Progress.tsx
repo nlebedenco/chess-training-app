@@ -258,7 +258,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
           <>
             <p className="digits">
               <span className="muted">Win material: </span>
-              {material.results === 0 ? 'none shown yet' : `${percent(material.calculated / material.results)} of ${material.results} calculated`}
+              {material.results === 0 ? 'none played yet' : `${percent(material.calculated / material.results)} of ${material.results} calculated`}
             </p>
             {material.results > 0 && <Split split={material} />}
           </>
@@ -302,7 +302,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
 
       <Card title="Vision speed">
         {!anySquares && otherDrills.length === 0 ? (
-          <p className="muted">No Vision answers in the record this device holds.</p>
+          <p className="muted">No answers recorded yet</p>
         ) : (
           <>
             <div className="heats">
@@ -377,48 +377,55 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
         <dl className="facts">
           <dt>Mixed test</dt>
           <dd className="digits">
-            {cycle.test.items === 0 ? 'not taken yet' : `${percent(cycle.test.right / cycle.test.items)} (${cycle.test.right} of ${cycle.test.items}) over the last ${plural(cycle.test.cycles, 'cycle')}`}
+            {cycle.test.items === 0 ? <span className="muted">Not taken yet</span> : `${percent(cycle.test.right / cycle.test.items)} (${cycle.test.right} of ${cycle.test.items}) over the last ${plural(cycle.test.cycles, 'cycle')}`}
           </dd>
           <dt>Benchmark</dt>
           <dd className="muted">The benchmark test comes with release 2.</dd>
           <dt>Game rating</dt>
-          <dd>
-            {!ratings ? (
-              <span className="muted">Reading…</span>
-            ) : latestRating === undefined ? (
-              <span className="muted">None entered yet</span>
-            ) : (
-              <>
-                <span className="digits">
-                  {latestRating.rating} on {dateName(latestRating.date)}
-                  {latestRating.note ? ` · ${latestRating.note}` : ''}
-                </span>
-                {ratings.ratings.length > 1 && (
-                  <span className="muted digits">
-                    {' '}
-                    · before: {ratings.ratings.slice(-6, -1).map((entry) => `${entry.rating} (${entry.date})`).join(', ')}
+          <dd className="with-action">
+            <span>
+              {!ratings ? (
+                <span className="muted">Reading…</span>
+              ) : latestRating === undefined ? (
+                <span className="muted">None entered yet</span>
+              ) : (
+                <>
+                  <span className="digits">
+                    {latestRating.rating} on {dateName(latestRating.date)}
+                    {latestRating.note ? ` · ${latestRating.note}` : ''}
                   </span>
-                )}
-                {ratingDue && <span className="muted"> · more than {routine.progress.game_rating_every_months} months old: time for a new entry</span>}
-              </>
-            )}
-            {ratings && (
-              <button type="button" className="quiet tiny" onClick={onRatings}>
-                {latestRating === undefined ? 'Add' : 'Edit'}
-              </button>
-            )}
-            {ratings && ratings.problems.length > 0 && (
-              <span className="problem small">
-                {' '}
-                {RATINGS_PATH}: {ratings.problems.join('; ')}
-              </span>
-            )}
+                  {ratings.ratings.length > 1 && (
+                    <span className="muted digits">
+                      {' '}
+                      · before: {ratings.ratings.slice(-6, -1).map((entry) => `${entry.rating} (${entry.date})`).join(', ')}
+                    </span>
+                  )}
+                  {ratingDue && <span className="muted"> · more than {routine.progress.game_rating_every_months} months old: time for a new entry</span>}
+                </>
+              )}
+              {ratings && ratings.problems.length > 0 && (
+                <span className="problem small">
+                  {' '}
+                  {RATINGS_PATH}: {ratings.problems.join('; ')}
+                </span>
+              )}
+            </span>
+            {ratings &&
+              (latestRating === undefined ? (
+                <button type="button" className="quiet tiny plus" aria-label="Add" title="Add" onClick={onRatings}>
+                  +
+                </button>
+              ) : (
+                <button type="button" className="quiet tiny" onClick={onRatings}>
+                  Edit
+                </button>
+              ))}
           </dd>
         </dl>
       </Card>
 
       <Card title="Guards">
-        {notes.length > 0 ? <ul className="guard-notes">{notes}</ul> : <p>No guard is active.</p>}
+        {notes.length > 0 ? <ul className="guard-notes">{notes}</ul> : <p className="muted">No guard is active</p>}
         <p className="digits">
           <span className="muted">New items today: </span>
           Mate in 1 (up to {newMates}){themesOpen ? ` · theme puzzles (up to ${newPuzzles})` : ''}
