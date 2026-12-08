@@ -20,7 +20,7 @@ import type { EndingResult } from '../../core/drills/grading.ts';
 import { Lines } from '../../core/drills/lines.ts';
 import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
 import { useMoveText } from '../moveText.ts';
-import { askedText, tryText } from './endingText.ts';
+import { askedText, ENDING_NAMES, tryText } from './endingText.ts';
 import { Navigator, PlayBoard, Stage, clockText, keysOfText, sideName, useKeys, useTick } from './shared.tsx';
 
 export interface EndingPracticeProps {
@@ -67,8 +67,7 @@ interface Play {
   thinking: { since: number; ms: number };
 }
 
-/** What Practice calls the results. The routine's names (Easy, Good, Slower) are grades for its review dates, which Practice has none of. */
-const RESULT_NAMES: Record<EndingResult, string> = { easy: 'Good', good: 'Fair', slower: 'Slow', failed: 'Failed', unknown: 'Failed' };
+const RESULT_NAMES = ENDING_NAMES;
 /** Each result's color, as a class: green, yellow, orange, red. */
 const RESULT_TONES: Record<EndingResult, string> = { easy: 'result-good', good: 'result-fair', slower: 'result-slow', failed: 'result-failed', unknown: 'result-failed' };
 
@@ -303,7 +302,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     >
       <section className="panel">
         {now.trying && now.par !== undefined && limits && (
-          <p className="digits">{askedText(lines.moves(now.at) + 1, now.par, limits, RESULT_NAMES.good)}</p>
+          <p className="digits">{askedText(lines.moves(now.at) + 1, now.par, limits)}</p>
         )}
         {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
         {exploring && now.par !== undefined && <p className="digits">{standing}</p>}

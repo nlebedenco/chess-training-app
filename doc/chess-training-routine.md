@@ -141,10 +141,11 @@ The five elementary mates come in this order: queen, rook, two rooks, two bishop
 1. First play the ending positions due for review today.
 2. Then continue the current ending: its positions in order, then 3 extra positions picked at random from its hardest ones.
 3. Count your moves against par, the shortest possible mate against perfect defense:
-   - **Good:** within par + 2 moves, or 1.25 × par if that is more.
-   - **Slower:** within twice par and never past 50 moves; still solved.
+   - **Good:** at par, thinking under 3 seconds a move.
+   - **Fair:** within par + 2 moves, or 1.25 × par if that is more.
+   - **Slow:** within twice par and never past 50 moves; still solved.
    - **Failed:** beyond that, stalemate, losing material, or "I don't know": giving the position up because you do not see how to make progress.
-4. Open the next ending when every position of the current one has been played and at least 80% were Good or better on the latest try. Until then, the block replays the positions not yet Good, worst first.
+4. Open the next ending when every position of the current one has been played and at least 80% were Fair or better on the latest try. Until then, the block replays the positions not yet Fair, worst first.
 5. Once the queen and rook endings are passed, pawn endings open alongside the remaining mates (see How the routine grows).
 
 ## Spacing and grading
@@ -154,7 +155,7 @@ Every mate-in-1 and ending position gets a grade after each attempt, and a space
 | Drill | Again | Hard | Good | Easy |
 | --- | --- | --- | --- | --- |
 | Mate in 1, tactics, own-game positions | Wrong move, or "I don't know" | Right, slower than the target | Right, between a third of the target and the target | Right, under a third of the target |
-| Ending | Failed, or "I don't know" | Solved slower than Good, within twice par and 50 moves | Within par + 2 moves, or 1.25 × par if that is more | At par, thinking under 3 s a move |
+| Ending | Failed, or "I don't know" | Slow | Fair | Good |
 
 - "I don't know" is graded like a wrong answer, and the record keeps the two apart.
 - A skipped ending position gets no grade and stays in the queue. Skipping sets a position aside untried; "I don't know" gives it up as Failed.
@@ -202,7 +203,7 @@ What to watch:
 | --- | --- | --- |
 | Training time | Active minutes per session and per cycle | About 115 a session, 11.5 hours a cycle |
 | Recall on reviews | Share of reviews answered right, last 30 days | 90% |
-| Positions mastered | Next review at least 30 days away, and the last 3 attempts right within target time (endings: Good or better) | Rising each cycle |
+| Positions mastered | Next review at least 30 days away, and the last 3 attempts right within target time (endings: Fair or better) | Rising each cycle |
 | Calculation accuracy | Share of the last 40 new positions fully calculated | 60–70% in training; 80% to climb a level |
 | Endings | Endings passed, and the current one | One new ending when ready |
 | Vision speed | Slowest and most-missed squares, from each side | Under 1.5 s everywhere |

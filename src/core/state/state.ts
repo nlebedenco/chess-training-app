@@ -45,7 +45,7 @@ export interface ItemState {
   last: string;
   /** Graded attempts so far. */
   seen: number;
-  /** How many of the latest graded attempts in a row were right within the target (endings: Good or better; Calculation: calculated). */
+  /** How many of the latest graded attempts in a row were right within the target (endings: the grade good or better, "Fair" on screen; Calculation: calculated). */
   streak: number;
   /** The result and grade of the latest graded attempt. */
   result: string;

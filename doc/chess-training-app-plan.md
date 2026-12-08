@@ -628,7 +628,7 @@ Each drill is one component used by both the session and Practice; Practice simp
 
 The app solves mates in 2 and 3 itself, so no engine is needed here.
 
-**Endings.** You play the winning side; after each of your moves the app asks the tablebase for the reply that resists longest. Par is the tablebase's shortest mate from the start position; on screen it is called just that, the shortest mate ("Mate in 16 moves (avg. 8.2 s per move). The shortest mate takes 13."). Your moves and thinking time per move are counted and graded Easy, Good, Slower or Failed (also failed: stalemate, losing a piece, 50 moves). Two ways out: "I don't know" gives the position up as Failed and shows the solution, the tablebase's shortest mate (after a Failed or Slower result the **Show solution** button does the same); Skip leaves no grade and keeps the position in the queue, as the routine says. Order: reviews due, then the current ending's fixed positions, then 3 fresh extras. The next ending opens on the routine's gate. Without a connection the block cannot run and is offered as skipped.
+**Endings.** You play the winning side; after each of your moves the app asks the tablebase for the reply that resists longest. Par is the tablebase's shortest mate from the start position; on screen it is called just that, the shortest mate ("Mate in 16 moves (avg. 8.2 s per move). The shortest mate takes 13."). Your moves and thinking time per move are counted and graded Good, Fair, Slow or Failed (also failed: stalemate, losing a piece, 50 moves). Two ways out: "I don't know" gives the position up as Failed and shows the solution, the tablebase's shortest mate (after a Failed or Slow result the **Show solution** button does the same); Skip leaves no grade and keeps the position in the queue, as the routine says. Order: reviews due, then the current ending's fixed positions, then 3 fresh extras. The next ending opens on the routine's gate. Without a connection the block cannot run and is offered as skipped.
 
 **Mixed test (consolidation).** 20 items, unlabeled: seen pattern positions plus 2 or 3 from endings already passed, each graded and rescheduled as in its own drill.
 
@@ -687,7 +687,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
   - *The verdict on your move:* from the tablebase, one request per move, the same as in every other ending. The engine never judges you.
   - *Failed:* a move of yours that turns the draw into a loss. The saving move is shown.
   - *Held:* the game reaches a dead draw (stalemate, the last pawn gone, a third repetition), or you have made a set number of moves without error (a config value, starting at 15).
-  - *Grades:* Good when held; Easy when held at under 3 seconds a move; Failed otherwise. There is no Slower for a draw.
+  - *Grades:* Fair when held; Good when held at under 3 seconds a move; Failed otherwise. There is no Slow for a draw.
 - **The tablebase is enough.** It knows the result and the mate distance of every position with up to five pieces, and the largest of these endings, rook and pawn against rook, has five.
 - **Extras.** King and pawn against king, and queen against a pawn on the 7th, get the 3 fresh extras, generated from the material and the wanted result as given in the config. Lucena and Philidor get none: positions of that shape cannot be drawn at random.
 
@@ -701,14 +701,14 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 **Progress** opens with where the routine stands, and then shows one card per line of the routine's "What to watch" table:
 
 - Levels: the Vision level of the routine's seven, the tactics themes opened of all in the waves, the Calculation level of its four, and the ending in hand of the routine's order
-- Training time: active minutes per session against the daily figure, the current cycle against 11.5 hours, sessions done in the cycle, sessions until consolidation
+- Training time: active minutes per session against the daily figure, the current cycle against 11.5 hours, sessions done in the cycle, the aim for a session
 - Recall on reviews over 30 days against 90%, with its trend, and how the misses split between wrong moves and "I don't know"
 - Positions mastered, by collection, with the change since the last cycle
 - Vision: each drill's progress toward passing (days passed out of 3) and what a day counts at, knight routes likewise, then a board-shaped heat map of slow and missed squares for each drill and side. For the later levels: each drill's step (pieces or moves)
 - Mate in 1: the new positions a day and the first-try success that raises or lowers them
 - Tactics: what opens the themes; once they are open, your puzzle rating and each theme's rating and phase
 - Calculation: share calculated over the last 40 new positions, split into calculated, found and missed; what opens the next level; win-material results apart from the mate levels
-- Endings: one line per ending with how many of its positions are played and how many are Good or better; the one in hand and the ones passed are marked
+- Endings: one line per ending with how many of its positions are played and how many stand at each result (Good, Fair, Slow, Failed); the one in hand and the ones passed are marked
 - Review load for the next 7 days per block, against the backlog guard
 - Mixed test (rolling over the last 4 cycles), the benchmark score, game rating, with a screen to add, change and remove its entries (a date and a rating each), kept in `ratings.csv`
 - Guards: whether a backlog or recall guard is active and what today's new-item limits are
@@ -721,7 +721,7 @@ A tile opens the drill's own screen, which holds its options and Start: a count 
 
 **Endings in Practice.** An ending has no limit on the run: one position follows the other until you stop, and **New position** is there at every moment. The only option is a time for each position (none, or 1, 2, 5 or 10 minutes of your own thinking). The clock above the board is the position's own: it shows the thinking time of the first try, or what is left of it, and stops when the try is over. The positions are counted in the summary only. There is no "I don't know" and no Skip, since nothing is recorded.
 
-- **The first try** goes as in the routine: you play the winner, the tablebase answers with the defense that resists longest, and the moves are counted against par. It ends with its result, also when the time for the position is up. Practice calls the results Good, Fair, Slow and Failed: the routine's names for the first three (Easy, Good, Slower) are grades for its review dates, which Practice has none of.
+- **The first try** goes as in the routine: you play the winner, the tablebase answers with the defense that resists longest, and the moves are counted against par. It ends with its result, also when the time for the position is up.
 - **Exploring.** Every move made is kept, and the moves are written under the board as a tree, a side line in brackets after the move it replaces. A click on a move, the four buttons under it (to the start, a move back, a move forward, to the end of the line) or the arrow, Home and End keys go to any position of it. Stepping back before the try has its result ends the try without one.
 - **Either side can be moved.** From any position you can make another move for the side to move, the defender included, which opens a new line. A move of yours is always answered: by the reply already on that line (the one made or visited last), or else by the best defense.
 - **What the tablebase says.** While exploring, the position on the board is shown with its verdict: mate in so many moves with best play, or a draw. **Show solution** adds the shortest mate from the position on the board as a line of its own. The button is not shown where the lines already hold a mate in as few moves against the tablebase's own defense, such as after a try solved in par: another mate just as short would only confuse.

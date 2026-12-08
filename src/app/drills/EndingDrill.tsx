@@ -19,7 +19,7 @@ import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
 import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
-import { askedText, tryText } from './endingText.ts';
+import { askedText, ENDING_NAMES, tryText } from './endingText.ts';
 import { Navigator, PlayBoard, Stage, keysOf, sideName, useKeys } from './shared.tsx';
 
 export interface EndingAnswer {
@@ -43,7 +43,7 @@ export interface EndingDrillProps {
   onNext: () => void;
 }
 
-const RESULT_NAMES: Record<EndingResult, string> = { easy: 'Easy', good: 'Good', slower: 'Slower', failed: 'Failed', unknown: 'Not known: failed' };
+const RESULT_NAMES: Record<EndingResult, string> = { ...ENDING_NAMES, unknown: 'Not known: failed' };
 
 export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, onNext }: EndingDrillProps) {
   const start = useMemo(() => positionFromFen(item.fen).pos!, [item.fen]);

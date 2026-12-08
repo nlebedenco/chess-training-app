@@ -494,7 +494,7 @@ const NAMES: Record<string, string> = {
   calculated: 'Calculated',
   found: 'Found on the board',
   missed: 'Missed',
-  // An ending's results, as Practice calls them.
+  // An ending's results.
   easy: 'Good',
   good: 'Fair',
   slower: 'Slow',

@@ -16,6 +16,7 @@ import { endingsProgress, matesNewPerDay, themeName } from '../../core/training/
 import type { EndingProgress } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
+import { ENDING_NAMES } from '../drills/endingText.ts';
 import { useTick } from '../drills/shared.tsx';
 import { guardNotes } from '../session/GuardNotes.tsx';
 import { CALC_NAMES, Mates1Lines, TacticsLines, VisionEntries } from './ProgressLines.tsx';
@@ -29,7 +30,8 @@ const percent = (share: number): string => `${Math.round(share * 100)}%`;
 const hours = (minutes: number): string => `${(minutes / 60).toFixed(1)} h`;
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
-const dayName = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+/** A day as its weekday and number, "Tue 8": in that order whatever the device's language puts first. */
+const dayName = (day: string): string => `${new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short' })} ${Number(day.slice(8))}`;
 const dateName = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
 const squareName = (square: number): string => 'abcdefgh'[square & 7]! + String((square >> 3) + 1);
 const folderOf = (set: string): string => set.replace(/^sets\//, '');
@@ -172,10 +174,11 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
         <p className="figure digits">
           {hours(cycle.activeMinutes)} <span className="muted">of about {hours(cycle.targetMinutes)} this cycle</span>
         </p>
-        <p className="muted">
-          {cycle.sessions.length} of {cycle.of} sessions done in the cycle ·{' '}
-          {time.untilConsolidation === 0 ? 'the next session is the consolidation session' : `${plural(time.untilConsolidation, 'session')} before the consolidation session`} · about{' '}
-          {Math.round(time.sessionTarget)} active minutes a session
+        <p>
+          {cycle.sessions.length} of {cycle.of} sessions done this cycle
+        </p>
+        <p className="muted small">
+          The last session of a cycle is the consolidation session. The aim is about {Math.round(time.sessionTarget)} minutes of training a session.
         </p>
         {time.sessions.length > 0 && (
           <div className="bars" role="img" aria-label={`Active minutes of the last ${plural(time.sessions.length, 'session')}: ${time.sessions.map((session) => Math.round(session.minutes)).join(', ')}`}>
@@ -193,7 +196,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
 
       <Card title="Recall on reviews">
         {recall.recall.reviews === 0 ? (
-          <p className="muted">No reviews in the last {routine.guards.recall.over_days} days. Target {percent(routine.scheduler.target_recall)}.</p>
+          <p className="muted">No reviews in the last {routine.guards.recall.over_days} days. Target is {percent(routine.scheduler.target_recall)}.</p>
         ) : (
           <>
             <p className="figure digits">
@@ -325,14 +328,15 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
                 <tr>
                   <th>Ending</th>
                   <th>Played</th>
-                  <th>Good or better</th>
+                  {ENDING_GRADES.map(([, name]) => (
+                    <th key={name}>{name}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {endings.map((ending) => {
                   const total = ending.positions.length;
                   const played = ending.positions.filter((position) => position.grade !== undefined).length;
-                  const good = ending.positions.filter((position) => position.grade === 'good' || position.grade === 'easy').length;
                   return (
                     <tr key={ending.name} className={ending === current ? 'here' : undefined}>
                       <td className={ending.passed ? 'verdict-right' : undefined}>
@@ -340,7 +344,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
                         {ending.passed ? ' ✓' : ''}
                       </td>
                       {total === 0 ? (
-                        <td colSpan={2} className="muted">
+                        <td colSpan={ENDING_GRADES.length + 1} className="muted">
                           No positions in the data store yet
                         </td>
                       ) : (
@@ -348,7 +352,14 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
                           <td className="digits">
                             {played} of {total}
                           </td>
-                          <td className="digits">{played === 0 ? <span className="muted">–</span> : `${good} (${percent(good / total)})`}</td>
+                          {ENDING_GRADES.map(([grade, name]) => {
+                            const count = ending.positions.filter((position) => position.grade === grade).length;
+                            return (
+                              <td key={name} className="digits">
+                                {count === 0 ? <span className="muted">–</span> : count}
+                              </td>
+                            );
+                          })}
                         </>
                       )}
                     </tr>
@@ -357,7 +368,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
               </tbody>
             </table>
             <p className="muted small">
-              An ending is passed once every position is played and {percent(routine.endings.pass_share)} of them are Good or better.
+              An ending is passed once every position is played and {percent(routine.endings.pass_share)} of them are {ENDING_NAMES.good} or better.
             </p>
           </>
         )}
@@ -372,7 +383,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
                 {load.map((entry, index) => (
                   <th key={entry.day}>{index === 0 ? 'Today' : dayName(entry.day)}</th>
                 ))}
-                <th>Guard at</th>
+                <th>Saturation</th>
               </tr>
             </thead>
             <tbody>
@@ -395,7 +406,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
           </table>
         </div>
         <p className="muted small">
-          Reviews falling due each day, as the review dates stand now; today includes what is overdue. “Guard at” is how many reviews fit {percent(routine.guards.backlog.share_of_block)} of the block at your median time for a review: more than that holds new items back.
+          Estimated review dates based on the current calendar time. Today includes what is overdue. “Saturation” is how many reviews fit {percent(routine.guards.backlog.share_of_block)} of the block at your median time for a review: more than that holds new items back.
         </p>
       </Card>
 
@@ -461,6 +472,14 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
     </div>
   );
 }
+
+/** The grades an ending's position can hold, best first, with the name of each on screen. */
+const ENDING_GRADES = [
+  ['easy', ENDING_NAMES.easy],
+  ['good', ENDING_NAMES.good],
+  ['hard', ENDING_NAMES.slower],
+  ['again', ENDING_NAMES.failed],
+] as const;
 
 /** The latest new Calculation positions as one bar: calculated, found on the board, missed. */
 function Split({ split }: { split: CalcSplit }) {

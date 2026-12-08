@@ -351,7 +351,7 @@ export interface EndingProgress {
   set?: string;
   /** Its positions in sequence, with the latest grade of each one played. */
   positions: { id: string; number: number; fen: string; grade?: string }[];
-  /** Every position played and the share of them Good or better on the latest try is at the gate. */
+  /** Every position played and the share of them with the grade good or better ("Fair" on screen) on the latest try is at the gate. */
   passed: boolean;
 }
 
