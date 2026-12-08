@@ -1,12 +1,12 @@
-// Vision: a series of timed runs, each one drill from one side. The drills of
-// the current level that are not yet passed take turns, each for its own
-// minutes; on a consolidation day passed drills are checked first. The first run of a drill each day draws
+// Vision: a series of timed runs, each one drill from one side. Each drill of
+// the current level is taken once from each side not yet passed, for the
+// drill's own minutes; on a consolidation day passed drills are checked first. The first run of a drill each day draws
 // evenly and counts toward its gate, later runs favor the weak items.
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
 import type { VisionRun as SquaresRun } from '../../core/drills/squares.ts';
-import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, dayNumber, drillMinutes, itemWeights, planVision, reachPieces, runKey, targetSeconds, visionLevel } from '../../core/drills/vision.ts';
+import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, drillMinutes, itemWeights, planVision, reachPieces, runKey, runsOn, targetSeconds, visionSeconds } from '../../core/drills/vision.ts';
 import type { PlannedRun, VisionRun } from '../../core/drills/vision.ts';
 import type { SessionType } from '../../core/session/plan.ts';
 import { askedStep, average, daysBack, daysPassed, gateOf, hasPassed, median, meetsGate } from '../../core/state/state.ts';
@@ -22,8 +22,17 @@ interface Planned {
   run: VisionRun;
   reason: PlannedRun['reason'];
   number: number;
+  /** How long the run lasts today. */
+  seconds: number;
   gate: boolean;
 }
+
+/** A run's length in words: "2 minutes", "1.5 minutes", "45 seconds". */
+const lengthText = (seconds: number): string => {
+  if (seconds < 60) return `${seconds} seconds`;
+  const minutes = Math.round(seconds / 6) / 10;
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+};
 
 const isSquares = (run: VisionRun): run is SquaresRun => (SQUARE_DRILLS as readonly string[]).includes(run.drill);
 
@@ -43,29 +52,29 @@ function standingOf(training: Training, run: VisionRun): string {
 
 export function VisionBlock({ training, limits, sessionType = 'standard', clock, paused, controls, onEnd }: BlockProps & { training: Training; sessionType?: SessionType | undefined }) {
   const routine = training.config!.routine;
-  const runSeconds = routine.vision.run_minutes.quick * 60;
-  const plan = useRef<PlannedRun[] | undefined>(undefined);
   // Between two runs the next one is announced and waits for a tap, off the clock.
   const [between, setBetween] = useState<{ summary?: string; go?: () => void }>();
 
-  const runsDone = (): Set<string> => {
+  /** The day's runs, those made first, and how long one lasts today: the block's time is that of the day's length. */
+  const dayPlan = (): { plan: PlannedRun[]; secondsOf: (entry: PlannedRun) => number } => {
     const today = training.today();
-    return new Set(training.vision.filter((line) => line.day === today && line.drill !== 'knight').map((line) => line.run));
+    const plan = planVision(training.state, routine, drillMinutes(training.config!.blocks, sessionType), sessionType, today, runsOn(training.vision, today));
+    const full = visionSeconds(plan);
+    const scale = limits.seconds === undefined || full === 0 ? 1 : limits.seconds / full;
+    return { plan, secondsOf: (entry) => Math.max(1, Math.round(entry.minutes * 60 * scale)) };
   };
 
   const next = async (): Promise<Next<Planned>> => {
-    const level = VISION_LEVELS[visionLevel(training.state, routine)]!;
-    const total = limits.seconds === undefined ? level.length : Math.max(1, Math.round(limits.seconds / runSeconds));
-    plan.current ??= planVision(training.state, routine, drillMinutes(training.config!.blocks, sessionType), total, sessionType, dayNumber(training.today()));
-    const done = runsDone().size;
-    const entry = plan.current[done];
+    const { plan, secondsOf } = dayPlan();
+    const done = plan.findIndex((entry) => !entry.done);
+    const entry = plan[done];
     if (!entry) return { end: 'time' };
     const { run } = entry;
     const today = training.today();
     // The day's first run of a drill counts toward its gate; Reach has a gate only once it is at its most pieces.
     const gated = run.drill !== 'reach' || reachPieces(training.state, routine) === routine.vision.reach.pieces.max;
     const gate = gated && !training.vision.some((line) => line.day === today && line.gate === '1' && line.drill === run.drill && line.side === run.side);
-    const planned: Planned = { run, reason: entry.reason, number: done + 1, gate };
+    const planned: Planned = { run, reason: entry.reason, number: done + 1, seconds: secondsOf(entry), gate };
     await new Promise<void>((go) => setBetween((now) => ({ ...(now?.summary === undefined ? {} : { summary: now.summary }), go })));
     setBetween(undefined);
     return { item: planned };
@@ -93,13 +102,15 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
       .then(() => runner.advance());
   };
 
-  const done = runsDone().size;
-  const total = plan.current?.length ?? 0;
+  const { plan, secondsOf } = dayPlan();
+  const total = plan.length;
+  const done = plan.filter((entry) => entry.done).length;
   const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} count={total > 0 ? `run ${Math.min(done + 1, total)} of ${total}` : undefined} controls={controls} />;
 
   if (!runner.current || runner.loading) {
-    const upcoming = plan.current?.[done]?.run;
-    const reason = plan.current?.[done]?.reason ?? 'level';
+    const coming = plan.find((entry) => !entry.done);
+    const upcoming = coming?.run;
+    const reason = coming?.reason ?? 'level';
     const stepNote = upcoming?.drill === 'reach' ? ` ${reachPieces(training.state, routine)} of ${routine.vision.reach.pieces.max} pieces besides the kings; the days count at ${routine.vision.reach.pieces.max}.` : '';
     const standing = upcoming ? standingOf(training, upcoming) : '';
     return (
@@ -113,7 +124,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
               <>
                 <p className="prompt">Next: {RUN_NAMES[runKey(upcoming)]}</p>
                 <p className="muted">
-                  {LEVEL_NAMES[VISION_LEVELS.findIndex((runs) => runs.some((item) => runKey(item) === runKey(upcoming)))]} · {routine.vision.run_minutes.quick} minutes.{' '}
+                  {LEVEL_NAMES[VISION_LEVELS.findIndex((runs) => runs.some((item) => runKey(item) === runKey(upcoming)))]} · {coming ? lengthText(secondsOf(coming)) : ''}.{' '}
                   {standing}
                   {REASONS[reason]}
                   {stepNote}
@@ -140,7 +151,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
       <SquareRun
         key={runner.current.key}
         run={run}
-        seconds={runSeconds}
+        seconds={planned.seconds}
         number={planned.number}
         gate={planned.gate}
         weights={squareWeights(training.vision, run, targetMs)}
@@ -154,7 +165,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
     <ItemRun
       key={runner.current.key}
       run={run}
-      seconds={runSeconds}
+      seconds={planned.seconds}
       number={planned.number}
       gate={planned.gate}
       weights={itemWeights(training.vision, run, targetMs)}

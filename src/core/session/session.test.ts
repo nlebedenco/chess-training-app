@@ -6,7 +6,7 @@ import type { AttemptLine, SessionLine } from '../record/files.ts';
 import { HISTORY_PATH, STATUS_PATH, readHistory, readSchedule, readStatus, schedulePath, scheduleText, statusText } from '../state/checkpoint.ts';
 import { rebuild } from '../state/rebuild.ts';
 import { replay } from '../state/apply.ts';
-import { rulesOf } from '../state/state.ts';
+import { emptyState, rulesOf } from '../state/state.ts';
 import { DataStore } from '../store/dataStore.ts';
 import { MemoryDevice } from '../store/device.ts';
 import { MemoryProvider } from '../store/memoryProvider.ts';
@@ -14,6 +14,7 @@ import { sampleFiles, seeded } from '../testSupport.ts';
 import { matesQueue } from '../training/queues.ts';
 import { Training } from '../training/training.ts';
 import { guardedLimit, guardsOn, recallOn } from './guards.ts';
+import { planOptions } from '../drills/vision.ts';
 import { planDay, sessionAfter } from './plan.ts';
 import { closeLine, holding, openLine, sessionView } from './session.ts';
 
@@ -27,8 +28,8 @@ const config = loadConfig({
 const rules = rulesOf(config);
 const DAY = '2026-12-07';
 
-/** Vision on its first level, nothing passed yet. */
-const FIRST = { visionDrills: ['find', 'name', 'colors'] } as const;
+/** Vision on its first level, nothing passed yet: five runs of 2 minutes. */
+const FIRST = { visionSeconds: () => 600 };
 
 const minutes = (blocks: { block: string; seconds: number }[]) => blocks.map((block) => [block.block, block.seconds / 60]);
 
@@ -65,20 +66,19 @@ describe('the day plan', () => {
     expect(minutes(planDay(tight, 'standard', 50, FIRST))).toEqual([['mates1', 15], ['tactics', 35]]);
   });
 
-  it('makes Vision as long as the minutes of its open drills together', () => {
-    const vision = (drills: readonly ('find' | 'name' | 'colors' | 'diagonals' | 'ranks')[]) => planDay(config, 'standard', 120, { visionDrills: drills }).find((block) => block.block === 'vision')!.seconds / 60;
-    expect(vision(['find', 'name', 'colors'])).toBe(10);
-    // A drill that has passed leaves the block, which is shorter by its minutes.
-    expect(vision(['name', 'colors'])).toBe(6);
-    expect(vision(['colors'])).toBe(2);
-    expect(vision(['diagonals', 'ranks'])).toBe(10);
-    // The block stays where its first drill is listed.
-    expect(planDay(config, 'standard', 120, { visionDrills: ['ranks'] })[0]).toEqual({ block: 'vision', seconds: 240 });
+  it('makes Vision as long as its runs of the day together, where its first drill is listed', () => {
+    const asked: string[] = [];
+    const options = { visionSeconds: (type: string) => (asked.push(type), 360) };
+    expect(planDay(config, 'standard', 120, options)[0]).toEqual({ block: 'vision', seconds: 360 });
+    expect(planDay(config, 'consolidation', 150, options)[0]).toEqual({ block: 'vision', seconds: 450 });
+    expect(asked).toEqual(['standard', 'consolidation']);
+    // The limits of the made-up store: with nothing passed, five runs of 2 minutes.
+    expect(planDay(config, 'standard', 120, planOptions(emptyState(), config, DAY))[0]).toEqual({ block: 'vision', seconds: 600 });
   });
 
   it('has the mixed test on a consolidation day, and no Knight routes block once it has retired', () => {
     expect(planDay(config, 'consolidation', 120, FIRST).map((block) => block.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'mixed', 'break', 'calc', 'endings']);
-    expect(minutes(planDay(config, 'standard', 120, { visionDrills: ['hidden-knight'], knightRetired: true })).slice(0, 2)).toEqual([['vision', 15], ['mates1', 15]]);
+    expect(minutes(planDay(config, 'standard', 120, { visionSeconds: () => 900, knightRetired: true })).slice(0, 2)).toEqual([['vision', 15], ['mates1', 15]]);
   });
 
   it('makes every sixth counted session a consolidation session', () => {
@@ -353,10 +353,10 @@ describe('block limits changed on two devices', () => {
     drill(theirs, 'find').minutes = 6;
     drill(theirs, 'colors').minutes = 4;
     const ours = structuredClone(base);
-    drill(ours, 'name').minutes = 2;
+    drill(ours, 'name').minutes = 3;
     drill(ours, 'colors').minutes = 1;
     const { merged, conflicts } = mergeBlocks(base, theirs, ours);
-    expect(['find', 'name', 'colors'].map((name) => drill(merged, name).minutes)).toEqual([6, 2, 1]);
+    expect(['find', 'name', 'colors'].map((name) => drill(merged, name).minutes)).toEqual([6, 3, 1]);
     expect(conflicts).toEqual(['standard, vision colors, minutes']);
   });
 

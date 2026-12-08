@@ -167,7 +167,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   // The drill's own screen: its options and Start, which give way to the drill once it runs, and the last run's result.
   const isVision = tile.kind === 'vision';
   const minuteChoices = isVision ? MINUTES.vision : MINUTES.other;
-  const chosenMinutes = minutes !== undefined && minuteChoices.includes(minutes) ? minutes : isVision ? routine.vision.run_minutes.quick : minuteChoices[1]!;
+  const chosenMinutes = minutes !== undefined && minuteChoices.includes(minutes) ? minutes : minuteChoices[1]!;
   // An ending has no limit on the run: one position follows the other until it is stopped.
   const isEnding = tile.ending !== undefined;
   // A timed Vision run has no count: its answers take a second or two each.

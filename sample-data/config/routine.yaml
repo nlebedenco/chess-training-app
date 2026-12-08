@@ -19,7 +19,6 @@ grading:                                # mates in 1, tactics, own-game position
   easy_under_target_divided_by: 3       # Easy: right in under a third of the target time; Good: up to the target; Hard: slower
 
 vision:
-  run_minutes: { quick: 2, slow: 5 }    # levels 1 to 4 use quick runs, levels 5 to 7 slow ones
   slipped_pass_days: 2                  # a passed drill that misses what a check asks returns until it meets it on this many days
   squares:                              # level 1
     gate: { correct: 0.96, days: 3 }

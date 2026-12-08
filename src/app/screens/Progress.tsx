@@ -83,7 +83,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
   const recall = useMemo(() => recallTrend(training.attempts, today, routine), [training, revision, today, routine]);
   const mastered = useMemo(() => masteredByCollection(state, today, routine), [state, today, routine]);
   const guards = useMemo(() => {
-    const plan = planDay(config, 'standard', routine.session.standard_length, planOptions(state, routine));
+    const plan = planDay(config, 'standard', routine.session.standard_length, planOptions(state, config, today));
     return guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(plan.map((block) => [block.block, block.seconds])));
   }, [training, revision, state, today, config, routine]);
   const load = useMemo(() => reviewLoad(training.state, today, routine.progress.review_load_days), [training, revision, today, routine]);

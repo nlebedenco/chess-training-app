@@ -11,9 +11,10 @@ const FIELDS = ['minutes', 'positions', 'reviews_only'] as const;
 
 const HEADER = `# The blocks of each session type, in order, with their limits for a standard
 # day. A block ends at its minutes or its positions, whichever comes first; a
-# limit left out does not apply. Vision has an entry for each of its drills:
-# the block is as long as the minutes of the drills still open. The app's
-# Settings screen edits this file; it can also be edited by hand.
+# limit left out does not apply. Vision has an entry for each of its drills,
+# with the minutes of one run: a drill done from White's and from Black's side
+# takes them twice. The app's Settings screen edits this file; it can also be
+# edited by hand.
 `;
 
 function entryText(entry: Entry): string {

@@ -3,7 +3,7 @@
 // day of the standard length; other lengths scale them, and a short day keeps
 // only what fits, by the routine's priority.
 
-import type { BlockName, Config, VisionDrill } from '../config/schema.ts';
+import type { BlockName, Config } from '../config/schema.ts';
 
 export type SessionType = 'standard' | 'consolidation';
 
@@ -27,8 +27,8 @@ function scaled(block: PlannedBlock, factor: number): PlannedBlock {
 }
 
 export interface PlanOptions {
-  /** The Vision drills that have a part in the day's block: the block is as long as their minutes together. */
-  visionDrills: readonly VisionDrill[];
+  /** How long the Vision block of a session of this type is today, on a day of the standard length: its runs together. */
+  visionSeconds(type: SessionType): number;
   /** Once Vision works on hidden knight routes, the Knight routes block is gone. */
   knightRetired?: boolean;
 }
@@ -39,11 +39,8 @@ export function planDay(config: Config, type: SessionType, length: number, optio
   let blocks: PlannedBlock[] = [];
   for (const entry of config.blocks[type]) {
     if (entry.block === 'vision') {
-      // One block, where its first drill is listed, as long as the minutes of today's drills together.
-      if (entry.drill === undefined || !options.visionDrills.includes(entry.drill)) continue;
-      const vision = blocks.find((block) => block.block === 'vision');
-      if (vision) vision.seconds += entry.minutes * 60;
-      else blocks.push({ block: 'vision', seconds: entry.minutes * 60 });
+      // One block, where its first drill is listed, as long as today's runs together.
+      if (!blocks.some((block) => block.block === 'vision')) blocks.push({ block: 'vision', seconds: options.visionSeconds(type) });
       continue;
     }
     blocks.push({

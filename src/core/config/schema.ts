@@ -74,7 +74,6 @@ export const routineSchema = z
     }),
 
     vision: z.strictObject({
-      run_minutes: z.strictObject({ quick: positive, slow: positive }),
       slipped_pass_days: whole,
       squares: z.strictObject({ gate, answer_cap_seconds: positive, find: stepped, name: stepped, colors: stepped }),
       lines: z.strictObject({ gate, min_diagonal_squares: whole, diagonals: timed, ranks: timed }),

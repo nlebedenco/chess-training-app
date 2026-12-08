@@ -12,7 +12,7 @@ test('the sample config is complete and valid', () => {
   expect(findings).toEqual([]);
   expect(config!.routine.mates1.new_per_day.normal).toBe(15);
   expect([...new Set(config!.blocks.standard.map((entry) => entry.block))]).toEqual(['vision', 'knight', 'mates1', 'tactics', 'break', 'calc', 'endings']);
-  expect(config!.blocks.standard.flatMap((entry) => (entry.drill === undefined ? [] : [[entry.drill, entry.minutes]]))).toEqual([['find', 4], ['name', 4], ['colors', 2], ['diagonals', 6], ['ranks', 4], ['reach', 10], ['hidden-knight', 15]]);
+  expect(config!.blocks.standard.flatMap((entry) => (entry.drill === undefined ? [] : [[entry.drill, entry.minutes]]))).toEqual([['find', 2], ['name', 2], ['colors', 2], ['diagonals', 2], ['ranks', 2], ['reach', 10], ['hidden-knight', 15]]);
   expect(config!.scheduler.parameters).toHaveLength(21);
   expect(setRules(config!).ratingRangeWidth).toBe(100);
   expect(setRules(config!).themes.has('discoveredAttack')).toBe(true);
@@ -66,7 +66,7 @@ test('the time steps of a square drill must each be shorter than the one before'
 
 test('block limits are checked', () => {
   const messages = (text: string) => readConfigFile('blocks', text).findings.map((finding) => finding.message);
-  expect(messages(sample('blocks').replace('drill: find,          minutes: 4 }', 'drill: find,          minutes: 4, positions: 5 }'))).toEqual([
+  expect(messages(sample('blocks').replace('drill: find,          minutes: 2 }', 'drill: find,          minutes: 2, positions: 5 }'))).toEqual([
     'standard.0.positions: the vision block runs on time alone',
   ]);
   // Vision has an entry for each of its drills, one after the other, and no other block has drills.
@@ -75,7 +75,7 @@ test('block limits are checked', () => {
     'standard: a vision drill is listed twice',
     'standard: the vision drill colors has no entry',
   ]);
-  expect(messages(sample('blocks').replace('{ block: vision,  drill: find,          minutes: 4 }    # time only', '{ block: vision,  minutes: 10 }'))).toEqual([
+  expect(messages(sample('blocks').replace('{ block: vision,  drill: find,          minutes: 2 }    # time only', '{ block: vision,  minutes: 10 }'))).toEqual([
     'standard.0.drill: the vision block has an entry for each of its drills: name the drill',
     'standard: the vision drill find has no entry',
   ]);

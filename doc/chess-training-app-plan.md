@@ -346,17 +346,17 @@ endings:
   extras: { count: 3, min_share_of_longest_par: 0.8 }
 ```
 
-`config/blocks.yaml` holds the block list of each session type. It is the one config file the app writes: the Settings screen edits it and commits the change, so both devices share it. You can still edit it by hand. A block ends at its minutes or its positions, whichever comes first; a limit left out does not apply. Vision has an entry for each of its drills, all seven in every list and one after the other: the block is as long as the minutes of the drills still open, so a drill that has passed makes it shorter.
+`config/blocks.yaml` holds the block list of each session type. It is the one config file the app writes: the Settings screen edits it and commits the change, so both devices share it. You can still edit it by hand. A block ends at its minutes or its positions, whichever comes first; a limit left out does not apply. Vision has an entry for each of its drills, all seven in every list and one after the other. Its minutes are the length of one run, and a drill done from White's and from Black's side takes them twice. The block is as long as the day's runs together, so a side that has passed makes it shorter.
 
 ```yaml
 version: 1
 
 standard:
-  - { block: vision,  drill: find,          minutes: 4 }
-  - { block: vision,  drill: name,          minutes: 4 }
+  - { block: vision,  drill: find,          minutes: 2 }
+  - { block: vision,  drill: name,          minutes: 2 }
   - { block: vision,  drill: colors,        minutes: 2 }
-  - { block: vision,  drill: diagonals,     minutes: 6 }
-  - { block: vision,  drill: ranks,         minutes: 4 }
+  - { block: vision,  drill: diagonals,     minutes: 2 }
+  - { block: vision,  drill: ranks,         minutes: 2 }
   - { block: vision,  drill: reach,         minutes: 10 }
   - { block: vision,  drill: hidden-knight, minutes: 15 }
   - { block: knight,  minutes: 5,  positions: 30 }
@@ -367,11 +367,11 @@ standard:
   - { block: endings, minutes: 30, positions: 10 }
 
 consolidation:
-  - { block: vision,  drill: find,          minutes: 4 }
-  - { block: vision,  drill: name,          minutes: 4 }
+  - { block: vision,  drill: find,          minutes: 2 }
+  - { block: vision,  drill: name,          minutes: 2 }
   - { block: vision,  drill: colors,        minutes: 2 }
-  - { block: vision,  drill: diagonals,     minutes: 6 }
-  - { block: vision,  drill: ranks,         minutes: 4 }
+  - { block: vision,  drill: diagonals,     minutes: 2 }
+  - { block: vision,  drill: ranks,         minutes: 2 }
   - { block: vision,  drill: reach,         minutes: 10 }
   - { block: vision,  drill: hidden-knight, minutes: 15 }
   - { block: knight,  minutes: 5,  positions: 30 }
@@ -564,7 +564,7 @@ If the guess is already used by another device in the record, a number is added 
 - **Running.** Blocks follow in order. Vision is a fixed number of timed runs. Every other block ends at its time limit or its maximum number of positions, whichever comes first. Time never cuts an item off, in a block or in a Vision run: the item open when the time runs out is still solved or given up, and the block or run ends after it, before the next one. A block with nothing left ends early. Minutes freed by Mate in 1 and Tactics, including minutes left when they stop on their position count, move to Calculation up to the configured cap.
 - **What counts as a position.** Each position shown for the first time in the block, whether a review or a new one. The ungraded retries of missed positions come after the maximum is reached and do not count toward it, but they do stop at the time limit.
 - **Reviews keep their priority.** Reviews due come first, so the maximum is filled with reviews before any new position; today's limit for new positions still applies inside it.
-- **Block limits in Settings.** A table of the blocks of each session type with two fields each, minutes and maximum positions. Vision has a row for each of its drills, the ones of later levels included, with minutes only. A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
+- **Block limits in Settings.** A table of the blocks of each session type with two fields each, minutes and maximum positions. Vision has a row for each of its drills, the ones of later levels included, with the minutes of one run; a drill taken from both sides is marked "each side". A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
 - **Session clock.** Counts only active time. Pause is always one tap away, and the clock also pauses by itself when the app goes to the background or the screen locks. Pausing in the middle of a timed item hides the position and voids that item; it returns to the queue.
 - **Break and stand-up.** A countdown screen, skippable, off the clock. The stand-up prompt before Endings is optional, and shown as required when Calculation ran past 30 minutes.
 - **Same day only.** A session can be interrupted and resumed any number of times on the day it started. At midnight on the device's clock an unfinished session is closed as it stands and can never be reopened. The next training day, whether it is the next calendar day or a week later, starts a new session from the first block.
@@ -600,12 +600,12 @@ Each drill is one component used by both the session and Practice; Practice simp
 
 **"I don't know."** Every position drill (Knight routes, Mate in 1, Tactics, Calculation, Endings, the mixed test) has this button, so that you never have to guess. It is a miss, as the routine treats a solution looked at, and is recorded as `unknown` so that honest blanks and wrong moves can be told apart. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
 
-**Vision, level 1.** 2-minute runs, as many as each drill's minutes make: five with the starting figures.
+**Vision, level 1.** One run for each drill and side, as long as the drill's minutes: five runs of 2 minutes with the starting figures.
 - *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if "Use voice" is on in Settings; tap the square. A tap on the square asked shows green for a moment. A tap on another square is a miss: that square shows red for a few seconds, the message reads "That is b2, not f5", and the square asked has to be tapped before the next one comes. The correction is not recorded as a second answer.
 - *Name square:* a square gets a green contour; answer with a file key then a rank key (or two keystrokes). A wrong name is a miss: the square named gets a red contour for a few seconds, the message reads "This is f5 not b2", and the right name has to be given before the next square comes. The correction is not recorded as a second answer.
 - *Square colors:* no board; the name is shown; tap Light or Dark.
 - No count of right and wrong answers is shown while a run is on; only the last wrong answer is, in words. The figures come when the run is over.
-- Squares come at random, weak and slow ones more often, never twice running. The first run of each drill each day draws evenly and counts toward that drill's gate; each drill and side passes on its own. A drill with one side passed gives its runs to the other side; passed from both sides it leaves the block, which is shorter by its minutes.
+- Squares come at random, never twice running. A run in the block draws evenly and counts toward its drill's gate, and a practice run brings weak and slow squares more often; each drill and side passes on its own. A side that has passed leaves the block from the next day, and the block is shorter by its run.
 
 **Knight routes.** A white knight stands on the start square and the target square has a green contour; both are also named. Tap each square the knight jumps to, in order; each tap gets its number (1, 2, 3, …). The app checks each jump is legal and the route is shortest, and records the time. After a miss one shortest route is shown on the board, all its numbers at once, with Next under it; it is not played again. After the gate is met, only routes of 4 or more jumps are set.
 

@@ -1,9 +1,9 @@
 // Today's Vision block as the drills it is made of. Each drill has its own
-// minutes in the config, and the block is the drills still open: one that has
-// passed leaves it. So the day's lists name each drill with the minutes it
-// gets today.
+// minutes in the config, the length of one run, and is taken once from each
+// side still open: a side that has passed leaves the block. So the day's
+// lists name each drill with the minutes it gets today.
 
-import { DRILL_NAMES, dayNumber, drillMinutes, planVision, visionShares } from '../../core/drills/vision.ts';
+import { DRILL_NAMES, drillMinutes, planVision, runsOn, visionSeconds } from '../../core/drills/vision.ts';
 import type { VisionDrill } from '../../core/drills/vision.ts';
 import type { SessionView } from '../../core/session/session.ts';
 import type { Training } from '../../core/training/training.ts';
@@ -23,23 +23,22 @@ export interface VisionRow {
 export function visionRows(training: Training, view: SessionView): VisionRow[] {
   const block = view.blocks.find((entry) => entry.block === 'vision');
   if (!block) return [];
-  const routine = training.config!.routine;
-  const runSeconds = routine.vision.run_minutes.quick * 60;
-  const total = Math.max(1, Math.round(block.seconds / runSeconds));
-  // The runs done today, in the order they were made.
-  const runs = new Map<number, VisionDrill>();
-  for (const line of training.vision) {
-    if (line.day === view.day && line.drill !== 'knight') runs.set(Number(line.run), line.drill as VisionDrill);
+  const config = training.config!;
+  const plan = planVision(training.state, config.routine, drillMinutes(config.blocks, view.type), view.type, view.day, runsOn(training.vision, view.day));
+  // The block's seconds are those of the day's length: each run is longer or shorter in step.
+  const full = visionSeconds(plan);
+  const scale = full > 0 ? block.seconds / full : 1;
+  const upcoming = block.ended ? undefined : plan.find((entry) => !entry.done)?.run.drill;
+  // A drill comes where its first run does, the two sides together.
+  const rows = new Map<VisionDrill, VisionRow>();
+  for (const entry of plan) {
+    const { drill } = entry.run;
+    const row = rows.get(drill) ?? { drill, name: DRILL_NAMES[drill], seconds: 0, usedSeconds: 0, over: true, next: drill === upcoming };
+    const seconds = Math.round(entry.minutes * 60 * scale);
+    row.seconds += seconds;
+    if (entry.done) row.usedSeconds += seconds;
+    else if (block.ended === undefined) row.over = false;
+    rows.set(drill, row);
   }
-  const done = [...runs].sort((a, b) => a[0] - b[0]).map(([, drill]) => drill);
-  const plan = planVision(training.state, routine, drillMinutes(training.config!.blocks, view.type), total, view.type, dayNumber(view.day));
-  const upcoming = block.ended ? undefined : plan[done.length]?.run.drill;
-  return visionShares(plan, done).map((share) => ({
-    drill: share.drill,
-    name: DRILL_NAMES[share.drill],
-    seconds: share.runs * runSeconds,
-    usedSeconds: share.done * runSeconds,
-    over: block.ended !== undefined || share.done >= share.runs,
-    next: share.drill === upcoming,
-  }));
+  return [...rows.values()];
 }

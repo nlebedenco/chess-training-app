@@ -1,13 +1,14 @@
 // Settings: the minutes and the maximum number of positions of each block, for
-// each session type; Vision has a row for each of its drills. Saved to
-// config/blocks.yaml in the data store, so that every device shares them.
+// each session type. Vision has a row for each of its drills, with the minutes
+// of one run. Saved to config/blocks.yaml in the data store, so that every
+// device shares them.
 
 import { useState } from 'react';
 import { blocksText } from '../../core/config/blocks.ts';
 import { readConfigFile } from '../../core/config/load.ts';
 import { CONFIG_FILES } from '../../core/config/schema.ts';
 import type { Blocks } from '../../core/config/schema.ts';
-import { DRILL_NAMES } from '../../core/drills/vision.ts';
+import { DRILL_NAMES, VISION_LEVELS } from '../../core/drills/vision.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { useStore } from '../store/StoreContext.tsx';
 
@@ -23,6 +24,8 @@ type Entry = Blocks['standard'][number];
 const keyOf = (type: SessionType, entry: Entry, field: 'minutes' | 'positions'): string => `${type} ${entry.block} ${entry.drill ?? ''} ${field}`;
 /** A row's name: the block, or for Vision its drill. */
 const nameOf = (entry: Entry): string => (entry.drill === undefined ? BLOCK_NAMES[entry.block]! : DRILL_NAMES[entry.drill]);
+/** The Vision drills taken once from each side: their minutes come twice in a day. */
+const TWO_SIDED = new Set(VISION_LEVELS.flat().filter((run) => run.side !== '').map((run) => run.drill));
 /** The blocks that run on time alone. */
 const TIME_ONLY = new Set(['vision', 'break']);
 
@@ -102,6 +105,7 @@ export function BlockLimits() {
                 <td>
                   {nameOf(entry)}
                   {entry.reviews_only ? <span className="muted"> · reviews only</span> : null}
+                  {entry.drill !== undefined && TWO_SIDED.has(entry.drill) ? <span className="muted"> · each side</span> : null}
                 </td>
                 <td>
                   <input
@@ -115,7 +119,9 @@ export function BlockLimits() {
                   />
                 </td>
                 <td>
-                  {!TIME_ONLY.has(entry.block) && (
+                  {TIME_ONLY.has(entry.block) ? (
+                    <span className="muted">–</span>
+                  ) : (
                     <input
                       type="number"
                       min="1"

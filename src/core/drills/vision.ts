@@ -9,11 +9,11 @@ import { attacks } from 'chessops/attacks';
 import { Board } from 'chessops/board';
 import type { Color, Piece, Role, Square } from 'chessops/types';
 import { makeSquare, squareFile, squareRank } from 'chessops/util';
-import type { Blocks, Routine, VisionDrill } from '../config/schema.ts';
+import type { Blocks, Config, Routine, VisionDrill } from '../config/schema.ts';
 import type { VisionLine } from '../record/files.ts';
 import type { PlanOptions, SessionType } from '../session/plan.ts';
 import { stepOf } from '../state/levels.ts';
-import { hasPassed, hasSlipped, settled } from '../state/state.ts';
+import { daysPassed, gateOf, hasPassed, hasSlipped, settled } from '../state/state.ts';
 import type { TrainingState } from '../state/state.ts';
 import { RUN_NAMES as SQUARE_NAMES, SQUARE_RUNS } from './squares.ts';
 import type { Side } from './squares.ts';
@@ -80,17 +80,7 @@ export function visionLevel(state: TrainingState, routine: Routine): number {
 /** Whether the Knight routes block has retired: Vision works on hidden knight routes, or is past them. */
 export const knightRetired = (state: TrainingState, routine: Routine): boolean => visionLevel(state, routine) >= HIDDEN_KNIGHT_LEVEL;
 
-/** The drills with a part in the day's Vision block: those of the level in hand with a side not yet passed, or all of the last level once it has passed. */
-export function openDrills(state: TrainingState, routine: Routine): VisionDrill[] {
-  const runs = VISION_LEVELS[visionLevel(state, routine)]!;
-  const open = runs.filter((run) => !hasPassed(state, runKey(run), routine));
-  return [...new Set((open.length > 0 ? open : runs).map((run) => run.drill))];
-}
-
-/** What the day's plan takes from where Vision stands. */
-export const planOptions = (state: TrainingState, routine: Routine): PlanOptions => ({ visionDrills: openDrills(state, routine), knightRetired: knightRetired(state, routine) });
-
-/** The minutes each Vision drill has in a session of this type, from the block limits. */
+/** The minutes of one run of each Vision drill in a session of this type, from the block limits. */
 export function drillMinutes(blocks: Blocks, type: SessionType): Record<VisionDrill, number> {
   const minutes = {} as Record<VisionDrill, number>;
   for (const entry of blocks[type]) {
@@ -99,44 +89,62 @@ export function drillMinutes(blocks: Blocks, type: SessionType): Record<VisionDr
   return minutes;
 }
 
-/** A day as a number, one more each day: it decides which side goes first where a drill's runs do not go round its sides evenly. */
-export const dayNumber = (day: string): number => Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
-
-/** `total` whole runs shared out by weight; what is left after rounding down goes to the largest remainders, the earlier first. */
-function shareOut(total: number, weights: readonly number[]): number[] {
-  const sum = weights.reduce((all, weight) => all + weight, 0);
-  const exact = weights.map((weight) => (sum > 0 ? (total * weight) / sum : 0));
-  const shares = exact.map((value) => Math.floor(value));
-  const rest = exact.map((value, index) => ({ index, rest: value - Math.floor(value) })).sort((a, b) => b.rest - a.rest || a.index - b.index);
-  let left = total - shares.reduce((all, share) => all + share, 0);
-  for (const { index } of rest) {
-    if (left <= 0) break;
-    shares[index]! += 1;
-    left -= 1;
+/** The runs made on a day, in the order they were made, each by its drill and side. */
+export function runsOn(lines: readonly VisionLine[], day: string): string[] {
+  const runs = new Map<number, string>();
+  for (const line of lines) {
+    if (line.day === day && line.drill !== 'knight') runs.set(Number(line.run), line.side === '' ? line.drill : `${line.drill}:${line.side}`);
   }
-  return shares;
+  return [...runs].sort((a, b) => a[0] - b[0]).map(([, key]) => key);
+}
+
+const runOf = (key: string): VisionRun => {
+  const [drill, side = ''] = key.split(':');
+  return { drill: drill as VisionDrill, side: side as Side | '' };
+};
+
+/** Whether a drill had passed before `day`: what happens on a day does not change that day's block. */
+function passedBefore(state: TrainingState, key: string, routine: Routine, day: string): boolean {
+  const gate = gateOf(key, routine);
+  return gate !== undefined && daysPassed(state, key, routine).filter((passed) => passed < day).length >= gate.days;
 }
 
 export interface PlannedRun {
   run: VisionRun;
   /** Why it is in today's block: the current level, a check of a passed drill, or a drill that slipped at its check. */
   reason: 'level' | 'check' | 'slipped';
+  /** How long the run lasts on a day of the standard length: the minutes of its drill. */
+  minutes: number;
+  /** Whether it was made already. */
+  done: boolean;
 }
 
 /**
- * The runs of a Vision block of `count` runs. A drill that slipped at a check
- * takes one run a day. On a consolidation day passed drills are checked first,
- * the one checked longest ago first, in at most half of the block. The rest
- * goes to the drills of the current level not yet passed, each in proportion
- * to its own `minutes`: on a day with nothing else in the block that is
- * exactly its minutes. The drills take turns, and so do a drill's sides.
+ * The Vision block of `day`: the runs already made, given by `done`, then the
+ * ones still to come. Each drill of the current level is taken once from each
+ * of its sides not yet passed, for the drill's own minutes. Before them, a
+ * drill that slipped at a check takes one run; and on a consolidation day
+ * passed drills are checked, the one checked longest ago first, for no more
+ * than half the time of the level's runs, and one at least.
  */
-export function planVision(state: TrainingState, routine: Routine, minutes: Readonly<Record<VisionDrill, number>>, count: number, type: SessionType, turn = 0): PlannedRun[] {
-  const level = visionLevel(state, routine);
+export function planVision(state: TrainingState, routine: Routine, minutes: Readonly<Record<VisionDrill, number>>, type: SessionType, day: string, done: readonly string[] = []): PlannedRun[] {
+  const levels = VISION_LEVELS.findIndex((runs) => runs.some((run) => !passedBefore(state, runKey(run), routine, day)));
+  const level = levels === -1 ? VISION_LEVELS.length - 1 : levels;
+  const runs = VISION_LEVELS[level]!;
+  const open = runs.filter((run) => !passedBefore(state, runKey(run), routine, day));
+  const pool = open.length > 0 ? open : runs;
   const earlier = VISION_LEVELS.slice(0, level).flat();
-  const plan: PlannedRun[] = [];
+  const isEarlier = (key: string): boolean => earlier.some((run) => runKey(run) === key);
+
+  const plan: PlannedRun[] = done.map((key) => {
+    const run = runOf(key);
+    return { run, reason: isEarlier(key) ? 'check' : 'level', minutes: minutes[run.drill], done: true };
+  });
+  const coming = (run: VisionRun, reason: PlannedRun['reason']) => plan.push({ run, reason, minutes: minutes[run.drill], done: false });
+  const left = (run: VisionRun): boolean => !done.includes(runKey(run));
+
   for (const run of earlier) {
-    if (plan.length < count && hasSlipped(state, runKey(run), routine)) plan.push({ run, reason: 'slipped' });
+    if (left(run) && hasSlipped(state, runKey(run), routine)) coming(run, 'slipped');
   }
   if (type === 'consolidation') {
     const lastSeen = (run: VisionRun): string => {
@@ -144,57 +152,31 @@ export function planVision(state: TrainingState, routine: Routine, minutes: Read
       const now = drill ? settled(drill, runKey(run), routine) : undefined;
       return now?.checked ?? now?.passed.at(-1) ?? '';
     };
-    const passed = earlier.filter((run) => !hasSlipped(state, runKey(run), routine)).sort((a, b) => (lastSeen(a) < lastSeen(b) ? -1 : lastSeen(a) > lastSeen(b) ? 1 : 0));
-    const room = Math.max(count > 1 ? 1 : 0, Math.floor(count / 2)) - plan.length;
-    for (const run of passed.slice(0, Math.max(0, room))) plan.push({ run, reason: 'check' });
+    const passed = earlier.filter((run) => left(run) && !hasSlipped(state, runKey(run), routine)).sort((a, b) => (lastSeen(a) < lastSeen(b) ? -1 : lastSeen(a) > lastSeen(b) ? 1 : 0));
+    // What the earlier levels already take today counts against the checks' time.
+    let room = pool.reduce((sum, run) => sum + minutes[run.drill], 0) / 2 - plan.filter((entry) => isEarlier(runKey(entry.run))).reduce((sum, entry) => sum + entry.minutes, 0);
+    let none = !plan.some((entry) => isEarlier(runKey(entry.run)));
+    for (const run of passed) {
+      if (minutes[run.drill] > room && !none) break;
+      coming(run, 'check');
+      room -= minutes[run.drill];
+      none = false;
+    }
   }
-  const runs = VISION_LEVELS[level]!;
-  const open = runs.filter((run) => !hasPassed(state, runKey(run), routine));
-  const pool = open.length > 0 ? open : runs;
-  const drills = [...new Set(pool.map((run) => run.drill))];
-  const sides = drills.map((drill) => pool.filter((run) => run.drill === drill));
-  const shares = shareOut(Math.max(0, count - plan.length), drills.map((drill) => minutes[drill]));
-  const given = drills.map(() => 0);
-  for (let added = true; added && plan.length < count; ) {
-    added = false;
-    drills.forEach((_, at) => {
-      const own = sides[at]!;
-      // Where the runs do not go round the sides evenly, the side that starts changes from day to day.
-      const first = shares[at]! % own.length === 0 ? 0 : turn;
-      for (let round = 0; round < own.length && given[at]! < shares[at]!; round++) {
-        plan.push({ run: own[(first + given[at]!) % own.length]!, reason: 'level' });
-        given[at]! += 1;
-        added = true;
-      }
-    });
+  for (const run of pool) {
+    if (left(run)) coming(run, 'level');
   }
   return plan;
 }
 
-/** A drill's part of a day's Vision block: how many runs it has, and how many of them are done. */
-export interface DrillShare {
-  drill: VisionDrill;
-  runs: number;
-  done: number;
-}
+/** How long the day's Vision block is on a day of the standard length, in seconds. */
+export const visionSeconds = (plan: readonly PlannedRun[]): number => plan.reduce((sum, entry) => sum + entry.minutes, 0) * 60;
 
-/**
- * A day's Vision block by drill, whatever the side: the runs already done,
- * then what the plan holds for the runs still to come. A drill comes where
- * its first run does.
- */
-export function visionShares(plan: readonly PlannedRun[], done: readonly VisionDrill[]): DrillShare[] {
-  const shares = new Map<VisionDrill, DrillShare>();
-  const add = (drill: VisionDrill, isDone: boolean) => {
-    const share = shares.get(drill) ?? { drill, runs: 0, done: 0 };
-    share.runs += 1;
-    if (isDone) share.done += 1;
-    shares.set(drill, share);
-  };
-  for (const drill of done) add(drill, true);
-  for (const { run } of plan.slice(done.length)) add(run.drill, false);
-  return [...shares.values()];
-}
+/** What the day's plan takes from where Vision stands; `done` are the runs already made on `day`. */
+export const planOptions = (state: TrainingState, config: Config, day: string, done: readonly string[] = []): PlanOptions => ({
+  visionSeconds: (type) => visionSeconds(planVision(state, config.routine, drillMinutes(config.blocks, type), type, day, done)),
+  knightRetired: knightRetired(state, config.routine),
+});
 
 /** The time a drill's answers are measured against, in seconds, at one of its time steps. */
 export function targetSeconds(drill: VisionDrill, routine: Routine, step = 0): number {
