@@ -974,9 +974,11 @@ button.tiny {
   }
 }
 
-/* On a phone the navigation gives way to the drill's own controls while a session runs. */
+/* On a phone the navigation gives way to the drill's own controls while a session runs, and it shows
+   only on the screens it leads to: a screen opened from one of them has a back arrow in its place. */
 @media not ((min-width: 900px) and (orientation: landscape)) {
-  body.in-session .nav {
+  body.in-session .nav,
+  body.opened-screen .nav {
     display: none;
   }
 }

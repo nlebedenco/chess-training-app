@@ -509,6 +509,8 @@ Phone, portrait: a short reading area on top (the block's line and what is asked
 +--------------------------------+
 ```
 
+The navigation shows only on the five screens it leads to: Routine, Practice, Progress, Sets and Settings. A screen opened from one of them (a Practice drill's own screen, Game rating, a set file being browsed) has a back arrow at the top left instead and no navigation under it.
+
 Tablet in landscape and PC: a narrow navigation rail on the left, then the reading column, then the board on the right, as large as the window height allows. The reading column holds what is asked at the top, the answer area and buttons under it, and what the phone has to hide: the day's blocks with planned and used minutes, and the Calculation line editor at full size.
 
 ```
