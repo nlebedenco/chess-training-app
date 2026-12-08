@@ -896,9 +896,8 @@ button.tiny {
   background-color: rgb(240 164 41 / 40%);
 }
 
-/* Knight routes. The target has a green ring and the square the knight started from a small brown one.
-   Each square the knight has left has its jump's number in a blue disc. A square tapped or jumped to by
-   mistake has a red ring. */
+/* Knight routes. The target has a green ring. Each square of the route has its jump's number in a blue
+   disc. A square tapped by mistake has a red ring. */
 .cg-wrap square.target {
   background-image: radial-gradient(circle closest-side, transparent 66%, #3a7d44 69%, #3a7d44 80%, transparent 83%);
 }
@@ -907,15 +906,11 @@ button.tiny {
   background-image: radial-gradient(circle closest-side, transparent 66%, #e0483c 69%, #e0483c 80%, transparent 83%);
 }
 
-.cg-wrap square.origin {
-  background-image: radial-gradient(circle closest-side, transparent 15%, var(--board-frame) 19%, var(--board-frame) 29%, transparent 33%);
-}
-
 .cg-wrap square.jump {
   background-image: radial-gradient(circle closest-side, #1f5f99 55%, transparent 58%);
 }
 
-/* The last jump of a route that is shown lands on the target: the disc inside the ring. */
+/* The last jump of a route lands on the target: the disc inside the ring. */
 .cg-wrap square.jump.target {
   background-image:
     radial-gradient(circle closest-side, #1f5f99 55%, transparent 58%),

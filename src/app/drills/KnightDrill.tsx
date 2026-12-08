@@ -1,11 +1,10 @@
 // Knight routes: a white knight stands on the start square and the target
 // square has a ring. Tap each square the knight jumps to, in order: the
-// knight goes there, the square it started from keeps a small ring, and each
-// square it has left gets the number of its jump. Every jump has to be legal
-// and the route the shortest there is. After a miss the knight is back at the
-// start and one shortest route is shown, all its numbers at once. Next, at
-// the top right, goes on; on a route not solved yet it first gives the route
-// up, which is a miss.
+// knight stays where it is, and each square tapped gets the number of its
+// jump. Every jump has to be legal and the route the shortest there is. After
+// a miss one shortest route is shown, all its numbers at once. Next, at the
+// top right, goes on; on a route not solved yet it first gives the route up,
+// which is a miss.
 
 import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useRef, useState } from 'react';
@@ -91,12 +90,12 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
     const square = parseSquare(key)!;
     if (closed.current) return;
     const from = taps.current.at(-1) ?? route.from;
-    // A tap on the knight itself is no answer.
+    // A tap on the square the route has reached is no answer.
     if (square === from) return;
     const squares = [...taps.current, square];
     const jumps = squares.length;
     if (!isKnightJump(from, square)) {
-      // The knight cannot go there, so it does not.
+      // No knight jump leads there, so the square is no part of the route.
       setStrayed(square);
       return finish(false, squares, `${makeSquare(from)} to ${makeSquare(square)} is not a knight jump`);
     }
@@ -110,8 +109,6 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
     if ((key === 'Enter' || key === ' ') && outcome) next();
   });
 
-  // The knight stands where its last jump took it; after a miss it is back at the start, for the route that is shown.
-  const knight = missed ? route.from : (tapped.at(-1) ?? route.from);
   const marks = new Map<Key, string>();
   marks.set(makeSquare(route.to), 'target');
   if (answer) {
@@ -119,15 +116,13 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
     const wrong = outcome?.gaveUp ? undefined : (strayed ?? tapped.at(-1));
     if (wrong !== undefined && wrong !== route.from && !answer.includes(wrong)) marks.set(makeSquare(wrong), 'stray');
     answer.forEach((square, index) => marks.set(makeSquare(square), `jump step-${index + 1}${square === route.to ? ' target' : ''}`));
-  } else if (tapped.length > 0) {
-    marks.set(makeSquare(route.from), 'origin');
-    // The square the knight stands on needs no number: the knight is there.
-    tapped.slice(0, -1).forEach((square, index) => marks.set(makeSquare(square), `jump step-${index + 1}`));
+  } else {
+    tapped.forEach((square, index) => marks.set(makeSquare(square), `jump step-${index + 1}${square === route.to ? ' target' : ''}`));
   }
 
   return (
     <Stage
-      board={<Board fen={knightFen(knight)} orientation="white" coordinates={false} marks={marks} onSelect={tap} />}
+      board={<Board fen={knightFen(route.from)} orientation="white" coordinates={false} marks={marks} onSelect={tap} />}
       head={head?.(
         <button type="button" onClick={pressNext}>
           Next
