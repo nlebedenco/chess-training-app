@@ -787,6 +787,24 @@ input[type='checkbox'] {
   grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 
+/* The keys of Name square, under the board: the file typed so far stands small above them, and the panel
+   is no taller than it has to be, so that both rows are in view on a small phone. */
+.keys {
+  padding-block: 12px;
+}
+
+.keys .typed {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.keys .answers:last-child {
+  margin-bottom: 0;
+}
+
 .answers.two {
   grid-template-columns: 1fr 1fr;
   gap: 12px;

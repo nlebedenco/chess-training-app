@@ -223,8 +223,9 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
       prompt={run.drill === 'find' && !ended ? <p className="asked">{name}</p> : undefined}
     >
       {run.drill === 'name' && !ended && (
-        <section className="panel">
-          <p className="asked">{file ?? '·'}</p>
+        <section className="panel keys">
+          {/* The line above the keys: the file typed so far, or what the last wrong answer was. Under the keys it would be out of view on a small phone. */}
+          <p className={`typed${!file && note ? ' verdict-wrong' : ''}`}>{file ?? note ?? '·'}</p>
           <div className="answers eight">
             {FILES.map((letter) => (
               <button type="button" key={letter} className={file === letter ? 'chosen' : undefined} onClick={() => setFile(letter)}>
@@ -241,7 +242,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
           </div>
         </section>
       )}
-      {status}
+      {(run.drill !== 'name' || ended) && status}
     </Stage>
   );
 }
