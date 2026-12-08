@@ -35,7 +35,7 @@ import { KnightDrill } from '../drills/KnightDrill.tsx';
 import { LineDrill } from '../drills/LineDrill.tsx';
 import { SquareRun } from '../drills/SquareRun.tsx';
 import type { RunHead } from '../drills/shared.tsx';
-import { Stage, clockText, seconds as secondsText } from '../drills/shared.tsx';
+import { Stage, clockText, seconds as secondsText, useTick } from '../drills/shared.tsx';
 import { engine } from '../engine/stockfish.ts';
 import { keepScreenOn, setSessionOpen } from '../session/sitting.ts';
 import { useStore } from '../store/StoreContext.tsx';
@@ -441,6 +441,13 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   );
 }
 
+/** The time a run has left, counting down by itself. */
+function Countdown({ clock }: { clock: BlockClock }) {
+  useTick(500);
+  const left = clock.left();
+  return <>{left > 0 ? clockText(left) : 'time is up'}</>;
+}
+
 function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>) {
   const routine = training.config!.routine;
   const { limit } = choice;
@@ -454,13 +461,19 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
     return { item: randomRoute(training.random, hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1) };
   };
   const runner = useRunner<Route>({ clock, paused: false, next, onEnd: end });
-  // Neither the routes done nor the time is shown: they only take the eye off the board.
+  // The routes done are not shown: they only take the eye off the board. A run limited by time shows its countdown.
   const head = (next?: ReactNode) => (
     <section className="panel block-head">
       <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>Knight routes</h2>
-        <p className="muted small">Not recorded</p>
+        {limit.by === 'minutes' ? (
+          <p className="digits">
+            Not recorded · <Countdown clock={clock} />
+          </p>
+        ) : (
+          <p className="muted small">Not recorded</p>
+        )}
       </div>
       {next && <div className="block-controls">{next}</div>}
     </section>
