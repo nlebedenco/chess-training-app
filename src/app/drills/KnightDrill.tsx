@@ -139,7 +139,7 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
           {outcome.ok && <p className="prompt verdict-right">Shortest · {seconds(outcome.ms)}</p>}
           {missed && answer && (
             <>
-              <p className="prompt verdict-wrong">A miss{outcome.why && `: ${outcome.why}`}</p>
+              <p className="prompt verdict-wrong">Failed{outcome.why && `: ${outcome.why}`}</p>
               <p className="moves solution">{[route.from, ...answer].map(makeSquare).join(' → ')}</p>
             </>
           )}
