@@ -28,6 +28,29 @@
   background-size: 25% 25%;
 }
 
+/* Chessground's own marks, in one color each whether the square is light or dark: its translucent ones
+   come out as two shades. */
+.cg-wrap cg-board square.last-move {
+  background-color: #c9cf6a;
+}
+
+.cg-wrap cg-board square.selected {
+  background-color: #7d9461;
+}
+
+.cg-wrap cg-board square.move-dest {
+  background: radial-gradient(#7d9461 22%, transparent 0);
+}
+
+.cg-wrap cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 80%, #7d9461 80%);
+}
+
+.cg-wrap cg-board square.move-dest:hover,
+.cg-wrap cg-board square.move-dest.hover {
+  background: #7d9461;
+}
+
 /* A piece is drawn a little smaller than its square and centered in it; Chessground's
    own setting fills the square edge to edge. The whole square still takes the click. */
 .cg-wrap piece {

@@ -884,16 +884,18 @@ button.tiny {
   box-shadow: inset 0 0 0 max(4px, 0.7vmin) #e0483c;
 }
 
+/* A square filled with a color has that one color whether it is a light or a dark square: nothing of the
+   square shows through. */
 .cg-wrap square.right {
-  background-color: rgb(129 182 76 / 75%);
+  background-color: #8fb856;
 }
 
 .cg-wrap square.wrong {
-  background-color: rgb(224 72 60 / 75%);
+  background-color: #dc5a4b;
 }
 
 .cg-wrap square.picked {
-  background-color: rgb(240 164 41 / 40%);
+  background-color: #e9a53c;
 }
 
 /* Knight routes. The target has a green ring. Each square of the route has its jump's number in a blue
