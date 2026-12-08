@@ -24,7 +24,7 @@ const SIDES: Record<string, string> = { white: 'White', black: 'Black' };
 const endingName = (name: string): string => themeName(name.replaceAll('-', ' '));
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-export function Targets({ training }: { training: Training }) {
+export function Status({ training }: { training: Training }) {
   const config = training.config!;
   const { routine } = config;
   const rules = training.replayRules!;
@@ -109,7 +109,7 @@ export function Targets({ training }: { training: Training }) {
   const later = endings?.slice(endingIndex + 1).filter((item) => !item.passed) ?? [];
 
   return (
-    <section className="panel targets">
+    <section className="panel status">
       <h2>Status</h2>
       <dl>
         {visionRows.map(([name, text]) => (

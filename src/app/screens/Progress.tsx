@@ -18,7 +18,7 @@ import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { useTick } from '../drills/shared.tsx';
 import { guardNotes } from '../session/GuardNotes.tsx';
-import { CALC_NAMES, Targets } from '../session/Targets.tsx';
+import { CALC_NAMES, Status } from '../session/Status.tsx';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
@@ -432,7 +432,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
         </p>
       </Card>
 
-      <Targets training={training} />
+      <Status training={training} />
     </div>
   );
 }

@@ -1002,29 +1002,29 @@ button.tiny {
 }
 
 /* Where the routine stands: one line per block that grows. */
-.targets dl {
+.status dl {
   margin: 0;
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 10px 14px;
 }
 
-.targets dt {
+.status dt {
   color: var(--muted);
   font-weight: 600;
 }
 
-.targets dd {
+.status dd {
   margin: 0;
 }
 
 @media (max-width: 520px) {
-  .targets dl {
+  .status dl {
     grid-template-columns: 1fr;
     gap: 2px;
   }
 
-  .targets dd {
+  .status dd {
     margin-bottom: 8px;
   }
 }
