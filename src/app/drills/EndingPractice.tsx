@@ -321,7 +321,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       // The buttons are there from the start, so that nothing moves when the first move is made.
       under={<Navigator atStart={node.parent === undefined} atEnd={node.next === undefined} disabled={busy} onStart={() => go(0)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={toEnd} />}
       head={head?.(
-        limited ? `${clockText(limitSeconds - spent() / 1000)} left` : clockText(Math.floor(spent() / 1000)),
+        limited ? clockText(limitSeconds - spent() / 1000) : clockText(Math.floor(spent() / 1000)),
         // The next position is offered once the try is over, or where the position cannot be played at all.
         (!now.trying || now.problem !== undefined) && (
           <button type="button" onClick={onNext}>

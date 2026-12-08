@@ -203,7 +203,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
 
   const top = head?.({
     title: runTitle(run),
-    time: seconds === undefined ? undefined : left > 0 && !ended ? `${clockText(left)} left` : 'time is up',
+    time: seconds === undefined ? undefined : left > 0 && !ended ? clockText(left) : 'time is up',
     next: ended ? (
       <button type="button" onClick={onNext}>
         Next

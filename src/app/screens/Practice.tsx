@@ -580,7 +580,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       next={next}
     />
   );
-  const head = tile.ending ? positionHead(choice.positionSeconds === undefined ? clockText(0) : `${clockText(choice.positionSeconds)} left`) : blockHead();
+  const head = tile.ending ? positionHead(clockText(choice.positionSeconds ?? 0)) : blockHead();
 
   if (offline) {
     return (

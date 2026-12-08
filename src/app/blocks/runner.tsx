@@ -107,7 +107,7 @@ export function BlockHead({ title, clock, count, time, bare = false, back, contr
           {!bare && (
             <p className="digits">
               {count !== undefined && `${count} · `}
-              {time ?? (!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? `${clockText(left)} left` : 'time is up')}
+              {time ?? (!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? clockText(left) : 'time is up')}
             </p>
           )}
         </div>
