@@ -7,6 +7,7 @@ import type { StoredSet } from '../../core/store/dataStore.ts';
 import type { StoreInfo } from '../../core/store/provider.ts';
 import type { StoredPosition } from '../../core/sets/readSet.ts';
 import { solutionText, startOf } from '../../core/sets/solution.ts';
+import { BackArrow } from '../BackArrow.tsx';
 import { Board } from '../Board.tsx';
 import { Stage } from '../drills/shared.tsx';
 import { useMoveText } from '../moveText.ts';
@@ -214,11 +215,11 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
   if (!position || !view) {
     return (
       <div className="page">
-        <h1>{file}</h1>
+        <header className="page-head">
+          <BackArrow label="Back to Sets" onBack={onClose} />
+          <h1>{file}</h1>
+        </header>
         <p className="muted">This file has no usable positions.</p>
-        <button type="button" onClick={onClose}>
-          Back to Sets
-        </button>
       </div>
     );
   }
@@ -228,13 +229,16 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
     <Stage
       // The side to move is at the bottom, as in the drills. Nothing can be moved here.
       board={<Board fen={view.fen} orientation={view.start.turn} turn={view.start.turn} lastMove={view.lastMove} check={view.start.isCheck()} />}
-      prompt={
-        <>
-          <h2>{file}</h2>
-          <p className="prompt">
-            No. {position.number} <span className="muted">of {positions.at(-1)!.number}</span>
-          </p>
-        </>
+      head={
+        <section className="panel block-head">
+          <BackArrow label="Back to Sets" onBack={onClose} />
+          <div>
+            <h2>{file}</h2>
+            <p className="prompt">
+              No. {position.number} <span className="muted">of {positions.at(-1)!.number}</span>
+            </p>
+          </div>
+        </section>
       }
     >
         <section className="panel">
@@ -291,9 +295,6 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
                 {shown ? 'Hide solution' : 'Show solution'}
               </button>
             )}
-            <button type="button" className="quiet" onClick={onClose}>
-              Back to Sets
-            </button>
           </div>
         </section>
     </Stage>

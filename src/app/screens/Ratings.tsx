@@ -9,6 +9,7 @@ import { addRating, changeRating, ratingProblem, removeRating } from '../../core
 import type { RatingEntry } from '../../core/progress/ratings.ts';
 import { RATINGS_PATH } from '../../core/record/files.ts';
 import type { Training } from '../../core/training/training.ts';
+import { BackArrow } from '../BackArrow.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 
@@ -94,6 +95,7 @@ export function Ratings({ training, onClose }: { training: Training; onClose: ()
   return (
     <div className="page">
       <header className="page-head">
+        <BackArrow label="Back to Progress" onBack={onClose} />
         <h1>Game rating</h1>
         <SyncStatus />
       </header>
@@ -165,11 +167,6 @@ export function Ratings({ training, onClose }: { training: Training; onClose: ()
           )}
         </section>
       )}
-      <div className="actions">
-        <button type="button" className="quiet" onClick={onClose}>
-          Back to Progress
-        </button>
-      </div>
     </div>
   );
 }

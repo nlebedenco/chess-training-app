@@ -24,6 +24,7 @@ import type { EndingItem, PositionItem } from '../../core/training/queues.ts';
 import type { Training, VisionFields } from '../../core/training/training.ts';
 import { BlockClock } from '../blocks/clock.ts';
 import type { EndedBy } from '../blocks/clock.ts';
+import { BackArrow } from '../BackArrow.tsx';
 import { BlockHead, BlockWait, useRunner } from '../blocks/runner.tsx';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Next } from '../blocks/runner.tsx';
@@ -185,6 +186,13 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
 
   const head = (
     <section className="panel block-head">
+      <BackArrow
+        label="Back to Practice"
+        onBack={() => {
+          setPicked(undefined);
+          setSummary(undefined);
+        }}
+      />
       <div>
         <h2>{tile.name}</h2>
         <p className="muted small">Not recorded</p>
@@ -292,16 +300,6 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
         >
           {summary ? 'Start again' : 'Start'}
         </button>
-        <button
-          type="button"
-          className="quiet"
-          onClick={() => {
-            setPicked(undefined);
-            setSummary(undefined);
-          }}
-        >
-          Back
-        </button>
       </div>
     </section>
   );
@@ -386,12 +384,9 @@ function PracticeRun({ training, tablebase, choice, onEnd }: RunProps) {
 /** The seconds a run may take; none when it is limited by a number, or not at all. */
 const limitSeconds = (limit: Limit): number | undefined => (limit.by === 'minutes' ? limit.value * 60 : undefined);
 
-function StopButton({ onStop }: { onStop: () => void }) {
-  return (
-    <button type="button" className="quiet" onClick={onStop}>
-      Stop
-    </button>
-  );
+/** The way out of a run: it stops the run and goes back to the drill's own screen, which shows what was done. */
+function StopArrow({ onStop }: { onStop: () => void }) {
+  return <BackArrow label="Stop" onBack={onStop} />;
 }
 
 function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>) {
@@ -413,12 +408,10 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   const count = (answer: VisionFields) => tally.current.add(answer.ok === '1' ? 'Right' : 'Wrong', Number(answer.ms));
   const head = (
     <section className="panel block-head">
+      <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>{choice.tile.name}</h2>
         <p className="muted small">Not recorded</p>
-      </div>
-      <div className="block-controls">
-        <StopButton onStop={() => end('stopped')} />
       </div>
     </section>
   );
@@ -460,7 +453,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   };
   const runner = useRunner<Route>({ clock, paused: false, next, onEnd: end });
   const done = tally.current.answers;
-  const head = <BlockHead title="Knight routes" clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} controls={<StopButton onStop={() => end('stopped')} />} />;
+  const head = <BlockHead title="Knight routes" clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} back={<StopArrow onStop={() => end('stopped')} />} />;
   if (!runner.current) return <BlockWait head={head}><p className="muted">One moment…</p></BlockWait>;
   return (
     <KnightDrill
@@ -558,19 +551,17 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   // An ending's clock is the position's own, and its positions are counted in the summary only.
   const positionHead = (time: string) => (
     <section className="panel block-head">
+      <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>{tile.name}</h2>
         <p className="digits">Not recorded · {time}</p>
-      </div>
-      <div className="block-controls">
-        <StopButton onStop={() => end('stopped')} />
       </div>
     </section>
   );
   const head = tile.ending ? (
     positionHead(choice.positionSeconds === undefined ? clockText(0) : `${clockText(choice.positionSeconds)} left`)
   ) : (
-    <BlockHead title={tile.name} clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} controls={<StopButton onStop={() => end('stopped')} />} />
+    <BlockHead title={tile.name} clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} back={<StopArrow onStop={() => end('stopped')} />} />
   );
 
   if (offline) {

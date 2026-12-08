@@ -329,6 +329,23 @@ button.quiet {
   background: var(--raised);
 }
 
+/* The way back from a screen opened from another one: an arrow left of the title, which takes the room beside it. */
+
+button.back-arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+.back-arrow + * {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 button.danger {
   color: #fff;
   background: var(--wrong);

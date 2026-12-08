@@ -94,13 +94,14 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
   };
 }
 
-/** The line above a drill: the block, its clock, how far it is, and the way out. */
-export function BlockHead({ title, clock, count, controls }: { title: string; clock: BlockClock; count?: string | undefined; controls?: ReactNode }) {
+/** The line above a drill: the way back where there is one, the block, its clock, how far it is, and its buttons. */
+export function BlockHead({ title, clock, count, back, controls }: { title: string; clock: BlockClock; count?: string | undefined; back?: ReactNode; controls?: ReactNode }) {
   useTick(500);
   const left = clock.left();
   return (
     <>
       <section className="panel block-head">
+        {back}
         <div>
           <h2>{title}</h2>
           <p className="digits">
