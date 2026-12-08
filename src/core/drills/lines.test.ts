@@ -48,30 +48,6 @@ describe('the lines of a position being explored', () => {
     expect(written(lines)).toBe('1... Kg3 2. Kg1 Qb1# ( 2... Qg2# )');
   });
 
-  it('tell whether a mate in so many moves is there, against the replies that count', () => {
-    const lines = new Lines(START);
-    // 1. Kg6 Kg8 2. Qb8#, and a slower try 1. Qa7 Kg8 2. Kg6 Kh8 3. Qh7#.
-    const reply = play(lines, 0, 'f6g6', 'h8g8');
-    play(lines, reply, 'b7b8');
-    const slow = play(lines, 0, 'b7a7');
-    play(lines, slow, 'h8g8', 'f6g6', 'g8h8', 'a7h7');
-    const replies = new Set([reply]);
-    expect(lines.matesWithin(0, 2, replies)).toBe(true);
-    expect(lines.matesWithin(0, 1, replies)).toBe(false);
-    // From the position after the first move, with the defender to move: one more move of the winner.
-    expect(lines.matesWithin(1, 1, replies)).toBe(true);
-    expect(lines.matesWithin(reply, 1, replies)).toBe(true);
-    // The same mate does not count when its reply was not the tablebase's own.
-    expect(lines.matesWithin(0, 2, new Set())).toBe(false);
-    // The slower line: after its first move two more are needed, and from the start three.
-    const slowReplies = new Set([5, 7]);
-    expect(lines.matesWithin(slow, 1, slowReplies)).toBe(false);
-    expect(lines.matesWithin(slow, 2, slowReplies)).toBe(true);
-    expect(lines.matesWithin(slow, 2, new Set([5]))).toBe(false);
-    expect(lines.matesWithin(0, 2, slowReplies)).toBe(false);
-    expect(lines.matesWithin(0, 3, slowReplies)).toBe(true);
-  });
-
   it('step forward along the line made or visited last', () => {
     const lines = new Lines(START);
     const main = play(lines, 0, 'f6g6', 'h8g8');

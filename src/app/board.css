@@ -2,7 +2,7 @@
 
 .board {
   /* How wide the frame is, on every side. */
-  --frame: clamp(13px, 2.4vmin, 22px);
+  --frame: clamp(15px, 2.8vmin, 26px);
   position: relative;
   width: 100%;
   aspect-ratio: 1;
@@ -53,7 +53,7 @@
 /* Coordinates, in the frame: rank numbers down the left side, file letters along the bottom. */
 .cg-wrap coords {
   font-family: inherit;
-  font-size: clamp(10px, 1.5vmin, 13px);
+  font-size: clamp(12px, 2vmin, 17px);
   font-weight: 700;
   line-height: 1;
   opacity: 1;

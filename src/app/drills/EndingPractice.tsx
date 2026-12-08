@@ -5,9 +5,11 @@
 // every move made is kept as a line, any position of a line can be returned
 // to, and from there either side can be given another move. A move of yours
 // is still answered: by the reply already on the line, or else by the best
-// defense. Nothing is
-// recorded, so there is nothing to give up or skip: a new position can be
-// asked for at any time.
+// defense. Nothing is recorded, so there is nothing to give up or skip. The
+// solution, the shortest mate from the start, can be asked for until the
+// position is solved in as few moves; asked for before the position is
+// solved, it makes the try a failed one. A new position can be asked for once
+// the try is over.
 
 import type { NormalMove } from 'chessops/types';
 import { parseUci } from 'chessops/util';
@@ -20,7 +22,7 @@ import type { EndingResult } from '../../core/drills/grading.ts';
 import { Lines } from '../../core/drills/lines.ts';
 import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
 import { useMoveText } from '../moveText.ts';
-import { askedText, ENDING_NAMES, tryText } from './endingText.ts';
+import { ENDING_NAMES, tryText } from './endingText.ts';
 import { Navigator, PlayBoard, Stage, clockText, keysOfText, sideName, useKeys, useTick } from './shared.tsx';
 
 export interface EndingPracticeProps {
@@ -45,6 +47,8 @@ interface Outcome {
   /** Thinking time over all your moves. */
   ms: number;
   note: string;
+  /** The position the try ended on. */
+  at: number;
 }
 
 /** Everything that changes while a position is on the board. It is changed in place and the screen is then drawn again. */
@@ -55,15 +59,17 @@ interface Play {
   par?: number;
   /** Whether the first try is still on. */
   trying: boolean;
+  /** The moves made in a try that was left without a result. */
+  triedMoves?: number;
   outcome?: Outcome;
+  /** Whether the solution is among the lines. */
+  solutionShown?: boolean;
   /** What the tablebase is being asked for; nothing when it is not being asked. */
   waiting?: string;
   problem?: string;
   retry?: () => void;
   /** What the tablebase has said, by position: no position is asked for twice. */
   answers: Map<string, TableAnswer>;
-  /** The positions the tablebase's own moves led to: its replies and the solutions it has shown. */
-  tablebaseMoves: Set<number>;
   thinking: { since: number; ms: number };
 }
 
@@ -75,7 +81,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const written = useMoveText();
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const play = useRef<Play>(undefined);
-  play.current ??= { lines: new Lines(fen), at: 0, trying: true, waiting: 'par', answers: new Map(), tablebaseMoves: new Set(), thinking: { since: performance.now(), ms: 0 } };
+  play.current ??= { lines: new Lines(fen), at: 0, trying: true, waiting: 'par', answers: new Map(), thinking: { since: performance.now(), ms: 0 } };
   const now = play.current;
   const { lines } = now;
   const winner = useMemo(() => lines.position(0).turn, [lines]);
@@ -139,6 +145,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const leaveTry = () => {
     if (!now.trying) return;
     now.thinking.ms = spent();
+    now.triedMoves = lines.moves(now.at);
     now.trying = false;
   };
 
@@ -146,7 +153,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const finish = (result: EndingResult, moves: number, note: string) => {
     if (!now.trying) return;
     now.trying = false;
-    now.outcome = { result, moves, ms: Math.round(now.thinking.ms), note };
+    now.outcome = { result, moves, ms: Math.round(now.thinking.ms), note, at: now.at };
     onResult(result, now.outcome.ms);
   };
 
@@ -183,7 +190,6 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
         const replyMove = reply && (parseUci(reply.uci) as NormalMove | undefined);
         const next = replyMove && lines.add(id, replyMove);
         if (!replyMove || next === undefined) return finish('failed', count, 'the tablebase gave no reply');
-        now.tablebaseMoves.add(next);
         if (now.at === id) now.at = next;
         if (after.board.occupied.has(replyMove.to)) finish('failed', count, 'lost a piece');
         now.thinking.since = performance.now();
@@ -210,23 +216,30 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     go(to);
   };
 
-  /** Adds the shortest mate from the position on the board as a line; the board stays where it is. */
-  const showLine = () => {
-    const from = now.at;
-    const start = lines.node(from).fen;
-    const winnerToMove = lines.position(from).turn === winner;
-    leaveTry();
+  /**
+   * Adds the solution, the shortest mate from the start, as a line, and goes to the start, from where
+   * stepping forward follows it. Asked for before the position is solved, it makes the try a failed one.
+   */
+  const showSolution = () => {
+    if (now.par === undefined || now.solutionShown || now.waiting !== undefined) return;
+    if (!now.outcome) {
+      leaveTry();
+      now.outcome = { result: 'failed', moves: now.triedMoves ?? 0, ms: Math.round(now.thinking.ms), note: 'solution shown', at: -1 };
+      onResult('failed', now.outcome.ms);
+    }
     ask(
       'line',
-      async () => (outlookOf(await probe(start), winnerToMove).won ? shortestMate(start, { probe }, 80, winnerToMove) : []),
+      () => shortestMate(fen, { probe }),
       (ucis) => {
-        let at = from;
+        let at = 0;
         for (const uci of ucis) {
           const next = lines.add(at, parseUci(uci) as NormalMove);
           if (next === undefined) break;
-          now.tablebaseMoves.add(next);
           at = next;
         }
+        now.solutionShown = true;
+        now.at = 0;
+        lines.follow(at);
       },
     );
   };
@@ -270,15 +283,13 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       : ended
         ? 'A draw: too few pieces are left to mate.'
         : `${sideName(shown.turn)} to move${!outlook ? '' : !outlook.won ? ' · a draw with best play' : outlook.mateIn === undefined ? ' · won with best play' : ` · mate in ${outlook.mateIn} with best play`}.`;
-  const limits = now.par === undefined ? undefined : endingLimits(now.par, rules);
   const { outcome } = now;
   const busy = now.waiting !== undefined;
   const tokens = lines.text();
-  // The solution is offered where there is one to show: not for a position already mated or drawn, and not
-  // where the lines already hold a mate in as few moves against the tablebase's own defense, since another
-  // one just as short would only confuse. A mate against a defense made by hand does not count.
-  const solved = outlook?.mateIn !== undefined && lines.matesWithin(node.id, outlook.mateIn, now.tablebaseMoves);
-  const offered = !ended && (now.trying || (outlook !== undefined && outlook.won && !solved));
+  // The solution belongs to the position as a whole, wherever the board stands: it is offered until it is
+  // among the lines, unless the try found a mate in as few moves.
+  const needed = !outcome || outcome.result === 'failed' || (now.par !== undefined && outcome.moves > now.par);
+  const offered = !now.solutionShown && needed && (now.par !== undefined || now.waiting === 'par');
 
   return (
     <Stage
@@ -301,11 +312,9 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       }
     >
       <section className="panel">
-        {now.trying && now.par !== undefined && limits && (
-          <p className="digits">{askedText(lines.moves(now.at) + 1, now.par, limits)}</p>
-        )}
         {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
-        {exploring && now.par !== undefined && <p className="digits">{standing}</p>}
+        {/* Where the try itself ended in mate or a draw, its result has said so already. */}
+        {exploring && now.par !== undefined && !(ended && outcome?.at === node.id) && <p className="digits">{standing}</p>}
         {busy && <p className="muted">{now.waiting === 'par' ? 'Asking the tablebase for the shortest mate…' : now.waiting === 'line' ? 'Asking the tablebase for the solution…' : 'The tablebase is choosing the defense…'}</p>}
         {now.problem !== undefined && (
           <div className="problem" role="alert">
@@ -335,13 +344,16 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
             <Navigator atStart={node.parent === undefined} atEnd={node.next === undefined} disabled={busy} onStart={() => go(0)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={toEnd} />
           </>
         )}
+        {/* A new position is offered once the try is over, or where the position cannot be played at all. */}
         <div className="actions">
-          <button type="button" className={now.trying ? 'quiet' : undefined} onClick={onNext}>
-            New position
-          </button>
           {offered && (
-            <button type="button" className="quiet" onClick={showLine} disabled={busy || now.par === undefined}>
+            <button type="button" className="quiet" onClick={showSolution} disabled={busy || now.par === undefined}>
               Show solution
+            </button>
+          )}
+          {(!now.trying || now.problem !== undefined) && (
+            <button type="button" onClick={onNext}>
+              New position
             </button>
           )}
         </div>

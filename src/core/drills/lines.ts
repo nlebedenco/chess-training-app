@@ -82,25 +82,6 @@ export class Lines {
   }
 
   /**
-   * Whether the tree holds a mate from a position within so many moves of the
-   * side that moved first. Only the lines whose every reply is one of
-   * `replies` count: a mate against any other defense proves nothing.
-   */
-  matesWithin(from: number, moves: number, replies: ReadonlySet<number>): boolean {
-    const first = this.node(0).fen.split(' ')[1];
-    const walk = (id: number, left: number): boolean => {
-      const node = this.node(id);
-      const attacking = node.fen.split(' ')[1] === first;
-      return node.children.some((child) => {
-        if (!attacking) return replies.has(child) && walk(child, left);
-        if (left === 0) return false;
-        return this.node(child).san!.endsWith('#') || walk(child, left - 1);
-      });
-    };
-    return walk(from, moves);
-  }
-
-  /**
    * The whole tree as it is written: the first line made, with every other
    * line in brackets after the move it replaces. A move carries its number
    * when White makes it, and when Black's move opens a line or follows a bracket.

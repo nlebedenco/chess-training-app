@@ -19,7 +19,7 @@ import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
 import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
-import { askedText, ENDING_NAMES, tryText } from './endingText.ts';
+import { ENDING_NAMES, tryText } from './endingText.ts';
 import { Navigator, PlayBoard, Stage, keysOf, sideName, useKeys } from './shared.tsx';
 
 export interface EndingAnswer {
@@ -169,7 +169,6 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
   });
 
   const shown = line ? line.positions[line.at]! : pos;
-  const limits = par === undefined ? undefined : endingLimits(par, rules);
 
   return (
     <Stage
@@ -186,9 +185,6 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
       <section className="panel">
         {!outcome && (
           <>
-            {par !== undefined && limits && (
-              <p className="digits">{askedText(moves + 1, par, limits)}</p>
-            )}
             {busy && <p className="muted">{par === undefined ? 'Asking the tablebase for the shortest mate…' : 'The tablebase is choosing the defense…'}</p>}
             {problem && (
               <div className="problem" role="alert">
@@ -224,7 +220,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
               <button type="button" onClick={onNext} disabled={busy}>
                 Next
               </button>
-              {!line && (outcome.result === 'failed' || outcome.result === 'slower') && (
+              {!line && (outcome.result === 'failed' || outcome.result === 'unknown' || outcome.moves > outcome.par) && (
                 <button type="button" className="quiet" onClick={showLine} disabled={busy}>
                   Show solution
                 </button>
