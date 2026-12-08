@@ -553,7 +553,7 @@ If the guess is already used by another device in the record, a number is added 
 
 - **No branch setting.** The app asks GitHub which branch is the repo's default and uses that one, at every start. For your data repo that is `master`. If the default branch is ever renamed or changed on GitHub, the app follows without anything to reconfigure.
 - **Check on connect.** The app reads the repo with the token and confirms that the token may write to it and that the config files are there, before it saves anything. A wrong repo name, a token without write permission and an empty repo each get their own message.
-- **Stays connected.** The details are kept in the browser's storage on that device, so the screen is seen once per device. It comes back only when GitHub rejects the token, for example after it expires, and then asks for the token alone.
+- **Stays connected.** The details are kept in the browser's storage on that device, so the screen is seen once per device. It comes back only when GitHub rejects the token itself, for example after it expires (a token GitHub still accepts, used with a repository it is not for, is reported as a repository that cannot be found), and then asks for the token alone.
 - **Disconnect** in Settings forgets the token and removes the device's copy of the data. Anything not yet pushed is pushed first, or you are warned.
 - **Provider as a seam.** Everything the app needs from the data store is behind one small interface: list files with their fingerprints, fetch a file, and commit several files at once only if nothing changed in between. GitHub is its one implementation. Another provider can be added later if it offers the same three things to a browser page; nothing else in the app would change.
 

@@ -89,6 +89,19 @@ export class GitHubProvider implements Provider {
     return this.repo;
   }
 
+  /** Whether GitHub accepts the token at all, asked without naming a repository. The question does not count toward the hourly allowance. */
+  private async tokenAccepted(): Promise<boolean> {
+    try {
+      const response = await this.request(`${API}/rate_limit`, {
+        headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${this.token}`, 'X-GitHub-Api-Version': '2022-11-28' },
+        cache: 'no-store',
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
   /** One request to the repo's part of the API. Statuses in `accepted` are returned; other failures throw. */
   private async call(method: string, path: string, body?: unknown, accepted: readonly number[] = [], accept = 'application/vnd.github+json'): Promise<Response> {
     let response: Response;
@@ -114,7 +127,12 @@ export class GitHubProvider implements Provider {
       .then((answer: { message?: string }) => answer.message ?? '')
       .catch(() => '');
     const limited = response.status === 429 || response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after') || /rate limit/i.test(message);
-    if (response.status === 401) throw new StoreError('token', 'GitHub rejected the token');
+    if (response.status === 401) {
+      // GitHub gives this answer to a good token too, when the repository named is not one the token is for.
+      // So the token is asked about on its own before it is blamed.
+      if (await this.tokenAccepted()) throw new StoreError('not-found', 'no such repository, or the token cannot see it');
+      throw new StoreError('token', 'GitHub rejected the token');
+    }
     if (limited) throw new StoreError('slow-down', 'GitHub asked for fewer requests');
     if (response.status === 403) throw new StoreError('no-write', message || 'the token is not allowed to do this');
     if (response.status === 404) throw new StoreError('not-found', 'no such repository, or the token cannot see it');

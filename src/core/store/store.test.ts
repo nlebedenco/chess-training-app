@@ -392,6 +392,11 @@ describe('the GitHub store', () => {
     await expect(refused.provider.commit({ commit: 'c1', root: 't1', date: '' }, [], 'm', { name: 'n', email: 'e' })).rejects.toMatchObject({ kind: 'refused' });
 
     await expect(fake({ 'GET ': { status: 401, body: { message: 'Bad credentials' } } }).provider.head()).rejects.toMatchObject({ kind: 'token' });
+    // The same answer for a token GitHub accepts when asked without a repository: the repository is what is wrong.
+    const wrongName = fake({ 'GET ': { status: 401, body: { message: 'Bad credentials' } }, 'GET https://api.github.com/rate_limit': { body: {} } });
+    await expect(wrongName.provider.head()).rejects.toMatchObject({ kind: 'not-found' });
+    expect(wrongName.calls.at(-1)!.headers.Authorization).toBe('Bearer the-token');
+    expect(await checkStore(wrongName.provider)).toMatch(/^No such repository/);
     await expect(fake({}).provider.head()).rejects.toMatchObject({ kind: 'not-found' });
     await expect(fake({ 'GET ': { body: repo } }).provider.head()).rejects.toMatchObject({ kind: 'empty' });
     expect(await fake({ 'POST /git/blobs': { status: 403, body: { message: 'Resource not accessible by personal access token' } } }).provider.canWrite()).toBe(false);
