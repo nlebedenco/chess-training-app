@@ -988,7 +988,7 @@ button.tiny {
   margin: 0;
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 14px;
+  gap: 10px 14px;
 }
 
 .targets dt {
@@ -1325,4 +1325,48 @@ button.tiny {
 /* A screen's title above a board. */
 .stage-title {
   margin: 0;
+}
+
+/* The game ratings: a line to add an entry, then the entries. */
+.ratings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 24em;
+}
+
+.ratings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ratings li + li {
+  margin-top: 10px;
+}
+
+.ratings input[type='number'] {
+  width: 4em;
+  padding-left: 7px;
+  padding-right: 7px;
+}
+
+.rating-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rating-actions button {
+  padding: 6px 10px;
+}
+
+.rating-date {
+  min-width: 6.5em;
+}
+
+/* The figure takes the room that is left, so the buttons line up at the right. */
+.rating-figure {
+  flex: 1;
+  min-width: 3em;
 }

@@ -11,6 +11,7 @@ import { loadConfig, readConfigFile, setRules } from '../config/load.ts';
 import { CONFIG_FILES, DATA_FORMAT } from '../config/schema.ts';
 import type { Config } from '../config/schema.ts';
 import type { Finding } from '../finding.ts';
+import { mergeRatings } from '../progress/ratings.ts';
 import { RATINGS_PATH, addDays, dayOf, mergeRecord, recordFile } from '../record/files.ts';
 import type { SetRules } from '../sets/checkRecord.ts';
 import { SetsChecker } from '../sets/checkStore.ts';
@@ -29,7 +30,7 @@ interface Waiting {
   line?: string;
   /** Other files: the whole new text. */
   text?: string;
-  /** For the block limits: the file as it was when the change was made, so that a change made elsewhere meanwhile can be kept. */
+  /** For the block limits and the game ratings: the file as it was when the change was made, so that a change made elsewhere meanwhile can be kept. */
   base?: string;
   /** What happened, for the commit message. */
   message: string;
@@ -387,6 +388,8 @@ export class DataStore {
         return blocksText(result.merged);
       }
     }
+    // The game ratings changed in the store since this device's change was made: both sets of entries are kept.
+    if (path === RATINGS_PATH && base !== undefined && stored !== undefined && stored !== base) return mergeRatings(base, stored, ours.text);
     return ours.text;
   }
 

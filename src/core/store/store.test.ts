@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { attemptsPath, formatLine, ATTEMPT_COLUMNS, sessionsPath, SESSION_COLUMNS } from '../record/files.ts';
+import { addRating, changeRating, removeRating } from '../progress/ratings.ts';
+import { attemptsPath, formatLine, ATTEMPT_COLUMNS, RATINGS_PATH, sessionsPath, SESSION_COLUMNS } from '../record/files.ts';
 import type { AttemptLine, SessionLine } from '../record/files.ts';
 import { checkStore, freeLabel, guessLabel, labelProblem } from './connect.ts';
 import { DataStore } from './dataStore.ts';
@@ -200,6 +201,29 @@ describe('the data store', () => {
     await pc.addLine(attemptsPath(DAY), attempt('2026-12-07T18:00:03.000Z', 'c', 'PC'), 'PC third again');
     await pc.push();
     expect(provider.files.get('log/attempts/2026-12/07.csv')!.trim().split('\n').length).toBe(4);
+  });
+
+  it('keeps the game ratings entered on two devices', async () => {
+    const provider = new MemoryProvider(sampleFiles());
+    await provider.write({ [RATINGS_PATH]: 'date,rating\n2026-06-01,1480\n2026-09-02,1512\n' });
+    const pad = open(provider, 'iPad');
+    const pc = open(provider, 'PC');
+    await pad.sync();
+    await pc.sync();
+
+    const before = (await pad.read(RATINGS_PATH))!;
+    await pad.writeFile(RATINGS_PATH, addRating(before, { date: '2026-12-07', rating: 1530 }), 'Game rating added', before);
+    await pad.push();
+    // The PC does not know of the iPad's entry: it removes one of its own and corrects another.
+    const was = (await pc.read(RATINGS_PATH))!;
+    const removed = removeRating(was, { date: '2026-06-01', rating: 1480 });
+    await pc.writeFile(RATINGS_PATH, removed, 'Game rating removed', was);
+    await pc.writeFile(RATINGS_PATH, changeRating(removed, { date: '2026-09-02', rating: 1512 }, { date: '2026-09-03', rating: 1515 }), 'Game rating changed', removed);
+    // The device sees its own changes at once.
+    expect(await pc.read(RATINGS_PATH)).toBe('date,rating\n2026-09-03,1515\n');
+    await pc.push();
+    expect(pc.state.waiting).toBe(0);
+    expect(provider.files.get(RATINGS_PATH)).toBe('date,rating\n2026-12-07,1530\n2026-09-03,1515\n');
   });
 
   it('replaces a device’s own session line and leaves the other device’s alone', async () => {

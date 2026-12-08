@@ -1,6 +1,6 @@
 // Where the routine stands: for each row of the day's table that grows, the
-// mark it has to reach and how far it is. Shown under the day's plan, and on the
-// Progress screen.
+// mark it has to reach and how far it is, each on a line of its own. Shown
+// under the day's plan, and on the Progress screen.
 
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -22,6 +22,7 @@ export const CALC_NAMES: Record<string, string> = { mate2: 'mate in 2', mate3: '
 const SIDES: Record<string, string> = { white: 'White’s side', black: 'Black’s side' };
 
 const endingName = (name: string): string => themeName(name.replaceAll('-', ' '));
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function Targets({ training }: { training: Training }) {
   const config = training.config!;
@@ -69,7 +70,6 @@ export function Targets({ training }: { training: Training }) {
     const back = runs.some((run) => hasSlipped(state, runKey(run), routine));
     const parts = runs.map((run) => (run.side === '' ? standing(run) : `${SIDES[run.side]} ${standing(run)}`));
     if (drill === 'reach') parts.push(`${reachPieces(state, routine)} of ${routine.vision.reach.pieces.max} pieces`);
-    const text = parts.join(' · ');
     const first = runKey(runs[0]!);
     const gate = gateOf(first, routine)!;
     // A drill not yet passed is measured at its first time; one that is back names its own time above.
@@ -77,8 +77,10 @@ export function Targets({ training }: { training: Training }) {
     return [
       DRILL_NAMES[drill],
       <>
-        {text.charAt(0).toUpperCase() + text.slice(1)}
-        {(unpassed || back) && <span className="muted"> · a day counts at {counts}</span>}
+        {parts.map((part) => (
+          <div key={part}>{capital(part)}</div>
+        ))}
+        {(unpassed || back) && <div className="muted">A day counts at {counts}</div>}
       </>,
     ];
   });
@@ -86,7 +88,7 @@ export function Targets({ training }: { training: Training }) {
   // Mate in 1
   const mates = routine.mates1.new_per_day;
   const firstTry = tacticsGate(state, routine);
-  const firstTryNow = firstTry.results === 0 ? 'none shown yet' : `now ${percent(firstTry.share)} over the last ${firstTry.results}`;
+  const firstTryNow = firstTry.results === 0 ? 'None shown yet' : `Now ${percent(firstTry.share)} over the last ${firstTry.results}`;
 
   // Tactics
   const tactics = tacticsOf(state);
@@ -123,35 +125,41 @@ export function Targets({ training }: { training: Training }) {
             `Passed: routes of ${routine.knight.min_jumps_after_gate} jumps or more.`
           ) : (
             <>
-              {Math.min(daysPassed(state, 'knight', routine).length, routine.knight.gate.days)} of {days(routine.knight.gate.days)}
-              <span className="muted"> · a day counts at {targetText(gateOf('knight', routine)!)}</span>
+              <div>
+                {Math.min(daysPassed(state, 'knight', routine).length, routine.knight.gate.days)} of {days(routine.knight.gate.days)}
+              </div>
+              <div className="muted">A day counts at {targetText(gateOf('knight', routine)!)}</div>
             </>
           )}
         </dd>
         <dt>Mate in 1</dt>
         <dd>
-          {state.mates1Raised
-            ? `Up to ${mates.raised} new positions a day while first-try success on new positions stays at ${percent(mates.drop_below)} or more; below that, ${mates.normal}`
-            : `Up to ${mates.normal} new positions a day; ${mates.raised} once first-try success on new positions is at ${percent(mates.raise_at)} or more`}
-          <span className="muted"> · {firstTryNow}</span>
+          <div>
+            {state.mates1Raised
+              ? `Up to ${mates.raised} new positions a day while first-try success on new positions stays at ${percent(mates.drop_below)} or more; below that, ${mates.normal}`
+              : `Up to ${mates.normal} new positions a day; ${mates.raised} once first-try success on new positions is at ${percent(mates.raise_at)} or more`}
+          </div>
+          <div className="muted">{firstTryNow}</div>
         </dd>
         <dt>Tactics</dt>
         <dd>
           {tactics.started === '' ? (
             <>
-              Own-game positions only. Themes open at {percent(routine.tactics.start.mates1_success)} first-try success over the last {routine.tactics.start.last} new Mate in 1 positions, on{' '}
-              {days(routine.tactics.start.days)} or more
-              <span className="muted">
-                {' '}
-                · {firstTry.results === 0 ? 'none shown yet' : `now ${percent(firstTry.share)} over ${firstTry.results} on ${days(firstTry.days)}`}
+              <div>
+                Own-game positions only. Themes open at {percent(routine.tactics.start.mates1_success)} first-try success over the last {routine.tactics.start.last} new Mate in 1 positions, on{' '}
+                {days(routine.tactics.start.days)} or more
+              </div>
+              <div className="muted">
+                {firstTry.results === 0 ? 'None shown yet' : `Now ${percent(firstTry.share)} over ${firstTry.results} on ${days(firstTry.days)}`}
                 {firstTry.recall ? '' : ', and recall on reviews is below its line'}
-              </span>
+              </div>
             </>
           ) : (
             <>
-              Puzzle rating {Math.round(ratings.overall.rating)} ± {Math.round(ratings.overall.deviation)}.{' '}
-              {tactics.themes
-                .map((theme) => {
+              <div>
+                Puzzle rating {Math.round(ratings.overall.rating)} ± {Math.round(ratings.overall.deviation)}
+              </div>
+              {tactics.themes.map((theme) => {
                   const own = ratings.themes[theme.name];
                   const now = themeGate(state, theme.name, routine);
                   const parts = [PHASES[theme.phase]];
@@ -160,22 +168,28 @@ export function Targets({ training }: { training: Training }) {
                   if (own) parts.push(`rating ${Math.round(own.rating)}`);
                   if (theme.fading > 0) parts.push(theme.fading > 1 ? 'fading, confirmed' : 'fading');
                   else if (ratingBehind(ratings, theme.name, routine)) parts.push('rating behind');
-                  return `${themeName(theme.name)}: ${parts.join(', ')}`;
-                })
-                .join(' · ')}
+                return <div key={theme.name}>{`${themeName(theme.name)}: ${parts.join(', ')}`}</div>;
+              })}
             </>
           )}
         </dd>
         <dt>Calculation</dt>
         <dd>
-          Level {calcIndex + 1} of {routine.calc.levels.length}, {CALC_NAMES[calc.name] ?? calc.name}.{' '}
-          {next
-            ? next.hide_board_after_seconds === undefined
-              ? `${percent(routine.calc.climb.calculated)} of the last ${routine.calc.climb.last} new positions calculated, on ${days(routine.calc.climb.days)} or more, opens ${CALC_NAMES[next.name] ?? next.name}`
-              : 'The blindfold levels come with release 2'
-            : 'The last level'}
-          <span className="muted"> · {climb.results === 0 ? 'none shown yet' : `now ${percent(climb.share)} over ${climb.results} on ${days(climb.days)}`}</span>
-          {calcIndex >= 1 && ` Win material: ${material.results === 0 ? 'none shown yet' : `${percent(material.share)} of the last ${material.results} calculated`}.${materialDue(state, routine) ? ' The next block is a win-material block.' : ''}`}
+          <div>
+            Level {calcIndex + 1} of {routine.calc.levels.length}, {CALC_NAMES[calc.name] ?? calc.name}.{' '}
+            {next
+              ? next.hide_board_after_seconds === undefined
+                ? `${percent(routine.calc.climb.calculated)} of the last ${routine.calc.climb.last} new positions calculated, on ${days(routine.calc.climb.days)} or more, opens ${CALC_NAMES[next.name] ?? next.name}`
+                : 'The blindfold levels come with release 2'
+              : 'The last level'}
+          </div>
+          <div className="muted">{climb.results === 0 ? 'None shown yet' : `Now ${percent(climb.share)} over ${climb.results} on ${days(climb.days)}`}</div>
+          {calcIndex >= 1 && (
+            <div>
+              Win material: {material.results === 0 ? 'none shown yet' : `${percent(material.share)} of the last ${material.results} calculated`}.
+              {materialDue(state, routine) && ' The next block is a win-material block.'}
+            </div>
+          )}
         </dd>
         <dt>Endings</dt>
         <dd>
@@ -185,16 +199,18 @@ export function Targets({ training }: { training: Training }) {
             `All ${endings.length} are passed: the block is reviews only.`
           ) : (
             <>
-              {endingName(ending.name)}, ending {endingIndex + 1} of {endings.length}
-              {later.length > 0 && `, then ${later.map((item) => endingName(item.name)).join(', ')}`}.{' '}
-              {ending.positions.length === 0
-                ? 'It has no positions in the data store yet.'
-                : `Passed once every position is played and ${percent(routine.endings.pass_share)} of them are Good or better`}
-              {ending.positions.length > 0 && (
-                <span className="muted">
-                  {' '}
-                  · now {played} of {ending.positions.length} played, {good} Good or better
-                </span>
+              <div>
+                {endingName(ending.name)} ({endingIndex + 1} of {endings.length}){later.length > 0 && `, then ${later.map((item) => endingName(item.name)).join(', ')}`}.
+              </div>
+              {ending.positions.length === 0 ? (
+                <div>No positions in the data store yet.</div>
+              ) : (
+                <>
+                  <div>Passed once every position is played and {percent(routine.endings.pass_share)} of them are Good or better</div>
+                  <div className="muted">
+                    Now {played} of {ending.positions.length} played, {good} Good or better
+                  </div>
+                </>
               )}
             </>
           )}

@@ -55,7 +55,7 @@ Every push to `master` is tested, built and published to GitHub Pages by [.githu
 | `training import <set> --rating <low>-<high> --count <n>` | Takes puzzles from the Lichess puzzle database, by theme and rating, and adds them to a rated set: `tactics/<theme>`, `win-material` or `benchmark`. The database is downloaded once, about 310 MB, into `.cache/` |
 | `training rebuild` | Replays the whole record under `log/` and rewrites the checkpoint under `state/` |
 
-The game rating shown on the Progress screen is the one file of the record that is written by hand: `log/ratings.csv`, with a first line `date,rating` and then a line per entry such as `2026-12-07,1500`. A third column named `note` is shown beside the figure.
+The game rating is entered on the Progress screen: **Add** or **Edit** beside it opens the list of entries, a date and a rating each, where one can be added, changed or removed. They are kept in `log/ratings.csv`, with a first line `date,rating` and then a line per entry such as `2026-12-07,1500`. The file can also be edited by hand; a third column named `note` is shown beside the figure, and the app leaves it as it is.
 
 `training help` lists the options. To try it without a data repo:
 

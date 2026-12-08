@@ -102,7 +102,7 @@ chess-training-data/
     attempts/2026-12/07.csv one file per training day; one line per attempt on a position
     vision/2026-12/07.csv   one file per training day; one line per Vision or Knight-route answer
     sessions/2026-12.csv    one file per month; one line per block per sitting
-    ratings.csv             game rating every 3 months, entered by hand
+    ratings.csv             game rating every 3 months, entered on the Progress screen or by hand
   state/                    the checkpoint: written by the app at the end of each session
     schedule/               next review date and scheduler state per position,
       mates-in-1/polgar.csv   one file per set file, so a session rewrites only the files it touched
@@ -424,7 +424,8 @@ The app never asks git to merge. When a push is refused it fetches the current f
 | Session file (`log/sessions`) | The app; each device amends only its own lines | Keep every line from both; a device's newer version of its own line replaces its older one | No |
 | Checkpoint (`state/`) | The app; the Action after a tuning | Not merged: worked out again from the earlier checkpoint and the lines since. When `config/scheduler.yaml` has changed, a device first takes the checkpoint from the repo, then applies its own newer lines | No |
 | Block limits (`config/blocks.yaml`) | The app's Settings, or you by hand | Settings changed on only one side are kept. The same setting changed on both: the later change wins and the app tells you | Yes, resolved as stated |
-| Sets, `routine.yaml`, `profile.yaml`, `ratings.csv` | Only you | The app never writes them | No |
+| Game ratings (`log/ratings.csv`) | The app's Progress screen, or you by hand | Line by line: entries added on either side are kept, and an entry removed or changed on one side is removed or changed | No |
+| Sets, `routine.yaml`, `profile.yaml` | Only you | The app never writes them | No |
 | `config/scheduler.yaml` | The Action when it tunes, or you with `training tune` | The app never writes it | No |
 
 - **Device labels must differ.** The rules rely on each device having its own label; at setup the app refuses a label already present in the record.
@@ -695,7 +696,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - Endings: passed, current, and the latest grade of every position
 - Vision: a board-shaped heat map of slow and missed squares for each drill and side, and each gate's progress (days passed out of 3); knight routes likewise. For the later levels: the current level, each drill's step (pieces or moves) and its gate
 - Review load for the next 7 days per block, against the backlog guard
-- Mixed test (rolling over the last 4 cycles), the benchmark score, game rating from `ratings.csv`
+- Mixed test (rolling over the last 4 cycles), the benchmark score, game rating, with a screen to add, change and remove its entries (a date and a rating each), kept in `ratings.csv`
 - Tactics: your puzzle rating and each theme's rating, phase and gate; win-material results apart from the mate levels
 - Guards: whether a backlog or recall guard is active and what today's new-item limits are
 

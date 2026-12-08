@@ -205,7 +205,7 @@ export interface GameRating {
 }
 
 /**
- * The game ratings entered by hand in log/ratings.csv: a line of column names
+ * The game ratings in log/ratings.csv, entered in the app or by hand: a line of column names
  * with `date` and `rating` in it, then one line per entry. Other columns are
  * yours; one named `note` is shown. Lines that cannot be read are reported.
  */

@@ -23,6 +23,7 @@ import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
+import { Ratings } from './Ratings.tsx';
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
 const hours = (minutes: number): string => `${(minutes / 60).toFixed(1)} h`;
@@ -36,6 +37,7 @@ const folderOf = (set: string): string => set.replace(/^sets\//, '');
 export function Progress() {
   const { state } = useStore();
   const { training } = useTraining();
+  const [ratings, setRatings] = useState(false);
   if (!state) return null;
   if (!state.config || !training) {
     return (
@@ -45,7 +47,8 @@ export function Progress() {
       </div>
     );
   }
-  return <Cards training={training} />;
+  if (ratings) return <Ratings training={training} onClose={() => setRatings(false)} />;
+  return <Cards training={training} onRatings={() => setRatings(true)} />;
 }
 
 function Head() {
@@ -66,7 +69,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Cards({ training }: { training: Training }) {
+function Cards({ training, onRatings }: { training: Training; onRatings: () => void }) {
   const config = training.config!;
   const { routine } = config;
   // The day changes at midnight whether or not anything else happens.
@@ -144,20 +147,20 @@ function Cards({ training }: { training: Training }) {
         <dl className="facts">
           <dt>Vision</dt>
           <dd>
-            Level {visionNow + 1} of {visionLevelCount(routine)}, {LEVEL_NAMES[visionNow]}
+            Level {visionNow + 1} of {visionLevelCount(routine)}: {LEVEL_NAMES[visionNow]}
           </dd>
           <dt>Tactics</dt>
           <dd>{themesOpen ? `${themes} of ${themeOrder(routine).length} themes opened` : 'Own-game positions only: no theme opened yet'}</dd>
           <dt>Calculation</dt>
           <dd>
-            Level {calcIndex + 1} of {routine.calc.levels.length}, {CALC_NAMES[level.name] ?? level.name}
+            Level {calcIndex + 1} of {routine.calc.levels.length}: {CALC_NAMES[level.name] ?? level.name}
           </dd>
           <dt>Endings</dt>
           <dd>
             {!endings ? (
               <span className="muted">Reading…</span>
             ) : current ? (
-              `Ending ${endingsPassed + 1} of ${endings.length}, ${themeName(current.name.replaceAll('-', ' '))}`
+              `Ending ${endingsPassed + 1} of ${endings.length}: ${themeName(current.name.replaceAll('-', ' '))}`
             ) : (
               `All ${endings.length} passed`
             )}
@@ -383,9 +386,7 @@ function Cards({ training }: { training: Training }) {
             {!ratings ? (
               <span className="muted">Reading…</span>
             ) : latestRating === undefined ? (
-              <span className="muted">
-                None entered yet. It is kept by hand in <code>{RATINGS_PATH}</code> of the data repo: a first line <code>date,rating</code>, then a line such as <code>{today},1500</code> every {routine.progress.game_rating_every_months} months.
-              </span>
+              <span className="muted">None entered yet</span>
             ) : (
               <>
                 <span className="digits">
@@ -401,6 +402,11 @@ function Cards({ training }: { training: Training }) {
                 {ratingDue && <span className="muted"> · more than {routine.progress.game_rating_every_months} months old: time for a new entry</span>}
               </>
             )}
+            {ratings && (
+              <button type="button" className="quiet tiny" onClick={onRatings}>
+                {latestRating === undefined ? 'Add' : 'Edit'}
+              </button>
+            )}
             {ratings && ratings.problems.length > 0 && (
               <span className="problem small">
                 {' '}
@@ -415,7 +421,7 @@ function Cards({ training }: { training: Training }) {
         {notes.length > 0 ? <ul className="guard-notes">{notes}</ul> : <p>No guard is active.</p>}
         <p className="digits">
           <span className="muted">New items today: </span>
-          Mate in 1 up to {newMates}{themesOpen ? ` · theme puzzles up to ${newPuzzles}` : ''}
+          Mate in 1 (up to {newMates}){themesOpen ? ` · theme puzzles (up to ${newPuzzles})` : ''}
         </p>
       </Card>
 
