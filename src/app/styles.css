@@ -1002,8 +1002,10 @@ button.tiny {
   padding: 4px 8px 4px 0;
 }
 
+/* A field is never wider than its column, so that on a narrow phone the two fields of a row keep apart. */
 .limits input {
-  width: 5.5em;
+  width: 100%;
+  max-width: 5.5em;
 }
 
 .limits,
