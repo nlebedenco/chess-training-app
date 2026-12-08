@@ -549,13 +549,14 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   };
   const done = tally.current.answers;
   // An ending's clock is the position's own, and its positions are counted in the summary only.
-  const positionHead = (time: string) => (
+  const positionHead = (time: string, controls?: ReactNode) => (
     <section className="panel block-head">
       <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>{tile.name}</h2>
         <p className="digits">Not recorded · {time}</p>
       </div>
+      {controls && <div className="block-controls">{controls}</div>}
     </section>
   );
   const head = tile.ending ? (

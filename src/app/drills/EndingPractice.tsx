@@ -1,15 +1,17 @@
 // An ending in Practice. The first try at a position goes as in the routine:
 // you play the winning side, the tablebase answers with the defense that
-// resists longest, and your moves are counted against par. Once the try is
-// over, by its result or by stepping back, the position is there to explore:
-// every move made is kept as a line, any position of a line can be returned
-// to, and from there either side can be given another move. A move of yours
-// is still answered: by the reply already on the line, or else by the best
-// defense. Nothing is recorded, so there is nothing to give up or skip. The
-// solution, the shortest mate from the start, can be asked for until the
-// position is solved in as few moves; asked for before the position is
-// solved, it makes the try a failed one. A new position can be asked for once
-// the try is over.
+// resists longest, and your moves are counted against par. Every move made is
+// kept as a line, and any position of it can be returned to at any time.
+// Looking back does not end the try, but a move taken back does: making
+// another move where one was already made opens a new line, and before the
+// try has its result that makes it a failed one. Once the try is over the
+// position is there to explore: from any position either side can be given
+// another move. A move of yours is still answered: by the reply already on
+// the line, or else by the best defense. Nothing is recorded, so there is
+// nothing to give up or skip. The solution, the shortest mate from the start,
+// can be asked for until the position is solved in as few moves; asked for
+// before the position is solved, it makes the try a failed one. The next
+// position can be asked for once the try is over.
 
 import type { NormalMove } from 'chessops/types';
 import { parseUci } from 'chessops/util';
@@ -32,8 +34,11 @@ export interface EndingPracticeProps {
   rules: Routine['endings'];
   /** The seconds of thinking the first try may take; none when left out. */
   limitSeconds?: number | undefined;
-  /** The line above the drill, given the position's clock: the time of the first try, which stops when the try is over. */
-  head?: (clock: string) => ReactNode;
+  /**
+   * The line above the drill, given the position's clock (the time of the first try, which stops when the try
+   * is over) and the button for its right end, which asks for the next position once the try is over.
+   */
+  head?: (clock: string, controls: ReactNode) => ReactNode;
   /** Called when the first try at the position has a result. */
   onResult: (result: EndingResult, ms: number) => void;
   /** Asks for another position. */
@@ -59,7 +64,7 @@ interface Play {
   par?: number;
   /** Whether the first try is still on. */
   trying: boolean;
-  /** The moves made in a try that was left without a result. */
+  /** The moves made in a try that the solution was asked for. */
   triedMoves?: number;
   outcome?: Outcome;
   /** Whether the solution is among the lines. */
@@ -141,11 +146,18 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   /** The thinking time of the first try: it runs while the try is on and you are to move. The tablebase's time is not counted. */
   const spent = (): number => now.thinking.ms + (now.trying && now.waiting === undefined && now.par !== undefined ? performance.now() - now.thinking.since : 0);
 
-  /** Ends the first try without a result, where it is left to explore. */
+  /** The end of the line that stepping forward follows from a position. */
+  const endOf = (from: number): number => {
+    let to = from;
+    for (let next = lines.node(to).next; next !== undefined; next = lines.node(to).next) to = next;
+    return to;
+  };
+
+  /** Ends the first try where the solution is asked for; its result follows. */
   const leaveTry = () => {
     if (!now.trying) return;
     now.thinking.ms = spent();
-    now.triedMoves = lines.moves(now.at);
+    now.triedMoves = lines.moves(endOf(now.at));
     now.trying = false;
   };
 
@@ -160,11 +172,20 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const move = (made: NormalMove) => {
     if (now.par === undefined || now.waiting !== undefined) return;
     const { par } = now;
-    const byWinner = lines.position(now.at).turn === winner;
-    if (now.trying) now.thinking.ms += performance.now() - now.thinking.since;
-    const id = lines.add(now.at, made);
+    const from = lines.node(now.at);
+    const byWinner = lines.position(from.id).turn === winner;
+    if (now.trying) {
+      now.thinking.ms += performance.now() - now.thinking.since;
+      now.thinking.since = performance.now();
+    }
+    // How far the try had come, and whether a move was already made from here.
+    const reached = lines.moves(endOf(from.id));
+    const madeBefore = from.children.length;
+    const id = lines.add(from.id, made);
     if (id === undefined) return;
     now.at = id;
+    // Another move where one was already made is a move taken back: before the try has its result, it fails the try.
+    if (madeBefore > 0 && from.children.length > madeBefore) finish('failed', reached, 'move taken back');
     const after = lines.position(id);
     const count = lines.moves(id);
     if (after.isEnd()) {
@@ -197,10 +218,9 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     );
   };
 
-  /** Goes to a position of the lines. Leaving the place the try has reached ends the try, without a result. */
+  /** Goes to a position of the lines. Looking back does not end the try; a move taken back does. */
   const go = (id: number) => {
     if (now.waiting !== undefined || id === now.at) return;
-    leaveTry();
     now.at = id;
     lines.follow(id);
     redraw();
@@ -210,11 +230,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     if (to !== undefined) go(to);
   };
   /** Goes to the end of the line that stepping forward follows. */
-  const toEnd = () => {
-    let to = now.at;
-    for (let next = lines.node(to).next; next !== undefined; next = lines.node(to).next) to = next;
-    go(to);
-  };
+  const toEnd = () => go(endOf(now.at));
 
   /**
    * Adds the solution, the shortest mate from the start, as a line, and goes to the start, from where
@@ -302,12 +318,17 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
           onPlay={move}
         />
       }
-      under={
-        tokens.length > 0 ? (
-          <Navigator atStart={node.parent === undefined} atEnd={node.next === undefined} disabled={busy} onStart={() => go(0)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={toEnd} />
-        ) : null
-      }
-      head={head?.(limited ? `${clockText(limitSeconds - spent() / 1000)} left` : clockText(Math.floor(spent() / 1000)))}
+      // The buttons are there from the start, so that nothing moves when the first move is made.
+      under={<Navigator atStart={node.parent === undefined} atEnd={node.next === undefined} disabled={busy} onStart={() => go(0)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={toEnd} />}
+      head={head?.(
+        limited ? `${clockText(limitSeconds - spent() / 1000)} left` : clockText(Math.floor(spent() / 1000)),
+        // The next position is offered once the try is over, or where the position cannot be played at all.
+        (!now.trying || now.problem !== undefined) && (
+          <button type="button" onClick={onNext}>
+            Next
+          </button>
+        ),
+      )}
       prompt={
         outcome ? (
           <p className={`prompt ${RESULT_TONES[outcome.result]}`}>{RESULT_NAMES[outcome.result]}</p>
@@ -346,19 +367,13 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
             )}
           </p>
         )}
-        {/* A new position is offered once the try is over, or where the position cannot be played at all. */}
-        <div className="actions">
-          {offered && (
+        {offered && (
+          <div className="actions">
             <button type="button" className="quiet" onClick={showSolution} disabled={busy || now.par === undefined}>
               Show solution
             </button>
-          )}
-          {(!now.trying || now.problem !== undefined) && (
-            <button type="button" onClick={onNext}>
-              New position
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </section>
     </Stage>
   );
