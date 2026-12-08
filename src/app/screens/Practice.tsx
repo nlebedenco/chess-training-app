@@ -196,7 +196,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
       />
       <div>
         <h2>{tile.name}</h2>
-        <p className="muted small">Not recorded</p>
+        <p className="digits">Not recorded</p>
       </div>
     </section>
   );
@@ -472,7 +472,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
             Not recorded · <Countdown clock={clock} />
           </p>
         ) : (
-          <p className="muted small">Not recorded</p>
+          <p className="digits">Not recorded</p>
         )}
       </div>
       {next && <div className="block-controls">{next}</div>}
