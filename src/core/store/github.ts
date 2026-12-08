@@ -11,30 +11,6 @@ const API = 'https://api.github.com';
 /** `owner/name`, as GitHub writes a repository. */
 export const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/;
 
-/** The kinds of personal access token GitHub issues, by how they start, with the length of each. */
-const TOKEN_KINDS = [
-  { prefix: 'github_pat_', length: 93 },
-  { prefix: 'ghp_', length: 40 },
-] as const;
-
-/**
- * What can be seen to be wrong with a token GitHub rejected, as a sentence for
- * the screen: a character no token has, a wrong start or a wrong length.
- * Nothing when it looks like a token, which says nothing about its letters.
- */
-export function tokenHint(token: string): string | undefined {
-  const odd = [...token].find((character) => !/[A-Za-z0-9_]/.test(character));
-  if (odd !== undefined) return `It contains "${odd}", which no GitHub token has: a token is made of letters, digits and underscores.`;
-  const kind = TOKEN_KINDS.find((entry) => token.startsWith(entry.prefix));
-  if (!kind) {
-    const meant = TOKEN_KINDS.find((entry) => token.toLowerCase().startsWith(entry.prefix));
-    if (meant) return `It must start with "${meant.prefix}" in small letters.`;
-    return `A GitHub token starts with ${TOKEN_KINDS.map((entry) => `"${entry.prefix}"`).join(' or ')}.`;
-  }
-  if (token.length !== kind.length) return `It has ${token.length} characters, and a token that starts with "${kind.prefix}" has ${kind.length}.`;
-  return undefined;
-}
-
 interface Repo {
   default_branch: string;
   size: number;
@@ -115,8 +91,6 @@ export class GitHubProvider implements Provider {
 
   /** One request to the repo's part of the API. Statuses in `accepted` are returned; other failures throw. */
   private async call(method: string, path: string, body?: unknown, accepted: readonly number[] = [], accept = 'application/vnd.github+json'): Promise<Response> {
-    // A character that cannot go into a request would be taken for a lost connection.
-    if (/[^\x21-\x7E]/.test(this.token)) throw new StoreError('token', 'the token cannot be sent', tokenHint(this.token));
     let response: Response;
     try {
       response = await this.request(`${API}/repos/${this.repository}${path}`, {
@@ -140,7 +114,7 @@ export class GitHubProvider implements Provider {
       .then((answer: { message?: string }) => answer.message ?? '')
       .catch(() => '');
     const limited = response.status === 429 || response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after') || /rate limit/i.test(message);
-    if (response.status === 401) throw new StoreError('token', 'GitHub rejected the token', tokenHint(this.token));
+    if (response.status === 401) throw new StoreError('token', 'GitHub rejected the token');
     if (limited) throw new StoreError('slow-down', 'GitHub asked for fewer requests');
     if (response.status === 403) throw new StoreError('no-write', message || 'the token is not allowed to do this');
     if (response.status === 404) throw new StoreError('not-found', 'no such repository, or the token cannot see it');

@@ -6,13 +6,6 @@ import { isStoreError } from './provider.ts';
 import type { Provider } from './provider.ts';
 
 /**
- * A token as it was typed or pasted, without what a keyboard or a paste adds
- * to it: spaces and line breaks, anywhere in it, and characters that cannot
- * be seen.
- */
-export const cleanToken = (token: string): string => token.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
-
-/**
  * Reads the store with the token and confirms that the token may write to it
  * and that the config files are there. Returns what is wrong, in words for the
  * connect screen, or undefined when the store can be used.
@@ -37,7 +30,7 @@ export async function checkStore(provider: Provider): Promise<string | undefined
       case 'not-found':
         return 'No such repository, or the token is not allowed to see it. Check the owner and name, and that the token was made for this repository.';
       case 'token':
-        return `The token was rejected. ${error.hint ?? 'It may be mistyped, expired or revoked. Look for characters that are easily taken for one another: O and 0, and I, l and 1.'}`;
+        return 'The token was rejected. It may be mistyped, expired or revoked.';
       case 'empty':
         return 'The repository is empty. Push the config files to it first.';
       case 'no-write':

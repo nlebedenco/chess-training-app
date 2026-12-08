@@ -67,7 +67,7 @@ export function Connect() {
             </label>
             <label>
               <span>Token</span>
-              <input className="token" value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+              <input value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
             </label>
           </>
         )}
@@ -115,7 +115,7 @@ export function NewToken() {
       <form className="panel form" onSubmit={(event) => void submit(event)}>
         <label>
           <span>Token</span>
-          <input className="token" value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          <input value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </label>
         {problem && (
           <p className="problem" role="alert">

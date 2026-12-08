@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { addRating, changeRating, removeRating } from '../progress/ratings.ts';
 import { attemptsPath, formatLine, ATTEMPT_COLUMNS, RATINGS_PATH, sessionsPath, SESSION_COLUMNS } from '../record/files.ts';
 import type { AttemptLine, SessionLine } from '../record/files.ts';
-import { checkStore, cleanToken, freeLabel, guessLabel, labelProblem } from './connect.ts';
+import { checkStore, freeLabel, guessLabel, labelProblem } from './connect.ts';
 import { DataStore } from './dataStore.ts';
 import { MemoryDevice } from './device.ts';
-import { GitHubProvider, tokenHint } from './github.ts';
+import { GitHubProvider } from './github.ts';
 import { MemoryProvider } from './memoryProvider.ts';
 import { Mirror } from './mirror.ts';
 import { fingerprintOf } from './provider.ts';
@@ -396,29 +396,5 @@ describe('the GitHub store', () => {
     await expect(fake({ 'GET ': { body: repo } }).provider.head()).rejects.toMatchObject({ kind: 'empty' });
     expect(await fake({ 'POST /git/blobs': { status: 403, body: { message: 'Resource not accessible by personal access token' } } }).provider.canWrite()).toBe(false);
     expect(await fake({ 'POST /git/blobs': { status: 201, body: { sha: 'e69de29' } } }).provider.canWrite()).toBe(true);
-  });
-
-  it('says what can be seen to be wrong with a rejected token', async () => {
-    const fine = `github_pat_${'A'.repeat(82)}`;
-    expect(tokenHint(fine)).toBeUndefined();
-    expect(tokenHint(`ghp_${'a1'.repeat(18)}`)).toBeUndefined();
-    expect(tokenHint(fine.slice(0, -1))).toBe('It has 92 characters, and a token that starts with "github_pat_" has 93.');
-    expect(tokenHint(`Github_pat_${'A'.repeat(82)}`)).toBe('It must start with "github_pat_" in small letters.');
-    expect(tokenHint('the-token')).toMatch(/It contains "-"/);
-    expect(tokenHint('thetoken')).toBe('A GitHub token starts with "github_pat_" or "ghp_".');
-
-    const rejecting = (token: string, calls: string[] = []) =>
-      new GitHubProvider('someone/data', token, (async () => (calls.push(token), new Response(JSON.stringify({ message: 'Bad credentials' }), { status: 401 }))) as typeof fetch);
-    expect(await checkStore(rejecting(fine.slice(0, -1)))).toBe('The token was rejected. It has 92 characters, and a token that starts with "github_pat_" has 93.');
-    // A token that looks like one: only GitHub knows what is wrong with it.
-    expect(await checkStore(rejecting(fine))).toMatch(/^The token was rejected\. It may be mistyped, expired or revoked\./);
-    // A dash the keyboard made long cannot be sent at all: GitHub is not asked, and it is not taken for a lost connection.
-    const calls: string[] = [];
-    expect(await checkStore(rejecting(`github_pat_${'A'.repeat(40)}\u2014${'A'.repeat(41)}`, calls))).toMatch(/^The token was rejected\. It contains "\u2014"/);
-    expect(calls).toEqual([]);
-  });
-
-  it('takes out of a token what a keyboard or a paste adds to it', () => {
-    expect(cleanToken('  ghp_abc 123\u00A0def\u200B\n')).toBe('ghp_abc123def');
   });
 });
