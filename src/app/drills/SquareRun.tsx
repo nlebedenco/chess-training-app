@@ -3,16 +3,20 @@
 // was broken off leaves nothing behind. The time never cuts a square off: the
 // one on screen when it runs out is still answered, and the run ends with it.
 // The screen then stays as it is, says that the time is up, and waits for Next.
+// The line above the run holds its name with the side, its time and Next, so
+// nothing stands under the board but the last wrong answer, in words.
 
 import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { RUN_NAMES, isLight, pickSquare, runKey } from '../../core/drills/squares.ts';
+import { isLight, pickSquare } from '../../core/drills/squares.ts';
 import type { VisionRun } from '../../core/drills/squares.ts';
+import { runTitle } from '../../core/drills/vision.ts';
 import type { VisionFields } from '../../core/training/training.ts';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Key } from '../Board.tsx';
 import { Stage, clockText, useKeys, useTick } from './shared.tsx';
+import type { RunHead } from './shared.tsx';
 import { useStore } from '../store/StoreContext.tsx';
 import { canSpeak, speakSquare, stopSpeaking } from './voice.ts';
 
@@ -27,7 +31,8 @@ export interface SquareRunProps {
   /** How often each square should come; left out, all come equally often. */
   weights?: readonly number[];
   random: () => number;
-  head?: ReactNode;
+  /** The line above the run. */
+  head?: (parts: RunHead) => ReactNode;
   /** Told each answer as it is given; Practice keeps its own count this way. */
   onAnswer?: (answer: VisionFields) => void;
   /** Called with the run's answers the moment its time is up. The screen stays, says so, and waits. */
@@ -168,26 +173,25 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const marks = new Map(flash?.marks ?? []);
   if (run.drill === 'name' && !ended) marks.set(name, 'asked');
 
-  const status = (
+  const top = head?.({
+    title: runTitle(run),
+    time: seconds === undefined ? undefined : left > 0 && !ended ? `${clockText(left)} left` : 'time is up',
+    next: ended ? (
+      <button type="button" onClick={onNext}>
+        Next
+      </button>
+    ) : undefined,
+  });
+  const status = note && (
     <section className="panel">
-      <h2>{RUN_NAMES[runKey(run)]}</h2>
-      {seconds !== undefined && (left > 0 && !ended ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
-      {gate && <p className="muted small">Counts toward the target.</p>}
-      {note && <p className="verdict-wrong">{note}</p>}
-      {ended && (
-        <div className="actions">
-          <button type="button" onClick={onNext}>
-            Next
-          </button>
-        </div>
-      )}
+      <p className="verdict-wrong">{note}</p>
     </section>
   );
 
   if (run.drill === 'colors') {
     return (
       <div className="page drill-page">
-        {head}
+        {top}
         {!ended && (
           <>
             <p className="asked">{name}</p>
@@ -217,7 +221,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
           onSelect={run.drill === 'find' && !ended ? (square) => parseSquare(square) !== undefined && answer(square) : undefined}
         />
       }
-      head={head}
+      head={top}
       prompt={run.drill === 'find' && !ended ? <p className="asked">{name}</p> : undefined}
     >
       {run.drill === 'name' && !ended && (

@@ -3,6 +3,8 @@
 // over, so a run that was broken off leaves nothing behind, and the time never
 // cuts an item off: the one on screen when it runs out is still answered. The
 // screen then stays as it is, says that the time is up, and waits for Next.
+// The line above the run holds its name with the side, its time and Next, so
+// nothing stands under the drill but the last wrong answer, in words.
 
 import type { Square } from 'chessops/types';
 import { makeSquare, parseSquare } from 'chessops/util';
@@ -10,13 +12,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isKnightJump, knightDistance, randomRoute, shortestRoute } from '../../core/drills/knight.ts';
 import type { Route } from '../../core/drills/knight.ts';
-import { RUN_NAMES, boardLines, lineKey, makeReach, pickWeighted, runKey } from '../../core/drills/vision.ts';
+import { boardLines, lineKey, makeReach, pickWeighted, runTitle } from '../../core/drills/vision.ts';
 import type { BoardLine, ReachQuestion, VisionRun } from '../../core/drills/vision.ts';
 import type { VisionFields } from '../../core/training/training.ts';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
 import { Stage, clockText, useKeys, useTick } from './shared.tsx';
+import type { RunHead } from './shared.tsx';
 
 export interface ItemRunProps {
   run: VisionRun;
@@ -35,7 +38,8 @@ export interface ItemRunProps {
   /** Hidden knight routes: the fewest jumps a route has. */
   minJumps: number;
   random: () => number;
-  head?: ReactNode;
+  /** The line above the run. */
+  head?: (parts: RunHead) => ReactNode;
   /** Told each answer as it is given; Practice keeps its own count this way. */
   onAnswer?: (answer: VisionFields) => void;
   /** Called with the run's answers the moment its time is up. The screen stays, says so, and waits. */
@@ -197,19 +201,18 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
     }
   });
 
-  const status = (
+  const top = head?.({
+    title: runTitle(run),
+    time: seconds === undefined ? undefined : left > 0 && !ended ? `${clockText(left)} left` : 'time is up',
+    next: ended ? (
+      <button type="button" onClick={onNext}>
+        Next
+      </button>
+    ) : undefined,
+  });
+  const status = note && (
     <section className="panel">
-      <h2>{RUN_NAMES[runKey(run)]}</h2>
-      {seconds !== undefined && (left > 0 && !ended ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
-      {gate && <p className="muted small">Counts toward the target.</p>}
-      {note && <p className="verdict-wrong">{note}</p>}
-      {ended && (
-        <div className="actions">
-          <button type="button" onClick={onNext}>
-            Next
-          </button>
-        </div>
-      )}
+      <p className="verdict-wrong">{note}</p>
     </section>
   );
 
@@ -219,7 +222,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
     return (
       <Stage
         board={<Board fen={EMPTY_BOARD} orientation={run.side === 'black' ? 'black' : 'white'} coordinates={false} marks={marks} onSelect={tapLine} />}
-        head={head}
+        head={top}
         prompt={
           ended ? undefined : (
             <>
@@ -240,7 +243,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   if (ended) {
     return (
       <div className="page drill-page">
-        {head}
+        {top}
         {status}
       </div>
     );
@@ -250,7 +253,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
     const { question } = item;
     return (
       <div className="page drill-page">
-        {head}
+        {top}
         <section className="panel piece-list">
           <p>
             <span className="line-lead">White</span> <span className="moves">{written(question.white)}</span>
@@ -276,7 +279,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const { route } = item;
   return (
     <div className="page drill-page">
-      {head}
+      {top}
       <p className="asked">
         {makeSquare(route.from)} → {makeSquare(route.to)}
       </p>

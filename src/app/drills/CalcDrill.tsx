@@ -37,7 +37,8 @@ export interface CalcDrillProps {
   material?: (MaterialRules & { engine: Engine }) | undefined;
   /** After this long a nudge to commit appears. */
   softLimitSeconds: number;
-  head?: ReactNode;
+  /** What stands above the position, given the Next button for its right end. */
+  head?: (next: ReactNode) => ReactNode;
   onAnswer: (answer: CalcAnswer) => void;
   onNext: () => void;
 }
@@ -366,10 +367,22 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       <PlayBoard pos={replay.pos} orientation={turn} lastMove={replay.lastMove} canMove={!replay.waiting && !replay.done} onPlay={replay.play} />
     );
 
+  // Next stands at the right end of the line above: once the position has its result it waits for the solution to be played.
+  const nextButton =
+    phase === 'failed' ? (
+      <button type="button" onClick={onNext}>
+        Next
+      </button>
+    ) : phase === 'solution' && result ? (
+      <button type="button" onClick={onNext} disabled={!replay.done}>
+        Next
+      </button>
+    ) : undefined;
+
   return (
     <Stage
       board={board}
-      head={head}
+      head={head?.(nextButton)}
       prompt={
         phase === 'write' ? (
           <p className="prompt">{material ? `${sideName(turn)} wins material in ${moves} moves` : `${sideName(turn)} mates in ${moves}`}</p>
@@ -417,11 +430,6 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
         <section className="panel">
           <p className="problem">The engine could not judge this position: {hint}.</p>
           <p className="muted">It is set aside without a result and comes back.</p>
-          <div className="actions">
-            <button type="button" onClick={onNext}>
-              Next
-            </button>
-          </div>
         </section>
       )}
       {phase === 'find' && task && found && check && !check.missed && (
@@ -441,11 +449,6 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           <p>{written(explain(result, check, moves, material !== undefined))}</p>
           <p className="moves solution">{written(solutionText(position))}</p>
           <p className="muted">{replay.done ? 'Played through.' : 'Play the full solution on the board.'}</p>
-          <div className="actions">
-            <button type="button" onClick={onNext} disabled={!replay.done}>
-              Next
-            </button>
-          </div>
         </section>
       )}
     </Stage>

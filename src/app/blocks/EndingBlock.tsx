@@ -2,6 +2,7 @@
 // block needs the tablebase, so without a connection it is offered as skipped.
 
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { freshExtra } from '../../core/drills/ending.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import { endingOfSet } from '../../core/state/state.ts';
@@ -79,11 +80,11 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
 
   const done = run.current?.done ?? 0;
   const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
-  const head = <BlockHead title={BLOCK_NAMES.endings!} clock={clock} count={count} controls={controls} />;
+  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.endings!} clock={clock} count={count} controls={controls} next={next} />;
 
   if (offline) {
     return (
-      <BlockWait head={head}>
+      <BlockWait head={head()}>
         <p>Endings need an internet connection.</p>
         <div className="actions">
           <button type="button" onClick={() => setOffline(!navigator.onLine)}>
@@ -96,7 +97,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
       </BlockWait>
     );
   }
-  if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. An ending in play starts again, with no grade.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. An ending in play starts again, with no grade.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
   const item = runner.current.item;
   return (
     <EndingDrill
@@ -104,14 +105,14 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
       item={item}
       tablebase={tablebase}
       rules={routine.endings}
-      head={
+      head={(next) => (
         <>
-          {head}
+          {head(next)}
           <p className="muted small drill-note">
             {endingOfSet(item.set).replaceAll('-', ' ')} · {item.kind === 'extra' ? 'a fresh extra position' : item.kind === 'review' ? `review of no. ${item.number}` : `no. ${item.number}`}
           </p>
         </>
-      }
+      )}
       onAnswer={(given) => answer(item, given)}
       onSkip={runner.advance}
       onNext={runner.advance}

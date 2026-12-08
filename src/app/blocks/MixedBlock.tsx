@@ -3,6 +3,7 @@
 // word about which kind comes next. Each is graded as in its own drill.
 
 import { useRef } from 'react';
+import type { ReactNode } from 'react';
 import { gradeTimed } from '../../core/drills/grading.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import { mixedQueue, targetSecondsOf } from '../../core/training/queues.ts';
@@ -61,8 +62,8 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
     );
   };
 
-  const head = <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={`${Math.min(run.current?.done ?? 0, total)}/${total}`} controls={controls} />;
-  if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Drawing the test…</p>}</BlockWait>;
+  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={`${Math.min(run.current?.done ?? 0, total)}/${total}`} controls={controls} next={next} />;
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Drawing the test…</p>}</BlockWait>;
 
   const shown = runner.current.item;
   if (shown.type === 'ending') {

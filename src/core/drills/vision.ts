@@ -71,6 +71,9 @@ export const RUN_NAMES: Record<string, string> = {
   'hidden-knight': 'Hidden knight routes',
 };
 
+/** A run's name as the title of its screen: the drill, and the side at the bottom where it has one ("Find square: White"). */
+export const runTitle = (run: VisionRun): string => `${DRILL_NAMES[run.drill]}${run.side === '' ? '' : `: ${run.side === 'white' ? 'White' : 'Black'}`}`;
+
 /** The level Vision works on, counted from 0: the lowest with a drill not yet passed, or the last one built. */
 export function visionLevel(state: TrainingState, routine: Routine): number {
   const open = VISION_LEVELS.findIndex((runs) => runs.some((run) => !hasPassed(state, runKey(run), routine)));

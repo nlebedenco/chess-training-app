@@ -32,6 +32,16 @@ export function clockText(totalSeconds: number): string {
 export const sideName = (color: 'white' | 'black'): string => (color === 'white' ? 'White' : 'Black');
 
 /** Draws the component again every `ms` while `active`, for clocks. */
+/** What the line above a timed Vision run is given to show. */
+export interface RunHead {
+  /** The drill, and the side at the bottom where it has one. */
+  title: string;
+  /** The time the run has left, or that it is up. A run without a limit has none. */
+  time: string | undefined;
+  /** The Next button, once the run is over. */
+  next: ReactNode;
+}
+
 export function useTick(ms = 250, active = true): void {
   const [, tick] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {

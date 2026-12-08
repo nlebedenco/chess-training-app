@@ -34,6 +34,7 @@ import { ItemRun } from '../drills/ItemRun.tsx';
 import { KnightDrill } from '../drills/KnightDrill.tsx';
 import { LineDrill } from '../drills/LineDrill.tsx';
 import { SquareRun } from '../drills/SquareRun.tsx';
+import type { RunHead } from '../drills/shared.tsx';
 import { Stage, clockText, seconds as secondsText } from '../drills/shared.tsx';
 import { engine } from '../engine/stockfish.ts';
 import { keepScreenOn, setSessionOpen } from '../session/sitting.ts';
@@ -406,19 +407,21 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
     onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times });
   };
   const count = (answer: VisionFields) => tally.current.add(answer.ok === '1' ? 'Right' : 'Wrong', Number(answer.ms));
-  const head = (
+  /** The line above a run: its name with the side, the time beside "Not recorded", and Next when it is over. */
+  const runHead = ({ title, time, next }: RunHead) => (
     <section className="panel block-head">
       <StopArrow onStop={() => end('stopped')} />
       <div>
-        <h2>{choice.tile.name}</h2>
-        <p className="muted small">Not recorded</p>
+        <h2>{title}</h2>
+        <p className="digits">Not recorded{time !== undefined && ` · ${time}`}</p>
       </div>
+      {next && <div className="block-controls">{next}</div>}
     </section>
   );
   const targetMs = targetSeconds(run.drill, routine, askedStep(training.state, runKey(run), routine)) * 1000;
   // The weak items come more often, as in the routine's later runs of a day.
   if (isSquares(run)) {
-    return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={head} onAnswer={count} onDone={() => clock.stop()} onNext={() => end('time')} />;
+    return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={runHead} onAnswer={count} onDone={() => clock.stop()} onNext={() => end('time')} />;
   }
   return (
     <ItemRun
@@ -431,7 +434,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       pieces={reachPieces(training.state, routine)}
       minJumps={hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1}
       random={training.random}
-      head={head}
+      head={runHead}
       onAnswer={count}
       onDone={() => clock.stop()} onNext={() => end('time')}
     />
@@ -567,11 +570,17 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       {controls && <div className="block-controls">{controls}</div>}
     </section>
   );
-  const head = tile.ending ? (
-    positionHead(choice.positionSeconds === undefined ? clockText(0) : `${clockText(choice.positionSeconds)} left`)
-  ) : (
-    <BlockHead title={tile.name} clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} back={<StopArrow onStop={() => end('stopped')} />} />
+  /** The line above a set position, with Next at its right end once the position has its answer. */
+  const blockHead = (next?: ReactNode) => (
+    <BlockHead
+      title={tile.name}
+      clock={clock}
+      count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`}
+      back={<StopArrow onStop={() => end('stopped')} />}
+      next={next}
+    />
   );
+  const head = tile.ending ? positionHead(choice.positionSeconds === undefined ? clockText(0) : `${clockText(choice.positionSeconds)} left`) : blockHead();
 
   if (offline) {
     return (
@@ -587,7 +596,6 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   }
   if (!runner.current) return <BlockWait head={head}><p className="muted">Getting the positions…</p></BlockWait>;
   const shown = runner.current.item;
-  const plain: ReactNode = head;
   if (shown.type === 'ending') {
     return <EndingPractice key={runner.current.key} fen={shown.item.fen} tablebase={tablebase} rules={routine.endings} limitSeconds={choice.positionSeconds} head={positionHead} onResult={count} onNext={runner.advance} />;
   }
@@ -603,7 +611,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         moves={moves}
         material={isMaterial(item.set) ? { engine: engine(), seconds: budget.seconds_per_reply, minPawns: budget.min_advantage_pawns } : undefined}
         softLimitSeconds={level.soft_limit_minutes * 60}
-        head={plain}
+        head={blockHead}
         onAnswer={(given) => count(given.result, given.ms)}
         onNext={runner.advance}
       />
@@ -613,7 +621,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
     <LineDrill
       key={runner.current.key}
       item={item}
-      head={plain}
+      head={blockHead}
       onAnswer={(given) => {
         count(given.answer, given.ms);
         return undefined;

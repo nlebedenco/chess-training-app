@@ -36,7 +36,8 @@ export interface EndingDrillProps {
   item: EndingItem;
   tablebase: Tablebase;
   rules: Routine['endings'];
-  head?: ReactNode;
+  /** What stands above the position, given the Next button for its right end. */
+  head?: (next: ReactNode) => ReactNode;
   onAnswer: (answer: EndingAnswer) => void;
   /** Sets the position aside untried: no grade, and it stays in the queue. */
   onSkip: () => void;
@@ -178,7 +179,14 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
           <Navigator atStart={line.at === 0} atEnd={line.at === line.positions.length - 1} onStart={() => step(-Infinity)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={() => step(Infinity)} />
         ) : null
       }
-      head={head}
+      head={head?.(
+        // Next stands at the right end of the line above, once the ending has its result.
+        outcome && (
+          <button type="button" onClick={onNext} disabled={busy}>
+            Next
+          </button>
+        ),
+      )}
       prompt={
         outcome ? (
           <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
@@ -216,16 +224,13 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
             <p className="digits">{tryText({ ...outcome, shortest: outcome.par })}</p>
             {line && <p className="moves solution">{written(line.text)}</p>}
             {problem && <p className="problem">{problem}</p>}
-            <div className="actions">
-              <button type="button" onClick={onNext} disabled={busy}>
-                Next
-              </button>
-              {!line && (outcome.result === 'failed' || outcome.result === 'unknown' || outcome.moves > outcome.par) && (
+            {!line && (outcome.result === 'failed' || outcome.result === 'unknown' || outcome.moves > outcome.par) && (
+              <div className="actions">
                 <button type="button" className="quiet" onClick={showLine} disabled={busy}>
                   Show solution
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
       </section>

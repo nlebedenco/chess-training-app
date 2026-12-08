@@ -40,17 +40,7 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
 
   // Neither the routes done nor the time is shown: they only take the eye off the board.
   const head = (next?: ReactNode) => (
-    <BlockHead
-      title={BLOCK_NAMES.knight!}
-      clock={clock}
-      bare
-      controls={
-        <>
-          {controls}
-          {next}
-        </>
-      }
-    />
+    <BlockHead title={BLOCK_NAMES.knight!} clock={clock} bare controls={controls} next={next} />
   );
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The route on screen was set aside.</p> : <p className="muted">One moment…</p>}</BlockWait>;
   const route = runner.current.item;

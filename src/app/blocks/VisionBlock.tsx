@@ -13,6 +13,7 @@ import { askedStep, average, daysBack, daysPassed, gateOf, hasPassed, median, me
 import type { Training, VisionFields } from '../../core/training/training.ts';
 import { ItemRun } from '../drills/ItemRun.tsx';
 import { SquareRun } from '../drills/SquareRun.tsx';
+import type { RunHead } from '../drills/shared.tsx';
 import { seconds } from '../drills/shared.tsx';
 import { targetText } from '../targetText.ts';
 import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
@@ -109,7 +110,10 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
   const { plan, secondsOf } = dayPlan();
   const total = plan.length;
   const done = plan.filter((entry) => entry.done).length;
-  const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} count={total > 0 ? `run ${runner.current && !runner.loading ? runner.current.item.number : Math.min(done + 1, total)} of ${total}` : undefined} controls={controls} />;
+  const count = total > 0 ? `run ${runner.current && !runner.loading ? runner.current.item.number : Math.min(done + 1, total)} of ${total}` : undefined;
+  const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} count={count} controls={controls} />;
+  /** The line above a run: the run's own name and time take the place of the block's, and Next comes when it is over. */
+  const runHead = ({ title, time, next }: RunHead) => <BlockHead title={title} clock={clock} count={count} time={time} controls={controls} next={next} />;
 
   if (!runner.current || runner.loading) {
     const coming = plan.find((entry) => !entry.done);
@@ -160,7 +164,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
         gate={planned.gate}
         weights={squareWeights(training.vision, run, targetMs)}
         random={training.random}
-        head={head}
+        head={runHead}
         onDone={(answers) => finished(planned, answers)}
         onNext={goOn}
       />
@@ -178,7 +182,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
       pieces={reachPieces(training.state, routine)}
       minJumps={hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1}
       random={training.random}
-      head={head}
+      head={runHead}
       onDone={(answers) => finished(planned, answers)}
       onNext={goOn}
     />

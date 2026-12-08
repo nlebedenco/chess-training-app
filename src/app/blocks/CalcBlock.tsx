@@ -4,6 +4,7 @@
 // instead, judged by the engine.
 
 import { useRef } from 'react';
+import type { ReactNode } from 'react';
 import { CalcNew, MaterialNew, calcLevel, calcMoves, calcReturning, fetchSets, isMaterial, materialDue } from '../../core/training/queues.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
@@ -108,14 +109,14 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
 
   const done = run.current?.done ?? 0;
   const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
-  const head = (
+  const head = (next?: ReactNode) => (
     <>
-      <BlockHead title={run.current?.material ? `${BLOCK_NAMES.calc} · win material` : BLOCK_NAMES.calc!} clock={clock} count={count} controls={controls} />
+      <BlockHead title={run.current?.material ? `${BLOCK_NAMES.calc} · win material` : BLOCK_NAMES.calc!} clock={clock} count={count} controls={controls} next={next} />
       {run.current?.note && <p className="problem small">{run.current.note}</p>}
     </>
   );
 
-  if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. Lines not yet committed are lost; the position comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. Lines not yet committed are lost; the position comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
   const item = runner.current.item;
   // A position that returns from another level keeps its own depth and its own kind.
   const moves = calcMoves(item.set);

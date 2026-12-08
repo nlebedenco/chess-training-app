@@ -22,8 +22,8 @@ export interface LineAnswer {
 
 export interface LineDrillProps {
   item: PositionItem;
-  /** What stands above the position, such as the block's name and clock. */
-  head?: ReactNode;
+  /** What stands above the position, such as the block's name and clock, given the Next button for its right end. */
+  head?: (next: ReactNode) => ReactNode;
   /** Whether this is the ungraded second try of a position missed earlier. */
   retry?: boolean;
   /** Called once, the moment the answer is known. Returns what to show for it, such as the grade. */
@@ -133,10 +133,17 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
   const elapsed = performance.now() - started.current;
   const missed = outcome !== undefined && outcome.answer !== 'right';
 
+  // Next stands at the right end of the line above, from the answer on; after a miss it waits for the solution to be played.
+  const nextButton = outcome && (
+    <button type="button" onClick={next} disabled={phase !== 'right' && phase !== 'replayed'}>
+      Next
+    </button>
+  );
+
   return (
     <Stage
       board={<PlayBoard pos={pos} orientation={turn} lastMove={lastMove} canMove={(phase === 'solve' || phase === 'replay') && !waiting} onPlay={play} />}
-      head={head}
+      head={head?.(nextButton)}
       prompt={
         phase === 'solve' ? (
           <>
@@ -152,46 +159,34 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
         )
       }
     >
-      <section className="panel">
-        {phase === 'solve' && (
-          <>
-            <p className="clock digits">{seconds(elapsed)}</p>
-            <div className="actions">
-              <button type="button" className="quiet" onClick={() => answer('unknown')} disabled={waiting}>
-                I don&apos;t know
-              </button>
-            </div>
-          </>
-        )}
-        {phase === 'right' && outcome && (
-          <>
-            {outcome.shown && <p className="muted">{outcome.shown}</p>}
-            {held && <p className="prompt">Time is up</p>}
-            <div className="actions">
-              <button type="button" onClick={next}>
-                Next
-              </button>
-            </div>
-          </>
-        )}
-        {missed && phase !== 'right' && (
-          <>
-            {outcome.shown && <p className="muted">{outcome.shown}</p>}
-            {(phase === 'replay' || phase === 'replayed') && (
-              <>
-                <p className="moves solution">{written(solutionText(position))}</p>
-                <p className="muted">{phase === 'replay' ? 'Play the solution once on the board.' : 'Played through.'}</p>
-              </>
-            )}
-            {held && phase === 'replayed' && <p className="prompt">Time is up</p>}
-            <div className="actions">
-              <button type="button" onClick={next} disabled={phase !== 'replayed'}>
-                Next
-              </button>
-            </div>
-          </>
-        )}
-      </section>
+      {phase === 'solve' && (
+        <section className="panel">
+          <p className="clock digits">{seconds(elapsed)}</p>
+          <div className="actions">
+            <button type="button" className="quiet" onClick={() => answer('unknown')} disabled={waiting}>
+              I don&apos;t know
+            </button>
+          </div>
+        </section>
+      )}
+      {phase === 'right' && outcome && (outcome.shown || held) && (
+        <section className="panel">
+          {outcome.shown && <p className="muted">{outcome.shown}</p>}
+          {held && <p className="prompt">Time is up</p>}
+        </section>
+      )}
+      {missed && phase !== 'right' && (outcome.shown || phase === 'replay' || phase === 'replayed') && (
+        <section className="panel">
+          {outcome.shown && <p className="muted">{outcome.shown}</p>}
+          {(phase === 'replay' || phase === 'replayed') && (
+            <>
+              <p className="moves solution">{written(solutionText(position))}</p>
+              <p className="muted">{phase === 'replay' ? 'Play the solution once on the board.' : 'Played through.'}</p>
+            </>
+          )}
+          {held && phase === 'replayed' && <p className="prompt">Time is up</p>}
+        </section>
+      )}
     </Stage>
   );
 }
