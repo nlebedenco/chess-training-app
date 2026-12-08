@@ -16,7 +16,6 @@ import { BLOCK_NAMES } from '../blocks/names.ts';
 import { clockText, useTick } from '../drills/shared.tsx';
 import { CycleReview } from '../session/CycleReview.tsx';
 import { guardNotes } from '../session/GuardNotes.tsx';
-import { Status } from '../session/Status.tsx';
 import { Session } from '../session/Session.tsx';
 import { savedSitting } from '../session/sitting.ts';
 import { visionRows } from '../session/visionRows.ts';
@@ -253,7 +252,6 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
       </section>
 
       {view.type === 'consolidation' && finished && <CycleReview training={training} day={today} />}
-      <Status training={training} />
     </div>
   );
 }

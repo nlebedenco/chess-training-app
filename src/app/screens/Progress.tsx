@@ -10,7 +10,7 @@ import type { CalcSplit, GameRating, SquareStat } from '../../core/progress/prog
 import { addDays } from '../../core/record/files.ts';
 import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
 import { planDay } from '../../core/session/plan.ts';
-import { calcLevelIndex, climbGate, tacticsOf, themeOrder } from '../../core/state/levels.ts';
+import { calcLevelIndex, climbGate, materialDue, tacticsOf, themeOrder } from '../../core/state/levels.ts';
 import { askedStep } from '../../core/state/state.ts';
 import { endingsProgress, matesNewPerDay, themeName } from '../../core/training/queues.ts';
 import type { EndingProgress } from '../../core/training/queues.ts';
@@ -18,7 +18,7 @@ import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { useTick } from '../drills/shared.tsx';
 import { guardNotes } from '../session/GuardNotes.tsx';
-import { CALC_NAMES, Status } from '../session/Status.tsx';
+import { CALC_NAMES, Mates1Lines, TacticsLines, VisionEntries } from './ProgressLines.tsx';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
@@ -114,6 +114,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
   const climb = climbGate(state, level, routine);
   const split = calcSplit(training.attempts, folderOf(level.set), routine.calc.climb.last);
   const material = calcSplit(training.attempts, folderOf(routine.calc.win_material.set), routine.calc.band.last);
+  const nextLevel = routine.calc.levels[calcIndex + 1];
 
   // Vision
   const squareRuns = VISION_LEVELS[0]!;
@@ -239,71 +240,15 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
           </table>
         )}
         <p className="muted small">
-          Mastered: the next review is at least {routine.scheduler.mastered.due_in_days} days away and the last {routine.scheduler.mastered.last_right} attempts were right within the target time.
+          A position is considered mastered when the next review is at least {routine.scheduler.mastered.due_in_days} days away and the last {routine.scheduler.mastered.last_right} attempts were right within the target time.
         </p>
       </Card>
 
-      <Card title="Calculation accuracy">
-        <p className="figure digits">
-          {climb.results === 0 ? '–' : percent(climb.share)}{' '}
-          <span className="muted">
-            {climb.results === 0 ? 'no new positions at this level yet' : `of the last ${plural(climb.results, 'new position')} fully calculated`} · level {calcIndex + 1} of {routine.calc.levels.length}, {CALC_NAMES[level.name] ?? level.name}
-          </span>
-        </p>
-        <Split split={split} />
-        <p className="muted small">
-          {percent(routine.calc.band.low)}–{percent(routine.calc.band.high)} is the aim in training; {percent(routine.calc.climb.calculated)} over {routine.calc.climb.last} new positions on {routine.calc.climb.days} days opens the next level.
-        </p>
-        {(calcIndex >= 1 || material.results > 0) && (
-          <>
-            <p className="digits">
-              <span className="muted">Win material: </span>
-              {material.results === 0 ? 'none played yet' : `${percent(material.calculated / material.results)} of ${material.results} calculated`}
-            </p>
-            {material.results > 0 && <Split split={material} />}
-          </>
-        )}
-      </Card>
-
-      <Card title="Endings">
-        {!endings ? (
-          <p className="muted">Reading the endings…</p>
-        ) : (
-          <>
-            <p>
-              {endings.filter((ending) => ending.passed).length} of {endings.length} passed
-              {current ? ` · current: ${current.name.replaceAll('-', ' ')}` : ' · all passed'}
-            </p>
-            <ul className="endings">
-              {endings.map((ending) => (
-                <li key={ending.name}>
-                  <span className={ending.passed ? 'verdict-right' : ending === current ? 'here' : 'muted'}>
-                    {ending.name.replaceAll('-', ' ')}
-                    {ending.passed ? ' ✓' : ''}
-                  </span>
-                  <span className="grades" aria-label={`Latest grades: ${ending.positions.map((position) => position.grade ?? 'not played').join(', ') || 'no positions in the data store'}`}>
-                    {ending.positions.length === 0 ? (
-                      <small className="muted">no positions in the data store</small>
-                    ) : (
-                      ending.positions.map((position) => (
-                        <i key={position.id} className={`grade grade-${position.grade ?? 'none'}`} title={`No. ${position.number}: ${position.grade ?? 'not played yet'}`}>
-                          {position.grade ? position.grade[0]!.toUpperCase() : '·'}
-                        </i>
-                      ))
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="muted small">The latest grade of every position: Easy, Good, Hard, Again. An ending is passed when {percent(routine.endings.pass_share)} of its positions are Good or better.</p>
-          </>
-        )}
-      </Card>
-
-      <Card title="Vision speed">
-        {!anySquares && otherDrills.length === 0 ? (
-          <p className="muted">No answers recorded yet</p>
-        ) : (
+      <Card title="Vision">
+        <dl className="entries">
+          <VisionEntries training={training} />
+        </dl>
+        {(anySquares || otherDrills.length > 0) && (
           <>
             <div className="heats">
               {squareRuns.map((run) => (
@@ -333,6 +278,88 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
                 </tbody>
               </table>
             )}
+          </>
+        )}
+      </Card>
+
+      <Card title="Mate in 1">
+        <Mates1Lines training={training} />
+      </Card>
+
+      <Card title="Tactics">
+        <TacticsLines training={training} />
+      </Card>
+
+      <Card title="Calculation">
+        <p className="figure digits">
+          {climb.results === 0 ? '–' : percent(climb.share)}{' '}
+          <span className="muted">{climb.results === 0 ? 'no new positions at this level yet' : `of the last ${plural(climb.results, 'new position')} fully calculated, on ${plural(climb.days, 'day')}`}</span>
+        </p>
+        <Split split={split} />
+        <p className="muted small">
+          Target is {percent(routine.calc.band.low)} to {percent(routine.calc.band.high)} in training.{' '}
+          {nextLevel
+            ? nextLevel.hide_board_after_seconds === undefined
+              ? `A mark of ${percent(routine.calc.climb.calculated)} over ${routine.calc.climb.last} new positions on ${routine.calc.climb.days} days opens ${CALC_NAMES[nextLevel.name] ?? nextLevel.name}.`
+              : 'The blindfold levels come with release 2.'
+            : 'This is the last level.'}
+        </p>
+        {(calcIndex >= 1 || material.results > 0) && (
+          <>
+            <p className="digits">
+              <span className="muted">Win material: </span>
+              {material.results === 0 ? 'none played yet' : `${percent(material.calculated / material.results)} of ${material.results} calculated`}
+              {materialDue(state, routine) && <span className="muted"> · the next block is a win-material block</span>}
+            </p>
+            {material.results > 0 && <Split split={material} />}
+          </>
+        )}
+      </Card>
+
+      <Card title="Endings">
+        {!endings ? (
+          <p className="muted">Reading the endings…</p>
+        ) : (
+          <>
+            <table className="day-table figures">
+              <thead>
+                <tr>
+                  <th>Ending</th>
+                  <th>Played</th>
+                  <th>Good or better</th>
+                </tr>
+              </thead>
+              <tbody>
+                {endings.map((ending) => {
+                  const total = ending.positions.length;
+                  const played = ending.positions.filter((position) => position.grade !== undefined).length;
+                  const good = ending.positions.filter((position) => position.grade === 'good' || position.grade === 'easy').length;
+                  return (
+                    <tr key={ending.name} className={ending === current ? 'here' : undefined}>
+                      <td className={ending.passed ? 'verdict-right' : undefined}>
+                        {themeName(ending.name.replaceAll('-', ' '))}
+                        {ending.passed ? ' ✓' : ''}
+                      </td>
+                      {total === 0 ? (
+                        <td colSpan={2} className="muted">
+                          No positions in the data store yet
+                        </td>
+                      ) : (
+                        <>
+                          <td className="digits">
+                            {played} of {total}
+                          </td>
+                          <td className="digits">{played === 0 ? <span className="muted">–</span> : `${good} (${percent(good / total)})`}</td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="muted small">
+              An ending is passed once every position is played and {percent(routine.endings.pass_share)} of them are Good or better.
+            </p>
           </>
         )}
       </Card>
@@ -432,7 +459,6 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
         </p>
       </Card>
 
-      <Status training={training} />
     </div>
   );
 }

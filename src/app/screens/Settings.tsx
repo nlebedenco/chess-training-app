@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { withFigurines } from '../../core/chess/notation.ts';
 import { canSpeak } from '../drills/voice.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
@@ -88,23 +87,22 @@ export function Settings() {
 
       <section className="panel">
         <h2>Board</h2>
-        <p className="muted small">These belong to this device. A move is always made by tapping the piece and then its square.</p>
         <label className="check">
           <input type="checkbox" checked={settings.dragPieces} onChange={(event) => changeSettings({ ...settings, dragPieces: event.target.checked })} />
-          <span>Drag pieces: a piece can also be dragged to its square.</span>
+          <span>Allow drag-and-drop</span>
         </label>
         <label className="check">
           <input type="checkbox" checked={settings.showLegalMoves} onChange={(event) => changeSettings({ ...settings, showLegalMoves: event.target.checked })} />
-          <span>Show legal moves: when a piece is picked, the squares it may go to are marked.</span>
+          <span>Show legal moves</span>
         </label>
         <label className="check">
           <input type="checkbox" checked={settings.figurines} onChange={(event) => changeSettings({ ...settings, figurines: event.target.checked })} />
-          <span>Piece symbols: moves are written with symbols ({withFigurines('Nf3')}) instead of letters (Nf3).</span>
+          <span>Use figurines in notation</span>
         </label>
         {canSpeak() && (
           <label className="check">
             <input type="checkbox" checked={settings.voice} onChange={(event) => changeSettings({ ...settings, voice: event.target.checked })} />
-            <span>Use voice: Find square says each square&apos;s name as well as showing it.</span>
+            <span>Use voice</span>
           </label>
         )}
       </section>

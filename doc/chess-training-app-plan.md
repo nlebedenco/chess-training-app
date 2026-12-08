@@ -692,12 +692,13 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - Training time: active minutes per session against the daily figure, the current cycle against 11.5 hours, sessions done in the cycle, sessions until consolidation
 - Recall on reviews over 30 days against 90%, with its trend, and how the misses split between wrong moves and "I don't know"
 - Positions mastered, by collection, with the change since the last cycle
-- Calculation: share calculated over the last 40 new positions, split into calculated, found and missed; current level
-- Endings: passed, current, and the latest grade of every position
-- Vision: a board-shaped heat map of slow and missed squares for each drill and side, and each gate's progress (days passed out of 3); knight routes likewise. For the later levels: the current level, each drill's step (pieces or moves) and its gate
+- Vision: each drill's progress toward passing (days passed out of 3) and what a day counts at, knight routes likewise, then a board-shaped heat map of slow and missed squares for each drill and side. For the later levels: each drill's step (pieces or moves)
+- Mate in 1: the new positions a day and the first-try success that raises or lowers them
+- Tactics: what opens the themes; once they are open, your puzzle rating and each theme's rating and phase
+- Calculation: share calculated over the last 40 new positions, split into calculated, found and missed; what opens the next level; win-material results apart from the mate levels
+- Endings: one line per ending with how many of its positions are played and how many are Good or better; the one in hand and the ones passed are marked
 - Review load for the next 7 days per block, against the backlog guard
 - Mixed test (rolling over the last 4 cycles), the benchmark score, game rating, with a screen to add, change and remove its entries (a date and a rating each), kept in `ratings.csv`
-- Tactics: your puzzle rating and each theme's rating, phase and gate; win-material results apart from the mate levels
 - Guards: whether a backlog or recall guard is active and what today's new-item limits are
 
 **Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and the findings of `training check`. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask.
@@ -713,7 +714,7 @@ A tile opens the drill's own screen, which holds its options and Start: a count 
 - **Either side can be moved.** From any position you can make another move for the side to move, the defender included, which opens a new line. A move of yours is always answered: by the reply already on that line (the one made or visited last), or else by the best defense.
 - **What the tablebase says.** While exploring, the position on the board is shown with its verdict: mate in so many moves with best play, or a draw. **Show solution** adds the shortest mate from the position on the board as a line of its own. The button is not shown where the lines already hold a mate in as few moves against the tablebase's own defense, such as after a try solved in par: another mate just as short would only confuse.
 
-**Settings** holds, besides the data store and the block limits, four choices that belong to the device, all off at first: *Drag pieces* (a move is always made by tapping the piece and then its square; with this on, a piece can also be dragged), *Show legal moves* (the squares a picked piece may go to are marked), *Piece symbols* (moves, solutions and lists of pieces are written with the pieces' symbols instead of their English initials; the record and the set files keep the letters) and, on a device that can speak, *Use voice* (Find square says each square's name as well as showing it).
+**Settings** holds, besides the data store and the block limits, four choices that belong to the device, all off at first: *Allow drag-and-drop* (a move is always made by tapping the piece and then its square; with this on, a piece can also be dragged), *Show legal moves* (the squares a picked piece may go to are marked), *Use figurines in notation* (moves, solutions and lists of pieces are written with the pieces' symbols instead of their English initials; the record and the set files keep the letters) and, on a device that can speak, *Use voice* (Find square says each square's name as well as showing it).
 
 ## 9. Security
 

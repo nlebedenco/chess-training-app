@@ -1001,30 +1001,30 @@ button.tiny {
   width: 26%;
 }
 
-/* Where the routine stands: one line per block that grows. */
-.status dl {
+/* Where the routine stands: a name, then its lines. */
+.entries {
   margin: 0;
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 10px 14px;
 }
 
-.status dt {
+.entries dt {
   color: var(--muted);
   font-weight: 600;
 }
 
-.status dd {
+.entries dd {
   margin: 0;
 }
 
 @media (max-width: 520px) {
-  .status dl {
+  .entries {
     grid-template-columns: 1fr;
     gap: 2px;
   }
 
-  .status dd {
+  .entries dd {
     margin-bottom: 8px;
   }
 }
@@ -1151,68 +1151,6 @@ button.tiny {
 
 .split-wrong {
   background: var(--wrong);
-}
-
-.endings {
-  list-style: none;
-  margin: 8px 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.endings li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-
-.endings li > span:first-child {
-  min-width: 9em;
-  text-transform: capitalize;
-}
-
-.endings .here {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.grades {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.grade {
-  width: 1.5em;
-  height: 1.5em;
-  display: grid;
-  place-items: center;
-  border-radius: 4px;
-  font-style: normal;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--accent-ink);
-  background: var(--raised);
-}
-
-.grade-easy,
-.grade-good {
-  background: var(--right);
-}
-
-.grade-hard {
-  background: var(--accent);
-}
-
-.grade-again {
-  color: #fff;
-  background: var(--wrong);
-}
-
-.grade-none {
-  color: var(--muted);
 }
 
 /* A square drill as a small board, shaded by weakness. */
