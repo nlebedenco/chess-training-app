@@ -93,7 +93,7 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
         rd: position.ratingDeviation === undefined ? '' : String(position.ratingDeviation),
         note: given.note,
       },
-      `${title}: no. ${position.number}${retry ? ' second try' : ''} ${given.answer === 'unknown' ? 'not known' : given.answer}`,
+      `${title}: no. ${position.number}${retry ? ' second try' : ''} ${given.answer === 'unknown' ? 'wrong' : given.answer}`,
     );
     if (retry) return undefined;
     // In Mix, in reviews and in probes the theme is named only now.

@@ -379,7 +379,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           <p className="prompt">No result</p>
         ) : phase === 'solution' && result ? (
           <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
-            {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Not known: missed' }[result]}
+            {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
           </p>
         ) : (
           <p className="prompt">{material ? 'Find the move now' : 'Find the mate now'}</p>

@@ -43,7 +43,7 @@ export interface EndingDrillProps {
   onNext: () => void;
 }
 
-const RESULT_NAMES: Record<EndingResult, string> = { ...ENDING_NAMES, unknown: 'Not known: failed' };
+const RESULT_NAMES = ENDING_NAMES;
 
 export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, onNext }: EndingDrillProps) {
   const start = useMemo(() => positionFromFen(item.fen).pos!, [item.fen]);

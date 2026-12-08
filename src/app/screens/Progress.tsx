@@ -211,7 +211,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
             </p>
             <p className="digits">
               <span className="muted">Misses: </span>
-              {recall.wrong} wrong · {recall.unknown} “I don’t know”
+              {recall.wrong + recall.unknown}
             </p>
           </>
         )}

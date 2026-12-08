@@ -442,8 +442,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   const routine = training.config!.routine;
   const { limit } = choice;
   const clock = useMemo(() => new BlockClock(limitSeconds(limit)), [limit]);
-  const tally = useRef(new Tally(['Shortest', 'Missed', 'Not known']));
-  const [, counted] = useState(0);
+  const tally = useRef(new Tally(['Shortest', 'Missed']));
   const end = (by: EndedBy) => onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times });
 
   const next = async (): Promise<Next<Route>> => {
@@ -452,9 +451,18 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
     return { item: randomRoute(training.random, hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1) };
   };
   const runner = useRunner<Route>({ clock, paused: false, next, onEnd: end });
-  const done = tally.current.answers;
-  const head = <BlockHead title="Knight routes" clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} back={<StopArrow onStop={() => end('stopped')} />} />;
-  if (!runner.current) return <BlockWait head={head}><p className="muted">One moment…</p></BlockWait>;
+  // Neither the routes done nor the time is shown: they only take the eye off the board.
+  const head = (next?: ReactNode) => (
+    <section className="panel block-head">
+      <StopArrow onStop={() => end('stopped')} />
+      <div>
+        <h2>Knight routes</h2>
+        <p className="muted small">Not recorded</p>
+      </div>
+      {next && <div className="block-controls">{next}</div>}
+    </section>
+  );
+  if (!runner.current) return <BlockWait head={head()}><p className="muted">One moment…</p></BlockWait>;
   return (
     <KnightDrill
       key={runner.current.key}
@@ -462,8 +470,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       head={head}
       onAnswer={(given) => {
         runner.answered();
-        tally.current.add(given.ok ? 'Shortest' : given.answer === 'unknown' ? 'Not known' : 'Missed', given.ms);
-        counted((n) => n + 1);
+        tally.current.add(given.ok ? 'Shortest' : 'Missed', given.ms);
       }}
       onNext={runner.advance}
       timeIsUp={() => clock.expired()}
@@ -474,9 +481,9 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
 type Shown = { type: 'position'; item: PositionItem } | { type: 'ending'; item: EndingItem };
 
 const OUTCOMES: Record<string, string[]> = {
-  mates1: ['Right', 'Wrong', 'Not known'],
-  tactics: ['Right', 'Wrong', 'Not known'],
-  calc: ['Calculated', 'Found on the board', 'Missed', 'Not known'],
+  mates1: ['Right', 'Wrong'],
+  tactics: ['Right', 'Wrong'],
+  calc: ['Calculated', 'Found on the board', 'Missed'],
   endings: ['Good', 'Fair', 'Slow', 'Failed'],
 };
 /** The color of each result of an ending, as a class: green, yellow, orange, red. */
@@ -484,7 +491,6 @@ const ENDING_TONES: Record<string, string> = { Good: 'result-good', Fair: 'resul
 const NAMES: Record<string, string> = {
   right: 'Right',
   wrong: 'Wrong',
-  unknown: 'Not known',
   calculated: 'Calculated',
   found: 'Found on the board',
   missed: 'Missed',
@@ -544,7 +550,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
 
   const count = (result: string, ms: number) => {
     runner.answered();
-    tally.current.add(NAMES[result] ?? result, ms);
+    // A position given up is a failure like any other: Missed in Calculation, Wrong in the other drills.
+    tally.current.add(result === 'unknown' ? (tile.kind === 'calc' ? 'Missed' : 'Wrong') : (NAMES[result] ?? result), ms);
     // The count in the head is drawn here, so an answer has to draw it again.
     counted((n) => n + 1);
   };

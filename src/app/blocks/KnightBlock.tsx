@@ -2,6 +2,7 @@
 
 import { makeSquare } from 'chessops/util';
 import { useRef } from 'react';
+import type { ReactNode } from 'react';
 import { randomRoute } from '../../core/drills/knight.ts';
 import type { Route } from '../../core/drills/knight.ts';
 import { hasPassed } from '../../core/state/state.ts';
@@ -37,9 +38,21 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
     );
   };
 
-  const count = limits.positions === undefined ? `${done.current ?? 0} done` : `${Math.min(done.current ?? 0, limits.positions)}/${limits.positions}`;
-  const head = <BlockHead title={BLOCK_NAMES.knight!} clock={clock} count={count} controls={controls} />;
-  if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. The route on screen was set aside.</p> : <p className="muted">One moment…</p>}</BlockWait>;
+  // Neither the routes done nor the time is shown: they only take the eye off the board.
+  const head = (next?: ReactNode) => (
+    <BlockHead
+      title={BLOCK_NAMES.knight!}
+      clock={clock}
+      bare
+      controls={
+        <>
+          {controls}
+          {next}
+        </>
+      }
+    />
+  );
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The route on screen was set aside.</p> : <p className="muted">One moment…</p>}</BlockWait>;
   const route = runner.current.item;
   return <KnightDrill key={runner.current.key} route={route} head={head} onAnswer={(given) => answer(route, given)} onNext={runner.advance} timeIsUp={() => clock.expired()} />;
 }

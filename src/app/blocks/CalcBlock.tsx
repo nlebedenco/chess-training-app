@@ -102,7 +102,7 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
         rd: position.ratingDeviation === undefined ? '' : String(position.ratingDeviation),
         note: given.note,
       },
-      `Calculation: no. ${position.number} ${given.result === 'unknown' ? 'not known' : given.result}`,
+      `Calculation: no. ${position.number} ${given.result === 'unknown' ? 'missed' : given.result}`,
     );
   };
 

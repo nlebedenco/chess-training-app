@@ -16,7 +16,7 @@ These come from your answers and are the basis of everything below.
 | Position file format | PGN, one record per position |
 | Routine parameters | In the data store, in a commented config file; the app holds no numbers of the routine |
 | Block limits | Vision runs on time alone, with a time limit for each of its drills. Every other block has a time limit and a maximum number of positions; whichever comes first ends it. Both are edited in the app's Settings and saved to the data store |
-| "I don't know" | Every position drill has a button to say so and move on. It counts as a miss, recorded apart from a wrong move |
+| "I don't know" | Every position drill has a way to give the position up and move on: this button, or Next in Knight routes. It is a miss like any other |
 | Offline | Installable app that works offline for every block except Endings, which use the Lichess tablebase service |
 | Calculation | Lines are entered in the app on a locked board; the app grades Calculated, Found or Missed |
 | Name square | Answered with file keys a–h and rank keys 1–8 (keyboard on a PC) |
@@ -600,7 +600,7 @@ One device holds the session at a time: the one whose sitting is the latest in t
 
 Each drill is one component used by both the session and Practice; Practice simply switches recording off. The endings are the exception: in Practice they have a board of their own, on which a position can be explored (see Practice in section 8).
 
-**"I don't know."** Every position drill (Knight routes, Mate in 1, Tactics, Calculation, Endings, the mixed test) has this button, so that you never have to guess. It is a miss, as the routine treats a solution looked at, and is recorded as `unknown` so that honest blanks and wrong moves can be told apart. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
+**"I don't know."** Mate in 1, Tactics, Calculation, Endings and the mixed test have this button, so that you never have to guess; in Knight routes, Next on a route not solved yet does the same. It is a miss like any other, as the routine treats a solution looked at: you tried the position and could not solve it, so nothing on screen tells it from a wrong answer, in the drill, in a Practice report or on Progress. Only the record keeps `unknown` as what was answered. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
 
 **Vision, level 1.** One run for each drill and side, as long as the drill's minutes: five runs of 2 minutes with the starting figures.
 - *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if "Use voice" is on in Settings; tap the square. A tap on the square asked shows green for a moment. A tap on another square is a miss: that square shows red for a few seconds, the message reads "That is b2, not f5", and the square asked has to be tapped before the next one comes. The correction is not recorded as a second answer.
@@ -609,7 +609,7 @@ Each drill is one component used by both the session and Practice; Practice simp
 - No count of right and wrong answers is shown while a run is on; only the last wrong answer is, in words. The figures come when the run is over.
 - Squares come at random, never twice running. A run in the block draws evenly and counts toward its drill's gate, and a practice run brings weak and slow squares more often; each drill and side passes on its own. A side that has passed leaves the block from the next day, and the block is shorter by its run.
 
-**Knight routes.** A white knight stands on the start square and the target square has a green contour; both are also named. Tap each square the knight jumps to, in order; each tap gets its number (1, 2, 3, …). The app checks each jump is legal and the route is shortest, and records the time. After a miss one shortest route is shown on the board, all its numbers at once, with Next under it; it is not played again. After the gate is met, only routes of 4 or more jumps are set.
+**Knight routes.** A white knight stands on the start square and the target square has a green ring; both are also named. Tap each square the knight jumps to, in order: the knight goes there, the square it started from keeps a small brown ring, and each square it has left gets the number of its jump (1, 2, 3, …) in a blue disc. The app checks each jump is legal and the route is shortest, and records the time. After a miss the knight is back at the start and one shortest route is shown on the board, all its numbers at once; a square tapped by mistake has a red ring. The route is not played again. Neither the routes done nor a clock is shown during the drill, in the routine or in Practice: they only take the eye off the board. **Next** is at the top right: after an answer it brings the next route, and on a route not solved yet it first gives the route up, which is a miss and shows a shortest route. After the gate is met, only routes of 4 or more jumps are set.
 
 **Mate in 1.** Reviews due today first (oldest first, unlabeled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. Each graded answer sets the next review date.
 
@@ -704,7 +704,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 - Levels: the Vision level of the routine's seven, the tactics themes opened of all in the waves, the Calculation level of its four, and the ending in hand of the routine's order
 - Training time: active minutes per session against the daily figure, the current cycle against 11.5 hours, sessions done in the cycle, the aim for a session
-- Recall on reviews over 30 days against 90%, with its trend, and how the misses split between wrong moves and "I don't know"
+- Recall on reviews over 30 days against 90%, with its trend, and the number of misses
 - Positions mastered, by collection, with the change since the last cycle
 - Vision: each drill's progress toward passing (days passed out of 3) and what a day counts at, knight routes likewise, then a board-shaped heat map of slow and missed squares for each drill and side. For the later levels: each drill's step (pieces or moves)
 - Mate in 1: the new positions a day and the first-try success that raises or lowers them

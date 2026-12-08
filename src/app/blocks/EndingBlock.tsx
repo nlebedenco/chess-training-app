@@ -73,7 +73,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
         rd: '',
         note: given.note,
       },
-      `Endings: ${endingOfSet(item.set)} ${what} ${given.result === 'unknown' ? 'not known' : given.result}`,
+      `Endings: ${endingOfSet(item.set)} ${what} ${given.result === 'unknown' ? 'failed' : given.result}`,
     );
   };
 

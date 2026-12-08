@@ -94,9 +94,9 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
   };
 }
 
-/** The line above a drill: the way back where there is one, the block, its clock, how far it is, and its buttons. */
-export function BlockHead({ title, clock, count, back, controls }: { title: string; clock: BlockClock; count?: string | undefined; back?: ReactNode; controls?: ReactNode }) {
-  useTick(500);
+/** The line above a drill: the way back where there is one, the block, its clock, how far it is, and its buttons. A bare one leaves the clock and the count out. */
+export function BlockHead({ title, clock, count, bare = false, back, controls }: { title: string; clock: BlockClock; count?: string | undefined; bare?: boolean; back?: ReactNode; controls?: ReactNode }) {
+  useTick(500, !bare);
   const left = clock.left();
   return (
     <>
@@ -104,10 +104,12 @@ export function BlockHead({ title, clock, count, back, controls }: { title: stri
         {back}
         <div>
           <h2>{title}</h2>
-          <p className="digits">
-            {count !== undefined && `${count} · `}
-            {!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? `${clockText(left)} left` : 'time is up'}
-          </p>
+          {!bare && (
+            <p className="digits">
+              {count !== undefined && `${count} · `}
+              {!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? `${clockText(left)} left` : 'time is up'}
+            </p>
+          )}
         </div>
         {controls && <div className="block-controls">{controls}</div>}
       </section>

@@ -148,7 +148,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
         ) : phase === 'right' && outcome ? (
           <p className="prompt verdict-right">Right · {seconds(outcome.ms)}</p>
         ) : (
-          <p className="prompt verdict-wrong">{outcome?.answer === 'wrong' ? 'Wrong' : 'Not known'}: a miss</p>
+          <p className="prompt verdict-wrong">A miss</p>
         )
       }
     >

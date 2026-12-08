@@ -57,7 +57,7 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
         rd: position?.ratingDeviation === undefined ? '' : String(position.ratingDeviation),
         note: fields.note,
       },
-      `Mixed test: item ${run.current!.done} ${fields.result === 'unknown' ? 'not known' : fields.result}`,
+      `Mixed test: item ${run.current!.done} ${fields.result === 'unknown' ? 'wrong' : fields.result}`,
     );
   };
 
