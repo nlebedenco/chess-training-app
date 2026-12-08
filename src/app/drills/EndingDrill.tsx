@@ -178,7 +178,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
         outcome ? (
           <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
         ) : (
-          <p className="prompt">{sideName(winner)} to move and mate</p>
+          <p className="prompt">{sideName(winner)} to move</p>
         )
       }
     >

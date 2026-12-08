@@ -282,7 +282,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       ? 'Stalemate: a draw.'
       : ended
         ? 'A draw: too few pieces are left to mate.'
-        : `${sideName(shown.turn)} to move${!outlook ? '' : !outlook.won ? ' · a draw with best play' : outlook.mateIn === undefined ? ' · won with best play' : ` · mate in ${outlook.mateIn} with best play`}.`;
+        : `${sideName(shown.turn)} to move${!outlook ? '' : !outlook.won ? ' · forced draw' : outlook.mateIn === undefined ? ' · forced win' : ` · mate in ${outlook.mateIn}`}.`;
   const { outcome } = now;
   const busy = now.waiting !== undefined;
   const tokens = lines.text();
@@ -307,7 +307,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
         outcome ? (
           <p className={`prompt ${RESULT_TONES[outcome.result]}`}>{RESULT_NAMES[outcome.result]}</p>
         ) : (
-          <p className="prompt">{sideName(winner)} to move and mate</p>
+          <p className="prompt">{sideName(winner)} to move</p>
         )
       }
     >
