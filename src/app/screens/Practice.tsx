@@ -152,7 +152,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
                   >
                     <span>{item.name}</span>
                     {item.kind !== 'vision' && item.kind !== 'knight' && !item.ending && (
-                      <small>{item.available ? plural(item.sources.reduce((sum, entry) => sum + entry.ids.length, 0), 'position') : 'nothing shown yet'}</small>
+                      <small>{item.available ? plural(item.sources.reduce((sum, entry) => sum + entry.ids.length, 0), 'position') : 'none played yet'}</small>
                     )}
                   </button>
                 ))}
