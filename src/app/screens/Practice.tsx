@@ -418,7 +418,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   const targetMs = targetSeconds(run.drill, routine, askedStep(training.state, runKey(run), routine)) * 1000;
   // The weak items come more often, as in the routine's later runs of a day.
   if (isSquares(run)) {
-    return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={head} onAnswer={count} onDone={() => end('time')} />;
+    return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={head} onAnswer={count} onDone={() => clock.stop()} onNext={() => end('time')} />;
   }
   return (
     <ItemRun
@@ -433,7 +433,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       random={training.random}
       head={head}
       onAnswer={count}
-      onDone={() => end('time')}
+      onDone={() => clock.stop()} onNext={() => end('time')}
     />
   );
 }
@@ -466,6 +466,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
         counted((n) => n + 1);
       }}
       onNext={runner.advance}
+      timeIsUp={() => clock.expired()}
     />
   );
 }
@@ -611,6 +612,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         return undefined;
       }}
       onNext={runner.advance}
+      timeIsUp={() => clock.expired()}
     />
   );
 }

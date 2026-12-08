@@ -3,7 +3,7 @@
 // drill's own minutes; on a consolidation day passed drills are checked first. The first run of a drill each day draws
 // evenly and counts toward its gate, later runs favor the weak items.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
 import type { VisionRun as SquaresRun } from '../../core/drills/squares.ts';
 import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, drillMinutes, itemWeights, planVision, reachPieces, runKey, runsOn, targetSeconds, visionSeconds } from '../../core/drills/vision.ts';
@@ -81,6 +81,8 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
   };
 
   const runner = useRunner<Planned>({ clock, paused, next, onEnd });
+  /** The keeping of the last run's answers. */
+  const saved = useRef<Promise<unknown>>(undefined);
 
   const finished = (planned: Planned, answers: VisionFields[]) => {
     runner.answered();
@@ -97,15 +99,17 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
       summary += met ? ' The target was met today.' : ` The target is ${targetText(gate)}.`;
     }
     setBetween({ summary });
-    void training
-      .visionAnswers(answers, `Vision: ${name}, ${answers.length} answers`)
-      .then(() => runner.advance());
+    // The run's screen stays until Next is pressed, off the clock; its answers are kept at once.
+    clock.stop();
+    saved.current = training.visionAnswers(answers, `Vision: ${name}, ${answers.length} answers`);
   };
+  /** Goes on from a run that is over, once its answers are kept. */
+  const goOn = () => void (saved.current ?? Promise.resolve()).then(() => runner.advance());
 
   const { plan, secondsOf } = dayPlan();
   const total = plan.length;
   const done = plan.filter((entry) => entry.done).length;
-  const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} count={total > 0 ? `run ${Math.min(done + 1, total)} of ${total}` : undefined} controls={controls} />;
+  const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} count={total > 0 ? `run ${runner.current && !runner.loading ? runner.current.item.number : Math.min(done + 1, total)} of ${total}` : undefined} controls={controls} />;
 
   if (!runner.current || runner.loading) {
     const coming = plan.find((entry) => !entry.done);
@@ -158,6 +162,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
         random={training.random}
         head={head}
         onDone={(answers) => finished(planned, answers)}
+        onNext={goOn}
       />
     );
   }
@@ -175,6 +180,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
       random={training.random}
       head={head}
       onDone={(answers) => finished(planned, answers)}
+      onNext={goOn}
     />
   );
 }

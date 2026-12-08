@@ -119,5 +119,5 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
 
   if (!runner.current) return <BlockWait head={head}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
   const shown = runner.current.item;
-  return <LineDrill key={runner.current.key} item={shown.item} retry={shown.retry} head={head} onAnswer={(given) => answer(shown, given)} onNext={runner.advance} />;
+  return <LineDrill key={runner.current.key} item={shown.item} retry={shown.retry} head={head} onAnswer={(given) => answer(shown, given)} onNext={runner.advance} timeIsUp={() => clock.expired()} />;
 }

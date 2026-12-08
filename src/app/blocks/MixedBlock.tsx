@@ -74,5 +74,5 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
     record(shown, { result: given.answer, grade, ms: given.ms, note: given.note });
     return undefined;
   };
-  return <LineDrill key={runner.current.key} item={shown.item} head={head} onAnswer={answer} onNext={runner.advance} />;
+  return <LineDrill key={runner.current.key} item={shown.item} head={head} onAnswer={answer} onNext={runner.advance} timeIsUp={() => clock.expired()} />;
 }

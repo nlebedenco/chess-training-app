@@ -2,6 +2,7 @@
 // The answers are handed over together when the run is over, so a run that
 // was broken off leaves nothing behind. The time never cuts a square off: the
 // one on screen when it runs out is still answered, and the run ends with it.
+// The screen then stays as it is, says that the time is up, and waits for Next.
 
 import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useRef, useState } from 'react';
@@ -29,7 +30,10 @@ export interface SquareRunProps {
   head?: ReactNode;
   /** Told each answer as it is given; Practice keeps its own count this way. */
   onAnswer?: (answer: VisionFields) => void;
+  /** Called with the run's answers the moment its time is up. The screen stays, says so, and waits. */
   onDone: (answers: VisionFields[]) => void;
+  /** Called when Next is pressed on the run that is over. */
+  onNext: () => void;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -39,7 +43,7 @@ const TAPPED_MS = 500;
 /** How long a square that was tapped or named by mistake stays marked. */
 const MISSED_MS = 3000;
 
-export function SquareRun({ run, seconds, number, gate, weights, random, head, onAnswer, onDone }: SquareRunProps) {
+export function SquareRun({ run, seconds, number, gate, weights, random, head, onAnswer, onDone, onNext }: SquareRunProps) {
   // What is asked is kept where a tap finds it at once, whether or not the screen was drawn again since the last one.
   const question = useRef<number | undefined>(undefined);
   question.current ??= pickSquare(random, undefined, gate ? undefined : weights);
@@ -57,7 +61,9 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const shown = useRef(performance.now());
   const answers = useRef<VisionFields[]>([]);
   const over = useRef(false);
-  useTick(200, seconds !== undefined);
+  /** The run is over: nothing more is asked, and the screen waits for Next. */
+  const [ended, setEnded] = useState(false);
+  useTick(200, seconds !== undefined && !ended);
 
   const left = seconds === undefined ? Infinity : seconds - (performance.now() - started.current) / 1000;
   const timeIsUp = () => seconds !== undefined && performance.now() - started.current >= seconds * 1000;
@@ -83,6 +89,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
     setFile(undefined);
     if (timeIsUp()) {
       over.current = true;
+      setEnded(true);
       onDone(answers.current);
       return;
     }
@@ -140,6 +147,10 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   };
 
   const key = (pressed: string) => {
+    if (over.current) {
+      if (pressed === 'Enter' || pressed === ' ') onNext();
+      return;
+    }
     const letter = pressed.toLowerCase();
     if (run.drill === 'colors') {
       if (letter === 'l') answer('light');
@@ -155,14 +166,21 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const side = run.side === '' ? 'white' : run.side;
   const name = makeSquare(asked);
   const marks = new Map(flash?.marks ?? []);
-  if (run.drill === 'name') marks.set(name, 'asked');
+  if (run.drill === 'name' && !ended) marks.set(name, 'asked');
 
   const status = (
     <section className="panel">
       <h2>{RUN_NAMES[runKey(run)]}</h2>
-      {seconds !== undefined && (left > 0 ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
+      {seconds !== undefined && (left > 0 && !ended ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
       {gate && <p className="muted small">Counts toward the target.</p>}
       {note && <p className="verdict-wrong">{note}</p>}
+      {ended && (
+        <div className="actions">
+          <button type="button" onClick={onNext}>
+            Next
+          </button>
+        </div>
+      )}
     </section>
   );
 
@@ -170,15 +188,19 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
     return (
       <div className="page drill-page">
         {head}
-        <p className="asked">{name}</p>
-        <div className="answers two">
-          <button type="button" className="answer-light" onClick={() => answer('light')}>
-            Light <kbd>L</kbd>
-          </button>
-          <button type="button" className="answer-dark" onClick={() => answer('dark')}>
-            Dark <kbd>D</kbd>
-          </button>
-        </div>
+        {!ended && (
+          <>
+            <p className="asked">{name}</p>
+            <div className="answers two">
+              <button type="button" className="answer-light" onClick={() => answer('light')}>
+                Light <kbd>L</kbd>
+              </button>
+              <button type="button" className="answer-dark" onClick={() => answer('dark')}>
+                Dark <kbd>D</kbd>
+              </button>
+            </div>
+          </>
+        )}
         {status}
       </div>
     );
@@ -192,13 +214,13 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
           orientation={side}
           coordinates={false}
           marks={marks}
-          onSelect={run.drill === 'find' ? (square) => parseSquare(square) !== undefined && answer(square) : undefined}
+          onSelect={run.drill === 'find' && !ended ? (square) => parseSquare(square) !== undefined && answer(square) : undefined}
         />
       }
       head={head}
-      prompt={run.drill === 'find' ? <p className="asked">{name}</p> : undefined}
+      prompt={run.drill === 'find' && !ended ? <p className="asked">{name}</p> : undefined}
     >
-      {run.drill === 'name' && (
+      {run.drill === 'name' && !ended && (
         <section className="panel">
           <p className="asked">{file ?? '·'}</p>
           <div className="answers eight">

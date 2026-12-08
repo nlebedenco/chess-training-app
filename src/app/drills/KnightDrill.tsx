@@ -24,6 +24,8 @@ export interface KnightDrillProps {
   head?: ReactNode;
   onAnswer: (answer: KnightAnswer) => void;
   onNext: () => void;
+  /** Whether the time of the block or run is up: then a right answer does not move on by itself, and the screen says so and waits for Next. */
+  timeIsUp?: () => boolean;
 }
 
 /** A board with nothing on it but a white knight. */
@@ -38,7 +40,7 @@ function knightFen(square: number): string {
 
 const RIGHT_SHOWN_MS = 700;
 
-export function KnightDrill({ route, head, onAnswer, onNext }: KnightDrillProps) {
+export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightDrillProps) {
   /** The squares jumped to so far. */
   const [tapped, setTapped] = useState<number[]>([]);
   // The same, where the next tap finds them at once.
@@ -48,6 +50,8 @@ export function KnightDrill({ route, head, onAnswer, onNext }: KnightDrillProps)
   const started = useRef(performance.now());
   const timer = useRef<number>(undefined);
   const gone = useRef(false);
+  /** The time was up when the answer came: the screen waits for Next. */
+  const [held, setHeld] = useState(false);
   useTick(200, !outcome);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -63,7 +67,8 @@ export function KnightDrill({ route, head, onAnswer, onNext }: KnightDrillProps)
     const ms = Math.round(performance.now() - started.current);
     setOutcome({ ok, ms, why });
     onAnswer({ ok, ms, answer: unknown ? 'unknown' : squares.map(makeSquare).join(' ') });
-    if (ok) timer.current = window.setTimeout(next, RIGHT_SHOWN_MS);
+    if (timeIsUp?.()) setHeld(true);
+    else if (ok) timer.current = window.setTimeout(() => (timeIsUp?.() ? setHeld(true) : next()), RIGHT_SHOWN_MS);
   };
 
   const missed = outcome !== undefined && !outcome.ok;
@@ -122,10 +127,21 @@ export function KnightDrill({ route, head, onAnswer, onNext }: KnightDrillProps)
           </>
         )}
         {outcome?.ok && <p className="prompt verdict-right">Shortest · {seconds(outcome.ms)}</p>}
+        {outcome?.ok && held && (
+          <>
+            <p className="prompt">Time is up</p>
+            <div className="actions">
+              <button type="button" onClick={next}>
+                Next
+              </button>
+            </div>
+          </>
+        )}
         {missed && answer && (
           <>
             <p className="prompt verdict-wrong">A miss: {outcome.why}</p>
             <p className="moves solution">{[route.from, ...answer].map(makeSquare).join(' → ')}</p>
+            {held && <p className="prompt">Time is up</p>}
             <div className="actions">
               <button type="button" onClick={next}>
                 Next

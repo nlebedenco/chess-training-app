@@ -1,7 +1,8 @@
 // Vision levels 2 to 4: one timed run of Lines, Reach or hidden knight routes.
 // As with the squares, the answers are handed over together when the run is
 // over, so a run that was broken off leaves nothing behind, and the time never
-// cuts an item off: the one on screen when it runs out is still answered.
+// cuts an item off: the one on screen when it runs out is still answered. The
+// screen then stays as it is, says that the time is up, and waits for Next.
 
 import type { Square } from 'chessops/types';
 import { makeSquare, parseSquare } from 'chessops/util';
@@ -37,7 +38,10 @@ export interface ItemRunProps {
   head?: ReactNode;
   /** Told each answer as it is given; Practice keeps its own count this way. */
   onAnswer?: (answer: VisionFields) => void;
+  /** Called with the run's answers the moment its time is up. The screen stays, says so, and waits. */
   onDone: (answers: VisionFields[]) => void;
+  /** Called when Next is pressed on the run that is over. */
+  onNext: () => void;
 }
 
 type Item = { type: 'line'; line: BoardLine } | { type: 'reach'; question: ReachQuestion } | { type: 'route'; route: Route };
@@ -50,7 +54,7 @@ const SHOWN_MS = 900;
 const askedOf = (item: Item): string =>
   item.type === 'line' ? lineKey(item.line) : item.type === 'reach' ? item.question.asked : `${makeSquare(item.route.from)}-${makeSquare(item.route.to)}`;
 
-export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, pieces, minJumps, random, head, onAnswer, onDone }: ItemRunProps) {
+export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, pieces, minJumps, random, head, onAnswer, onDone, onNext }: ItemRunProps) {
   const lines = useRef<BoardLine[] | undefined>(undefined);
   const written = useMoveText();
   const make = (previous?: string): Item => {
@@ -76,8 +80,10 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const asked = useRef(performance.now());
   const answers = useRef<VisionFields[]>([]);
   const over = useRef(false);
+  /** The run is over: nothing more is asked, and the screen waits for Next. */
+  const [ended, setEnded] = useState(false);
   const timer = useRef<number>(undefined);
-  useTick(200, seconds !== undefined);
+  useTick(200, seconds !== undefined && !ended);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const left = seconds === undefined ? Infinity : seconds - (performance.now() - started.current) / 1000;
@@ -87,6 +93,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
     // The run ends between two items: after the answer to the one that was open when the time ran out.
     if (timeIsUp()) {
       over.current = true;
+      setEnded(true);
       onDone(answers.current);
       return;
     }
@@ -128,7 +135,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   // Lines: each tap has to be the next square of the line.
   const tapLine = (key: Key) => {
     const now = current.current!;
-    if (now.type !== 'line' || shown) return;
+    if (now.type !== 'line' || shown || over.current) return;
     const square = parseSquare(key);
     if (square === undefined) return;
     const taken = [...entered.current, square];
@@ -175,6 +182,10 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   };
 
   useKeys((pressed) => {
+    if (over.current) {
+      if (pressed === 'Enter' || pressed === ' ') onNext();
+      return;
+    }
     const letter = pressed.toLowerCase();
     if (item.type === 'reach') {
       if (letter === 'y') yesNo(true);
@@ -189,9 +200,16 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const status = (
     <section className="panel">
       <h2>{RUN_NAMES[runKey(run)]}</h2>
-      {seconds !== undefined && (left > 0 ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
+      {seconds !== undefined && (left > 0 && !ended ? <p className="clock digits">{clockText(left)}</p> : <p className="prompt">Time is up</p>)}
       {gate && <p className="muted small">Counts toward the target.</p>}
       {note && <p className="verdict-wrong">{note}</p>}
+      {ended && (
+        <div className="actions">
+          <button type="button" onClick={onNext}>
+            Next
+          </button>
+        </div>
+      )}
     </section>
   );
 
@@ -203,16 +221,28 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
         board={<Board fen={EMPTY_BOARD} orientation={run.side === 'black' ? 'black' : 'white'} coordinates={false} marks={marks} onSelect={tapLine} />}
         head={head}
         prompt={
-          <>
-            <p className="asked">
-              {makeSquare(line.squares[0]!)} to {makeSquare(line.squares.at(-1)!)}
-            </p>
-            <p className="muted">Tap its squares in order.</p>
-          </>
+          ended ? undefined : (
+            <>
+              <p className="asked">
+                {makeSquare(line.squares[0]!)} to {makeSquare(line.squares.at(-1)!)}
+              </p>
+              <p className="muted">Tap its squares in order.</p>
+            </>
+          )
         }
       >
         {status}
       </Stage>
+    );
+  }
+
+  // The run is over: what was asked last is taken away, and the screen waits.
+  if (ended) {
+    return (
+      <div className="page drill-page">
+        {head}
+        {status}
+      </div>
     );
   }
 

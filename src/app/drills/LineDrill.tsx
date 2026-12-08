@@ -30,6 +30,8 @@ export interface LineDrillProps {
   onAnswer: (answer: LineAnswer) => string | undefined;
   /** Called when the position is done with and the next one may come. */
   onNext: () => void;
+  /** Whether the time of the block or run is up: then a right answer does not move on by itself, and the screen says so and waits for Next. */
+  timeIsUp?: () => boolean;
 }
 
 /** How long a right answer stays on screen before the next position comes by itself. */
@@ -37,7 +39,7 @@ const RIGHT_SHOWN_MS = 900;
 /** How long the opponent's reply takes to come. */
 const REPLY_MS = 350;
 
-export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineDrillProps) {
+export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsUp }: LineDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const line = useMemo(() => mainLine(position), [position]);
@@ -57,6 +59,8 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
 
   // The next position is asked for once, whether by the button, a key or by itself.
   const gone = useRef(false);
+  /** The time was up when the answer came: the screen waits for Next. */
+  const [held, setHeld] = useState(false);
   const next = () => {
     if (gone.current) return;
     gone.current = true;
@@ -66,9 +70,10 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
   const answer = (result: Answer, note = '') => {
     const ms = Math.round(performance.now() - started.current);
     setOutcome({ answer: result, ms, shown: onAnswer({ answer: result, ms, note }) });
+    if (timeIsUp?.()) setHeld(true);
     if (result === 'right') {
       setPhase('right');
-      later(next, RIGHT_SHOWN_MS);
+      if (!timeIsUp?.()) later(() => (timeIsUp?.() ? setHeld(true) : next()), RIGHT_SHOWN_MS);
     } else {
       setPhase('missed');
       // The solution is played once on the board, from the start.
@@ -161,6 +166,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
         {phase === 'right' && outcome && (
           <>
             {outcome.shown && <p className="muted">{outcome.shown}</p>}
+            {held && <p className="prompt">Time is up</p>}
             <div className="actions">
               <button type="button" onClick={next}>
                 Next
@@ -177,6 +183,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
                 <p className="muted">{phase === 'replay' ? 'Play the solution once on the board.' : 'Played through.'}</p>
               </>
             )}
+            {held && phase === 'replayed' && <p className="prompt">Time is up</p>}
             <div className="actions">
               <button type="button" onClick={next} disabled={phase !== 'replayed'}>
                 Next
