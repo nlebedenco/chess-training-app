@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, knightRetired, runKey, targetSeconds, visionLevel, visionLevelCount } from '../../core/drills/vision.ts';
+import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, planOptions, runKey, targetSeconds, visionLevel, visionLevelCount } from '../../core/drills/vision.ts';
 import type { VisionRun } from '../../core/drills/vision.ts';
 import { LOAD_DRILLS, RATINGS_PATH, calcSplit, drillFigures, masteredByCollection, readRatings, recallTrend, reviewLoad, squareStats, trainingTime, weakness } from '../../core/progress/progress.ts';
 import type { CalcSplit, GameRating, SquareStat } from '../../core/progress/progress.ts';
@@ -83,7 +83,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
   const recall = useMemo(() => recallTrend(training.attempts, today, routine), [training, revision, today, routine]);
   const mastered = useMemo(() => masteredByCollection(state, today, routine), [state, today, routine]);
   const guards = useMemo(() => {
-    const plan = planDay(config, 'standard', routine.session.standard_length, { knightRetired: knightRetired(state, routine) });
+    const plan = planDay(config, 'standard', routine.session.standard_length, planOptions(state, routine));
     return guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(plan.map((block) => [block.block, block.seconds])));
   }, [training, revision, state, today, config, routine]);
   const load = useMemo(() => reviewLoad(training.state, today, routine.progress.review_load_days), [training, revision, today, routine]);
@@ -142,7 +142,6 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
   return (
     <div className="page progress">
       <Head />
-      {history.length === 0 && <p className="muted">No sessions recorded yet: the cards fill as you train.</p>}
 
       <Card title="Levels">
         <dl className="facts">

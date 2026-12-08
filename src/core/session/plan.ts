@@ -3,7 +3,7 @@
 // day of the standard length; other lengths scale them, and a short day keeps
 // only what fits, by the routine's priority.
 
-import type { BlockName, Config } from '../config/schema.ts';
+import type { BlockName, Config, VisionDrill } from '../config/schema.ts';
 
 export type SessionType = 'standard' | 'consolidation';
 
@@ -27,24 +27,34 @@ function scaled(block: PlannedBlock, factor: number): PlannedBlock {
 }
 
 export interface PlanOptions {
-  /** Once Vision works on hidden knight routes, the Knight routes block is gone and its minutes are Vision's. */
+  /** The Vision drills that have a part in the day's block: the block is as long as their minutes together. */
+  visionDrills: readonly VisionDrill[];
+  /** Once Vision works on hidden knight routes, the Knight routes block is gone. */
   knightRetired?: boolean;
 }
 
 /** The blocks of a day of `length` minutes, in the order they run. */
-export function planDay(config: Config, type: SessionType, length: number, options: PlanOptions = {}): PlannedBlock[] {
+export function planDay(config: Config, type: SessionType, length: number, options: PlanOptions): PlannedBlock[] {
   const { session } = config.routine;
-  let blocks: PlannedBlock[] = config.blocks[type].map((entry) => ({
-    block: entry.block,
-    seconds: entry.minutes * 60,
-    ...(entry.positions === undefined ? {} : { positions: entry.positions }),
-    ...(entry.reviews_only ? { reviewsOnly: true } : {}),
-  }));
-
-  if (options.knightRetired) {
-    const knight = blocks.find((entry) => entry.block === 'knight');
-    blocks = blocks.filter((entry) => entry.block !== 'knight').map((entry) => (entry.block === 'vision' && knight ? { ...entry, seconds: entry.seconds + knight.seconds } : entry));
+  let blocks: PlannedBlock[] = [];
+  for (const entry of config.blocks[type]) {
+    if (entry.block === 'vision') {
+      // One block, where its first drill is listed, as long as the minutes of today's drills together.
+      if (entry.drill === undefined || !options.visionDrills.includes(entry.drill)) continue;
+      const vision = blocks.find((block) => block.block === 'vision');
+      if (vision) vision.seconds += entry.minutes * 60;
+      else blocks.push({ block: 'vision', seconds: entry.minutes * 60 });
+      continue;
+    }
+    blocks.push({
+      block: entry.block,
+      seconds: entry.minutes * 60,
+      ...(entry.positions === undefined ? {} : { positions: entry.positions }),
+      ...(entry.reviews_only ? { reviewsOnly: true } : {}),
+    });
   }
+
+  if (options.knightRetired) blocks = blocks.filter((entry) => entry.block !== 'knight');
 
   if (length > session.short_day_at_most) {
     // The limits are scaled in proportion; the break stays as it is.

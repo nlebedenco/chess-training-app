@@ -1,12 +1,12 @@
 // Vision: a series of timed runs, each one drill from one side. The drills of
-// the current level that are not yet passed take turns; on a consolidation day
-// passed drills are checked first. The first run of a drill each day draws
+// the current level that are not yet passed take turns, each for its own
+// minutes; on a consolidation day passed drills are checked first. The first run of a drill each day draws
 // evenly and counts toward its gate, later runs favor the weak items.
 
 import { useRef, useState } from 'react';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
 import type { VisionRun as SquaresRun } from '../../core/drills/squares.ts';
-import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, itemWeights, planVision, reachPieces, runKey, targetSeconds, visionLevel } from '../../core/drills/vision.ts';
+import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, dayNumber, drillMinutes, itemWeights, planVision, reachPieces, runKey, targetSeconds, visionLevel } from '../../core/drills/vision.ts';
 import type { PlannedRun, VisionRun } from '../../core/drills/vision.ts';
 import type { SessionType } from '../../core/session/plan.ts';
 import { askedStep, average, daysBack, daysPassed, gateOf, hasPassed, median, meetsGate } from '../../core/state/state.ts';
@@ -56,7 +56,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
   const next = async (): Promise<Next<Planned>> => {
     const level = VISION_LEVELS[visionLevel(training.state, routine)]!;
     const total = limits.seconds === undefined ? level.length : Math.max(1, Math.round(limits.seconds / runSeconds));
-    plan.current ??= planVision(training.state, routine, total, sessionType);
+    plan.current ??= planVision(training.state, routine, drillMinutes(training.config!.blocks, sessionType), total, sessionType, dayNumber(training.today()));
     const done = runsDone().size;
     const entry = plan.current[done];
     if (!entry) return { end: 'time' };

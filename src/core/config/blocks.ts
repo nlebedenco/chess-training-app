@@ -11,12 +11,13 @@ const FIELDS = ['minutes', 'positions', 'reviews_only'] as const;
 
 const HEADER = `# The blocks of each session type, in order, with their limits for a standard
 # day. A block ends at its minutes or its positions, whichever comes first; a
-# limit left out does not apply. The app's Settings screen edits this file; it
-# can also be edited by hand.
+# limit left out does not apply. Vision has an entry for each of its drills:
+# the block is as long as the minutes of the drills still open. The app's
+# Settings screen edits this file; it can also be edited by hand.
 `;
 
 function entryText(entry: Entry): string {
-  const parts = [`block: ${entry.block}`, `minutes: ${entry.minutes}`];
+  const parts = [`block: ${entry.block}`, ...(entry.drill === undefined ? [] : [`drill: ${entry.drill}`]), `minutes: ${entry.minutes}`];
   if (entry.positions !== undefined) parts.push(`positions: ${entry.positions}`);
   if (entry.reviews_only !== undefined) parts.push(`reviews_only: ${entry.reviews_only}`);
   return `  - { ${parts.join(', ')} }`;
@@ -31,18 +32,21 @@ export function blocksText(blocks: Blocks): string {
  * Our changes since `base`, applied on top of the file as the store now has
  * it. Returns what each side had changed alike, in words, as conflicts.
  */
+/** What tells one entry from the others: its block, and for Vision its drill. */
+const same = (a: Entry, b: Entry): boolean => a.block === b.block && a.drill === b.drill;
+
 export function mergeBlocks(base: Blocks, theirs: Blocks, ours: Blocks): { merged: Blocks; conflicts: string[] } {
   const conflicts: string[] = [];
   const merged: Blocks = { version: theirs.version, standard: [], consolidation: [] };
   for (const type of TYPES) {
     merged[type] = theirs[type].map((their) => {
-      const was = base[type].find((entry) => entry.block === their.block);
-      const our = ours[type].find((entry) => entry.block === their.block);
+      const was = base[type].find((entry) => same(entry, their));
+      const our = ours[type].find((entry) => same(entry, their));
       if (!was || !our) return their;
       const entry: Record<string, unknown> = { ...their };
       for (const field of FIELDS) {
         if (our[field] === was[field]) continue;
-        if (their[field] !== was[field] && their[field] !== our[field]) conflicts.push(`${type}, ${their.block}, ${field.replace('_', ' ')}`);
+        if (their[field] !== was[field] && their[field] !== our[field]) conflicts.push(`${type}, ${their.drill === undefined ? their.block : `${their.block} ${their.drill}`}, ${field.replace('_', ' ')}`);
         if (our[field] === undefined) delete entry[field];
         else entry[field] = our[field];
       }

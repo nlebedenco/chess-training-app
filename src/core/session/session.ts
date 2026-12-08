@@ -64,7 +64,7 @@ export function sessionView(
   day: string,
   lines: readonly SessionLine[],
   otherwise: { number: number; type: SessionType; length: number },
-  options: PlanOptions = {},
+  options: PlanOptions,
 ): SessionView {
   const today = byStart(lines.filter((line) => line.day === day));
   const first = today[0];

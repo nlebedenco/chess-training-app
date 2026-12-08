@@ -3,7 +3,7 @@
 // has the screen.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { knightRetired } from '../../core/drills/vision.ts';
+import { planOptions } from '../../core/drills/vision.ts';
 import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
 import type { Guards } from '../../core/session/guards.ts';
 import { closeLine, holding, openLines, sessionView } from '../../core/session/session.ts';
@@ -71,7 +71,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   const { revision } = training;
 
   const view: SessionView = useMemo(
-    () => sessionView(config, today, training.sessionsOf(today), { ...training.sessionOn(today), length }, { knightRetired: knightRetired(training.standing, routine) }),
+    () => sessionView(config, today, training.sessionsOf(today), { ...training.sessionOn(today), length }, planOptions(training.standing, routine)),
     [config, today, length, revision, training],
   );
   const held = holding(view, training.label);

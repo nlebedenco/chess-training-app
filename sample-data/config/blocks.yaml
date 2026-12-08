@@ -1,11 +1,18 @@
 # The blocks of each session type, in order, with their limits for a standard
 # day. A block ends at its minutes or its positions, whichever comes first; a
-# limit left out does not apply. The app's Settings screen edits this file; it
-# can also be edited by hand.
+# limit left out does not apply. Vision has an entry for each of its drills:
+# the block is as long as the minutes of the drills still open. The app's
+# Settings screen edits this file; it can also be edited by hand.
 version: 1
 
 standard:
-  - { block: vision,  minutes: 10 }                  # time only
+  - { block: vision,  drill: find,          minutes: 4 }    # time only
+  - { block: vision,  drill: name,          minutes: 4 }
+  - { block: vision,  drill: colors,        minutes: 2 }
+  - { block: vision,  drill: diagonals,     minutes: 6 }
+  - { block: vision,  drill: ranks,         minutes: 4 }
+  - { block: vision,  drill: reach,         minutes: 10 }
+  - { block: vision,  drill: hidden-knight, minutes: 15 }
   - { block: knight,  minutes: 5,  positions: 30 }
   - { block: mates1,  minutes: 15, positions: 30 }
   - { block: tactics, minutes: 25, positions: 25 }
@@ -14,7 +21,13 @@ standard:
   - { block: endings, minutes: 30, positions: 10 }
 
 consolidation:
-  - { block: vision,  minutes: 10 }
+  - { block: vision,  drill: find,          minutes: 4 }
+  - { block: vision,  drill: name,          minutes: 4 }
+  - { block: vision,  drill: colors,        minutes: 2 }
+  - { block: vision,  drill: diagonals,     minutes: 6 }
+  - { block: vision,  drill: ranks,         minutes: 4 }
+  - { block: vision,  drill: reach,         minutes: 10 }
+  - { block: vision,  drill: hidden-knight, minutes: 15 }
   - { block: knight,  minutes: 5,  positions: 30 }
   - { block: mates1,  minutes: 10, positions: 20, reviews_only: true }
   - { block: tactics, minutes: 15, positions: 15, reviews_only: true }

@@ -65,7 +65,7 @@ export function VisionEntries({ training }: { training: Training }) {
         {parts.map((part) => (
           <div key={part}>{capital(part)}</div>
         ))}
-        {(unpassed || back) && <div className="muted">A day counts at {counts}</div>}
+        {(unpassed || back) && <div className="muted small">A day counts at {counts}</div>}
       </>,
     ];
   });
@@ -80,7 +80,7 @@ export function VisionEntries({ training }: { training: Training }) {
       <dt>Knight routes</dt>
       <dd>
         {knightRetired(state, routine) ? (
-          'The block has retired: its minutes are Vision’s.'
+          'The block has retired.'
         ) : hasPassed(state, 'knight', routine) ? (
           `Passed: routes of ${routine.knight.min_jumps_after_gate} jumps or more.`
         ) : (
@@ -88,7 +88,7 @@ export function VisionEntries({ training }: { training: Training }) {
             <div>
               {Math.min(daysPassed(state, 'knight', routine).length, routine.knight.gate.days)} of {days(routine.knight.gate.days)}
             </div>
-            <div className="muted">A day counts at {targetText(gateOf('knight', routine)!)}</div>
+            <div className="muted small">A day counts at {targetText(gateOf('knight', routine)!)}</div>
           </>
         )}
       </dd>
@@ -96,7 +96,7 @@ export function VisionEntries({ training }: { training: Training }) {
   );
 }
 
-/** Mate in 1: how many new positions a day, and the first-try success that changes it. */
+/** Mate in 1: the first-try success so far, then how many new positions a day it gives. */
 export function Mates1Lines({ training }: { training: Training }) {
   const { routine } = training.config!;
   const state = training.standing;
@@ -104,17 +104,17 @@ export function Mates1Lines({ training }: { training: Training }) {
   const firstTry = tacticsGate(state, routine);
   return (
     <>
-      <div>
+      <p>{firstTry.results === 0 ? 'None played yet' : `${percent(firstTry.share)} first-try success over the last ${firstTry.results} new positions`}</p>
+      <p className="muted small">
         {state.mates1Raised
           ? `Up to ${mates.raised} new positions a day while first-try success on new positions stays at ${percent(mates.drop_below)} or more; below that, ${mates.normal}`
           : `Up to ${mates.normal} new positions a day; ${mates.raised} once first-try success on new positions is at ${percent(mates.raise_at)} or more`}
-      </div>
-      <div className="muted">{firstTry.results === 0 ? 'None played yet' : `Now ${percent(firstTry.share)} over the last ${firstTry.results}`}</div>
+      </p>
     </>
   );
 }
 
-/** Tactics: what opens the themes, or the puzzle rating and where each opened theme stands. */
+/** Tactics: how far the themes are from opening and what opens them, or the puzzle rating and where each opened theme stands. */
 export function TacticsLines({ training }: { training: Training }) {
   const { routine } = training.config!;
   const state = training.standing;
@@ -123,14 +123,14 @@ export function TacticsLines({ training }: { training: Training }) {
   if (tactics.started === '') {
     return (
       <>
-        <div>
+        <p>
+          {firstTry.results === 0 ? 'None played yet' : `${percent(firstTry.share)} first-try success over ${firstTry.results} new Mate in 1 positions on ${days(firstTry.days)}`}
+          {firstTry.recall ? '' : ', and recall on reviews is below its line'}
+        </p>
+        <p className="muted small">
           Own-game positions only. Themes open at {percent(routine.tactics.start.mates1_success)} first-try success over the last {routine.tactics.start.last} new Mate in 1 positions, on{' '}
           {days(routine.tactics.start.days)} or more
-        </div>
-        <div className="muted">
-          {firstTry.results === 0 ? 'None played yet' : `Now ${percent(firstTry.share)} over ${firstTry.results} on ${days(firstTry.days)}`}
-          {firstTry.recall ? '' : ', and recall on reviews is below its line'}
-        </div>
+        </p>
       </>
     );
   }

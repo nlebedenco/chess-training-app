@@ -15,7 +15,7 @@ These come from your answers and are the basis of everything below.
 | Positions | All position data is yours and is added by you with the `training` command: mates in 1, 2 and 3 and the elementary endings from your own PGN files, puzzles imported from the Lichess puzzle database, own-game positions typed by you. Development and testing never depend on your files: they use a few made-up sample positions kept in the app repo |
 | Position file format | PGN, one record per position |
 | Routine parameters | In the data store, in a commented config file; the app holds no numbers of the routine |
-| Block limits | Vision runs on time alone. Every other block has a time limit and a maximum number of positions; whichever comes first ends it. Both are edited in the app's Settings and saved to the data store |
+| Block limits | Vision runs on time alone, with a time limit for each of its drills. Every other block has a time limit and a maximum number of positions; whichever comes first ends it. Both are edited in the app's Settings and saved to the data store |
 | "I don't know" | Every position drill has a button to say so and move on. It counts as a miss, recorded apart from a wrong move |
 | Offline | Installable app that works offline for every block except Endings, which use the Lichess tablebase service |
 | Calculation | Lines are entered in the app on a locked board; the app grades Calculated, Found or Missed |
@@ -346,13 +346,19 @@ endings:
   extras: { count: 3, min_share_of_longest_par: 0.8 }
 ```
 
-`config/blocks.yaml` holds the block list of each session type. It is the one config file the app writes: the Settings screen edits it and commits the change, so both devices share it. You can still edit it by hand. A block ends at its minutes or its positions, whichever comes first; a limit left out does not apply.
+`config/blocks.yaml` holds the block list of each session type. It is the one config file the app writes: the Settings screen edits it and commits the change, so both devices share it. You can still edit it by hand. A block ends at its minutes or its positions, whichever comes first; a limit left out does not apply. Vision has an entry for each of its drills, all seven in every list and one after the other: the block is as long as the minutes of the drills still open, so a drill that has passed makes it shorter.
 
 ```yaml
 version: 1
 
 standard:
-  - { block: vision,  minutes: 10 }                  # time only
+  - { block: vision,  drill: find,          minutes: 4 }
+  - { block: vision,  drill: name,          minutes: 4 }
+  - { block: vision,  drill: colors,        minutes: 2 }
+  - { block: vision,  drill: diagonals,     minutes: 6 }
+  - { block: vision,  drill: ranks,         minutes: 4 }
+  - { block: vision,  drill: reach,         minutes: 10 }
+  - { block: vision,  drill: hidden-knight, minutes: 15 }
   - { block: knight,  minutes: 5,  positions: 30 }
   - { block: mates1,  minutes: 15, positions: 30 }
   - { block: tactics, minutes: 25, positions: 25 }
@@ -361,7 +367,13 @@ standard:
   - { block: endings, minutes: 30, positions: 10 }
 
 consolidation:
-  - { block: vision,  minutes: 10 }
+  - { block: vision,  drill: find,          minutes: 4 }
+  - { block: vision,  drill: name,          minutes: 4 }
+  - { block: vision,  drill: colors,        minutes: 2 }
+  - { block: vision,  drill: diagonals,     minutes: 6 }
+  - { block: vision,  drill: ranks,         minutes: 4 }
+  - { block: vision,  drill: reach,         minutes: 10 }
+  - { block: vision,  drill: hidden-knight, minutes: 15 }
   - { block: knight,  minutes: 5,  positions: 30 }
   - { block: mates1,  minutes: 10, positions: 20, reviews_only: true }
   - { block: tactics, minutes: 15, positions: 15, reviews_only: true }
@@ -552,7 +564,7 @@ If the guess is already used by another device in the record, a number is added 
 - **Running.** Blocks follow in order. Vision is a fixed number of timed runs. Every other block ends at its time limit or its maximum number of positions, whichever comes first. Time never cuts an item off, in a block or in a Vision run: the item open when the time runs out is still solved or given up, and the block or run ends after it, before the next one. A block with nothing left ends early. Minutes freed by Mate in 1 and Tactics, including minutes left when they stop on their position count, move to Calculation up to the configured cap.
 - **What counts as a position.** Each position shown for the first time in the block, whether a review or a new one. The ungraded retries of missed positions come after the maximum is reached and do not count toward it, but they do stop at the time limit.
 - **Reviews keep their priority.** Reviews due come first, so the maximum is filled with reviews before any new position; today's limit for new positions still applies inside it.
-- **Block limits in Settings.** A table of the blocks of each session type with two fields each, minutes and maximum positions. A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
+- **Block limits in Settings.** A table of the blocks of each session type with two fields each, minutes and maximum positions. Vision has a row for each of its drills, the ones of later levels included, with minutes only. A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
 - **Session clock.** Counts only active time. Pause is always one tap away, and the clock also pauses by itself when the app goes to the background or the screen locks. Pausing in the middle of a timed item hides the position and voids that item; it returns to the queue.
 - **Break and stand-up.** A countdown screen, skippable, off the clock. The stand-up prompt before Endings is optional, and shown as required when Calculation ran past 30 minutes.
 - **Same day only.** A session can be interrupted and resumed any number of times on the day it started. At midnight on the device's clock an unfinished session is closed as it stands and can never be reopened. The next training day, whether it is the next calendar day or a week later, starts a new session from the first block.
@@ -588,12 +600,12 @@ Each drill is one component used by both the session and Practice; Practice simp
 
 **"I don't know."** Every position drill (Knight routes, Mate in 1, Tactics, Calculation, Endings, the mixed test) has this button, so that you never have to guess. It is a miss, as the routine treats a solution looked at, and is recorded as `unknown` so that honest blanks and wrong moves can be told apart. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
 
-**Vision, level 1.** Five 2-minute runs.
+**Vision, level 1.** 2-minute runs, as many as each drill's minutes make: five with the starting figures.
 - *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if "Use voice" is on in Settings; tap the square. A tap on the square asked shows green for a moment. A tap on another square is a miss: that square shows red for a few seconds, the message reads "That is b2, not f5", and the square asked has to be tapped before the next one comes. The correction is not recorded as a second answer.
 - *Name square:* a square gets a green contour; answer with a file key then a rank key (or two keystrokes). A wrong name is a miss: the square named gets a red contour for a few seconds, the message reads "This is f5 not b2", and the right name has to be given before the next square comes. The correction is not recorded as a second answer.
 - *Square colors:* no board; the name is shown; tap Light or Dark.
 - No count of right and wrong answers is shown while a run is on; only the last wrong answer is, in words. The figures come when the run is over.
-- Squares come at random, weak and slow ones more often, never twice running. The first run of each drill each day draws evenly and counts toward that drill's gate; each drill and side passes on its own, and a passed drill's runs go to the ones still open.
+- Squares come at random, weak and slow ones more often, never twice running. The first run of each drill each day draws evenly and counts toward that drill's gate; each drill and side passes on its own. A drill with one side passed gives its runs to the other side; passed from both sides it leaves the block, which is shorter by its minutes.
 
 **Knight routes.** A white knight stands on the start square and the target square has a green contour; both are also named. Tap each square the knight jumps to, in order; each tap gets its number (1, 2, 3, …). The app checks each jump is legal and the route is shortest, and records the time. After a miss one shortest route is shown on the board, all its numbers at once, with Next under it; it is not played again. After the gate is met, only routes of 4 or more jumps are set.
 
@@ -645,7 +657,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - **Runs** are 2 minutes for levels 2 to 4 and 5 minutes for levels 5 to 7, as the routine says. A drill and side passes on its own; a level opens when the one before has fully passed.
 - **Levels that grow in steps** (Reach, Sequence, Flash) are passed at their last step: the gate counts only once the drill has reached 6 pieces, 8 moves or full boards.
 - **Targets.** Tapping or keying an answer can be slower than saying it. Each drill's time target starts at the routine's figure (4, 6 and 5 seconds for levels 2 to 4) and has its own config value, as Name square already has.
-- **Knight routes block.** When level 4 becomes the current level, the Knight routes block retires and its 5 minutes join Vision.
+- **Knight routes block.** When level 4 becomes the current level, the Knight routes block retires. Hidden knight routes has its own minutes, as every Vision drill has.
 - **Passed drills** are checked on consolidation days, in rotation, as the routine says.
 - **Time steps.** A square drill has a list of times in the config. It passes at the first. From then on each check measures it at the step after the last it met, and the checkpoint keeps how many it has met. A check that meets the step takes it; one that misses brings the drill back into the daily block until it has met the step on `slipped_pass_days` days. Its runs, their weights and the Progress boards are all measured at the step it is asked for now. Since checks fill half the block at most and a drill that is back takes one run, the current level always keeps at least half the block.
 - **Which shown positions, for Flash and blindfold mates.** Those the routine has finished with come first: tactics puzzles that were retired and Calculation positions that were calculated. They have no review date left, so an extra look cannot disturb the schedule. Positions still under review are used when the finished ones do not offer the wanted number of pieces.

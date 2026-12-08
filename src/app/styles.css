@@ -267,6 +267,11 @@ button.plus {
   margin-top: 12px;
 }
 
+/* Text under a row of buttons keeps its distance from them. */
+.actions + p {
+  margin-top: 12px;
+}
+
 /* Shown while something is read from the device's own storage. */
 .throbber {
   display: flex;

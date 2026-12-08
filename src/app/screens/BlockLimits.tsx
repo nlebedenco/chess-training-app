@@ -1,12 +1,13 @@
 // Settings: the minutes and the maximum number of positions of each block, for
-// each session type. Saved to config/blocks.yaml in the data store, so that
-// every device shares them.
+// each session type; Vision has a row for each of its drills. Saved to
+// config/blocks.yaml in the data store, so that every device shares them.
 
 import { useState } from 'react';
 import { blocksText } from '../../core/config/blocks.ts';
 import { readConfigFile } from '../../core/config/load.ts';
 import { CONFIG_FILES } from '../../core/config/schema.ts';
 import type { Blocks } from '../../core/config/schema.ts';
+import { DRILL_NAMES } from '../../core/drills/vision.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { useStore } from '../store/StoreContext.tsx';
 
@@ -18,7 +19,10 @@ type SessionType = (typeof TYPES)[number][0];
 
 /** What is typed into the table, by session type, block and field. */
 type Typed = Record<string, string>;
-const keyOf = (type: SessionType, block: string, field: 'minutes' | 'positions'): string => `${type} ${block} ${field}`;
+type Entry = Blocks['standard'][number];
+const keyOf = (type: SessionType, entry: Entry, field: 'minutes' | 'positions'): string => `${type} ${entry.block} ${entry.drill ?? ''} ${field}`;
+/** A row's name: the block, or for Vision its drill. */
+const nameOf = (entry: Entry): string => (entry.drill === undefined ? BLOCK_NAMES[entry.block]! : DRILL_NAMES[entry.drill]);
 /** The blocks that run on time alone. */
 const TIME_ONLY = new Set(['vision', 'break']);
 
@@ -26,8 +30,8 @@ function typedFrom(blocks: Blocks): Typed {
   const typed: Typed = {};
   for (const [type] of TYPES) {
     for (const entry of blocks[type]) {
-      typed[keyOf(type, entry.block, 'minutes')] = String(entry.minutes);
-      typed[keyOf(type, entry.block, 'positions')] = entry.positions === undefined ? '' : String(entry.positions);
+      typed[keyOf(type, entry, 'minutes')] = String(entry.minutes);
+      typed[keyOf(type, entry, 'positions')] = entry.positions === undefined ? '' : String(entry.positions);
     }
   }
   return typed;
@@ -52,8 +56,8 @@ export function BlockLimits() {
     const next: Blocks = structuredClone(blocks);
     for (const [type] of TYPES) {
       for (const entry of next[type]) {
-        const minutes = Number(shown[keyOf(type, entry.block, 'minutes')]);
-        const positions = shown[keyOf(type, entry.block, 'positions')]!.trim();
+        const minutes = Number(shown[keyOf(type, entry, 'minutes')]);
+        const positions = shown[keyOf(type, entry, 'positions')]!.trim();
         entry.minutes = minutes;
         if (positions === '') delete entry.positions;
         else entry.positions = Number(positions);
@@ -94,9 +98,9 @@ export function BlockLimits() {
           </thead>
           <tbody>
             {blocks[type].map((entry) => (
-              <tr key={entry.block}>
+              <tr key={`${entry.block} ${entry.drill ?? ''}`}>
                 <td>
-                  {BLOCK_NAMES[entry.block]}
+                  {nameOf(entry)}
                   {entry.reviews_only ? <span className="muted"> · reviews only</span> : null}
                 </td>
                 <td>
@@ -105,23 +109,21 @@ export function BlockLimits() {
                     min="1"
                     step="any"
                     inputMode="decimal"
-                    aria-label={`${title}, ${BLOCK_NAMES[entry.block]}, minutes`}
-                    value={shown[keyOf(type, entry.block, 'minutes')]}
-                    onChange={(event) => change(keyOf(type, entry.block, 'minutes'), event.target.value)}
+                    aria-label={`${title}, ${nameOf(entry)}, minutes`}
+                    value={shown[keyOf(type, entry, 'minutes')]}
+                    onChange={(event) => change(keyOf(type, entry, 'minutes'), event.target.value)}
                   />
                 </td>
                 <td>
-                  {TIME_ONLY.has(entry.block) ? (
-                    <span className="muted">time only</span>
-                  ) : (
+                  {!TIME_ONLY.has(entry.block) && (
                     <input
                       type="number"
                       min="1"
                       step="1"
                       inputMode="numeric"
-                      aria-label={`${title}, ${BLOCK_NAMES[entry.block]}, maximum positions`}
-                      value={shown[keyOf(type, entry.block, 'positions')]}
-                      onChange={(event) => change(keyOf(type, entry.block, 'positions'), event.target.value)}
+                      aria-label={`${title}, ${nameOf(entry)}, maximum positions`}
+                      value={shown[keyOf(type, entry, 'positions')]}
+                      onChange={(event) => change(keyOf(type, entry, 'positions'), event.target.value)}
                     />
                   )}
                 </td>

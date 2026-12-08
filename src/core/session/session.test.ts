@@ -27,44 +27,58 @@ const config = loadConfig({
 const rules = rulesOf(config);
 const DAY = '2026-12-07';
 
+/** Vision on its first level, nothing passed yet. */
+const FIRST = { visionDrills: ['find', 'name', 'colors'] } as const;
+
 const minutes = (blocks: { block: string; seconds: number }[]) => blocks.map((block) => [block.block, block.seconds / 60]);
 
 describe('the day plan', () => {
   it('is the block list of the config on a day of the standard length', () => {
-    const plan = planDay(config, 'standard', 120);
+    const plan = planDay(config, 'standard', 120, FIRST);
     expect(minutes(plan)).toEqual([['vision', 10], ['knight', 5], ['mates1', 15], ['tactics', 25], ['break', 5], ['calc', 30], ['endings', 30]]);
     expect(plan.find((block) => block.block === 'mates1')).toEqual({ block: 'mates1', seconds: 900, positions: 30 });
     expect(plan.find((block) => block.block === 'vision')!.positions).toBeUndefined();
   });
 
   it('scales minutes and positions for other lengths, all but the break', () => {
-    const long = planDay(config, 'standard', 150);
+    const long = planDay(config, 'standard', 150, FIRST);
     expect(minutes(long)).toEqual([['vision', 12.5], ['knight', 6.25], ['mates1', 18.75], ['tactics', 31.25], ['break', 5], ['calc', 37.5], ['endings', 37.5]]);
     expect(long.find((block) => block.block === 'mates1')!.positions).toBe(38);
-    const shorter = planDay(config, 'standard', 90);
+    const shorter = planDay(config, 'standard', 90, FIRST);
     expect(shorter.find((block) => block.block === 'calc')).toEqual({ block: 'calc', seconds: 1350, positions: 8 });
   });
 
   it('fills a short day by priority, with reviews only and no break', () => {
-    const hour = planDay(config, 'standard', 60);
+    const hour = planDay(config, 'standard', 60, FIRST);
     expect(minutes(hour)).toEqual([['mates1', 15], ['tactics', 25], ['calc', 20]]);
     expect(hour[0]).toMatchObject({ reviewsOnly: true });
     expect(hour[1]).toMatchObject({ reviewsOnly: true });
     expect(hour[2]!.positions).toBe(7);
     // Tactics would get 15 of its 25 minutes: more than half, so it stays.
-    expect(minutes(planDay(config, 'standard', 30))).toEqual([['mates1', 15], ['tactics', 15]]);
+    expect(minutes(planDay(config, 'standard', 30, FIRST))).toEqual([['mates1', 15], ['tactics', 15]]);
   });
 
   it('drops a block that would get less than half its minutes and gives its time to the one before', () => {
     const tight = structuredClone(config);
     tight.routine.session.short_day_at_most = 60;
     // 50 minutes: Mate in 1 15, Tactics 25, and 10 of Calculation's 30, which is too little.
-    expect(minutes(planDay(tight, 'standard', 50))).toEqual([['mates1', 15], ['tactics', 35]]);
+    expect(minutes(planDay(tight, 'standard', 50, FIRST))).toEqual([['mates1', 15], ['tactics', 35]]);
   });
 
-  it('has the mixed test on a consolidation day, and gives the knight minutes to Vision once the block retired', () => {
-    expect(planDay(config, 'consolidation', 120).map((block) => block.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'mixed', 'break', 'calc', 'endings']);
-    expect(minutes(planDay(config, 'standard', 120, { knightRetired: true })).slice(0, 2)).toEqual([['vision', 15], ['mates1', 15]]);
+  it('makes Vision as long as the minutes of its open drills together', () => {
+    const vision = (drills: readonly ('find' | 'name' | 'colors' | 'diagonals' | 'ranks')[]) => planDay(config, 'standard', 120, { visionDrills: drills }).find((block) => block.block === 'vision')!.seconds / 60;
+    expect(vision(['find', 'name', 'colors'])).toBe(10);
+    // A drill that has passed leaves the block, which is shorter by its minutes.
+    expect(vision(['name', 'colors'])).toBe(6);
+    expect(vision(['colors'])).toBe(2);
+    expect(vision(['diagonals', 'ranks'])).toBe(10);
+    // The block stays where its first drill is listed.
+    expect(planDay(config, 'standard', 120, { visionDrills: ['ranks'] })[0]).toEqual({ block: 'vision', seconds: 240 });
+  });
+
+  it('has the mixed test on a consolidation day, and no Knight routes block once it has retired', () => {
+    expect(planDay(config, 'consolidation', 120, FIRST).map((block) => block.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'mixed', 'break', 'calc', 'endings']);
+    expect(minutes(planDay(config, 'standard', 120, { visionDrills: ['hidden-knight'], knightRetired: true })).slice(0, 2)).toEqual([['vision', 15], ['mates1', 15]]);
   });
 
   it('makes every sixth counted session a consolidation session', () => {
@@ -76,7 +90,7 @@ describe('the day plan', () => {
 });
 
 describe('the session as its lines tell it', () => {
-  const start = sessionView(config, DAY, [], { number: 3, type: 'standard', length: 120 });
+  const start = sessionView(config, DAY, [], { number: 3, type: 'standard', length: 120 }, FIRST);
   const sitting = (block: string, device: string, started: string, part: Partial<SessionLine> = {}): SessionLine => ({
     ...openLine(start, start.blocks.find((entry) => entry.block === block)!, { started: `${DAY}T${started}.000Z`, device, app: '0.4.0' }),
     ...part,
@@ -97,7 +111,7 @@ describe('the session as its lines tell it', () => {
       done(sitting('knight', 'PC', '18:20:00'), 180, 'time', 14),
       sitting('mates1', 'PC', '18:24:00'),
     ];
-    const view = sessionView(config, DAY, lines, { number: 9, type: 'consolidation', length: 30 });
+    const view = sessionView(config, DAY, lines, { number: 9, type: 'consolidation', length: 30 }, FIRST);
     // What the session is was settled by its first line.
     expect(view).toMatchObject({ number: 3, type: 'standard', length: 120, started: true, activeSeconds: 900 });
     expect(view.blocks[1]).toMatchObject({ block: 'knight', usedSeconds: 300, items: 23, ended: 'time' });
@@ -113,23 +127,23 @@ describe('the session as its lines tell it', () => {
       done(sitting('mates1', 'PC', '18:15:00'), 480, 'empty', 12),
     ];
     // Mate in 1 left 7 of its 15 minutes.
-    expect(sessionView(config, DAY, lines, start).blocks.find((block) => block.block === 'calc')!.seconds).toBe(37 * 60);
+    expect(sessionView(config, DAY, lines, start, FIRST).blocks.find((block) => block.block === 'calc')!.seconds).toBe(37 * 60);
     lines.push(done(sitting('tactics', 'PC', '18:23:00'), 60, 'empty', 1));
-    const view = sessionView(config, DAY, lines, start);
+    const view = sessionView(config, DAY, lines, start, FIRST);
     // Tactics left 24 more, and 45 minutes is the most Calculation takes.
     expect(view.blocks.find((block) => block.block === 'calc')!.seconds).toBe(45 * 60);
     expect(view.current!.block).toBe('break');
   });
 
   it('is finished when every block ended, and says which device paused it where', () => {
-    const paused = sessionView(config, DAY, [done(sitting('vision', 'iPad', '18:00:00'), 300, 'pause', 2)], start);
+    const paused = sessionView(config, DAY, [done(sitting('vision', 'iPad', '18:00:00'), 300, 'pause', 2)], start, FIRST);
     const held = holding(paused, 'PC');
     expect(held).toMatchObject({ by: 'other', open: false });
     expect(paused.current!.block).toBe('vision');
     expect(paused.current!.usedSeconds).toBe(300);
 
     const all = start.blocks.map((block, index) => done(sitting(block.block, 'PC', `18:${String(index).padStart(2, '0')}:00`), 30, 'skipped'));
-    const view = sessionView(config, DAY, all, start);
+    const view = sessionView(config, DAY, all, start, FIRST);
     expect(view.current).toBeUndefined();
     // The break is not training time.
     expect(view.activeSeconds).toBe(180);
@@ -209,7 +223,7 @@ describe('the checkpoint', () => {
   });
   const sittingOf = async (training: Training, tick: () => Date, activeSeconds: number) => {
     const day = training.today();
-    const view = sessionView(training.config!, day, training.sessionsOf(day), { ...training.sessionOn(day), length: 120 });
+    const view = sessionView(training.config!, day, training.sessionsOf(day), { ...training.sessionOn(day), length: 120 }, FIRST);
     const line = openLine(view, view.current!, { started: tick().toISOString(), device: training.label, app: 'test' });
     await training.sessionLine(closeLine(line, { ended: tick().toISOString(), activeSeconds, items: 3, endedBy: 'pause' }), 'Vision paused');
   };
@@ -331,6 +345,19 @@ describe('block limits changed on two devices', () => {
     expect(merged.standard.find((entry) => entry.block === 'tactics')!.positions).toBe(20);
     expect(merged.standard.find((entry) => entry.block === 'calc')!.positions).toBe(8);
     expect(conflicts).toEqual(['standard, calc, positions']);
+  });
+
+  it('take each Vision drill as a limit of its own', () => {
+    const drill = (blocks: typeof base, name: string) => blocks.standard.find((entry) => entry.drill === name)!;
+    const theirs = structuredClone(base);
+    drill(theirs, 'find').minutes = 6;
+    drill(theirs, 'colors').minutes = 4;
+    const ours = structuredClone(base);
+    drill(ours, 'name').minutes = 2;
+    drill(ours, 'colors').minutes = 1;
+    const { merged, conflicts } = mergeBlocks(base, theirs, ours);
+    expect(['find', 'name', 'colors'].map((name) => drill(merged, name).minutes)).toEqual([6, 2, 1]);
+    expect(conflicts).toEqual(['standard, vision colors, minutes']);
   });
 
   it('are combined when the push finds the file changed in the store', async () => {

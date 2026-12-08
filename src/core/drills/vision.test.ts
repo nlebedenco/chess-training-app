@@ -12,15 +12,16 @@ import { askedStep, average, daysBack, emptyState, gateOf, hasPassed, hasSlipped
 import type { GatedDrill, TrainingState } from '../state/state.ts';
 import { sampleFiles, seeded } from '../testSupport.ts';
 import type { PlannedRun } from './vision.ts';
-import { VISION_LEVELS, boardLines, itemWeights, knightRetired, lineKey, makeReach, pickWeighted, planVision, runKey, targetSeconds, visionLevel, visionLevelCount, visionShares } from './vision.ts';
+import { VISION_LEVELS, boardLines, dayNumber, drillMinutes, itemWeights, knightRetired, lineKey, makeReach, openDrills, pickWeighted, planVision, runKey, targetSeconds, visionLevel, visionLevelCount, visionShares } from './vision.ts';
 
 const files = sampleFiles();
-const { routine } = loadConfig({
+const { routine, blocks } = loadConfig({
   routine: files['config/routine.yaml'],
   blocks: files['config/blocks.yaml'],
   profile: files['config/profile.yaml'],
   scheduler: files['config/scheduler.yaml'],
 }).config!;
+const limits = drillMinutes(blocks, 'standard');
 const DAY = '2026-12-07';
 const day = (offset: number): string => addDays(DAY, offset);
 const three = (from: number): string[] => [day(from), day(from + 1), day(from + 2)];
@@ -57,12 +58,38 @@ describe('the Vision levels', () => {
   });
 
   it('give a standard block to the current level, its open drills taking turns', () => {
-    expect(keys(planVision(passedState(1), routine, 5, 'standard'))).toEqual(['diagonals:white level', 'diagonals:black level', 'ranks:white level', 'ranks:black level', 'diagonals:white level']);
+    expect(keys(planVision(passedState(1), routine, limits, 5, 'standard'))).toEqual(['diagonals:white level', 'diagonals:black level', 'ranks:white level', 'ranks:black level', 'diagonals:white level']);
     const state = passedState(1);
     state.gated.set('diagonals:white', { passed: three(3) });
     state.gated.set('ranks:black', { passed: three(3) });
-    expect(keys(planVision(state, routine, 3, 'standard'))).toEqual(['diagonals:black level', 'ranks:white level', 'diagonals:black level']);
-    expect(keys(planVision(passedState(3), routine, 2, 'standard'))).toEqual(['hidden-knight level', 'hidden-knight level']);
+    expect(keys(planVision(state, routine, limits, 3, 'standard'))).toEqual(['diagonals:black level', 'ranks:white level', 'diagonals:black level']);
+    expect(keys(planVision(passedState(3), routine, limits, 2, 'standard'))).toEqual(['hidden-knight level', 'hidden-knight level']);
+  });
+
+  it('give each drill the runs its own minutes make', () => {
+    // Five runs of 2 minutes: Find square has 6 of the 10 minutes, the other two 2 each.
+    const emphasis = { ...limits, find: 6, name: 2, colors: 2 };
+    expect(keys(planVision(emptyState(), routine, emphasis, 5, 'standard'))).toEqual(['find:white level', 'find:black level', 'name:white level', 'colors level', 'find:white level']);
+    // Where a drill's runs do not go round its sides evenly, the side that starts changes with the day.
+    expect(keys(planVision(emptyState(), routine, emphasis, 5, 'standard', 1))).toEqual(['find:black level', 'find:white level', 'name:black level', 'colors level', 'find:black level']);
+    expect(dayNumber('2026-12-08') - dayNumber('2026-12-07')).toBe(1);
+    // Minutes that are no whole number of runs are rounded, the block keeping its runs.
+    expect(visionShares(planVision(emptyState(), routine, { ...limits, find: 3, name: 3, colors: 2 }, 4, 'standard'), []).map((share) => share.runs)).toEqual([2, 1, 1]);
+  });
+
+  it('leave a passed drill out of the block, and keep a drill with one side still open', () => {
+    expect(openDrills(emptyState(), routine)).toEqual(['find', 'name', 'colors']);
+    const state = emptyState();
+    state.gated.set('find:white', { passed: three(0) });
+    expect(openDrills(state, routine)).toEqual(['find', 'name', 'colors']);
+    // Find square's two runs both go to the side still open, a round of the other drills apart.
+    expect(keys(planVision(state, routine, limits, 5, 'standard'))).toEqual(['find:black level', 'name:white level', 'name:black level', 'colors level', 'find:black level']);
+    state.gated.set('find:black', { passed: three(0) });
+    expect(openDrills(state, routine)).toEqual(['name', 'colors']);
+    expect(keys(planVision(state, routine, limits, 3, 'standard'))).toEqual(['name:white level', 'name:black level', 'colors level']);
+    expect(openDrills(passedState(1), routine)).toEqual(['diagonals', 'ranks']);
+    // Past the last level that is built, its drills stay.
+    expect(openDrills(passedState(4), routine)).toEqual(['hidden-knight']);
   });
 
   it('check passed drills on a consolidation day, the one seen longest ago first, in at most half the block', () => {
@@ -72,7 +99,7 @@ describe('the Vision levels', () => {
       if (key === 'name:white') return { passed: three(0), checked: day(9) };
       return { passed: three(3) };
     });
-    expect(keys(planVision(state, routine, 6, 'consolidation'))).toEqual([
+    expect(keys(planVision(state, routine, limits, 6, 'consolidation'))).toEqual([
       'find:white check',
       'find:black check',
       'name:black check',
@@ -80,24 +107,24 @@ describe('the Vision levels', () => {
       'diagonals:black level',
       'ranks:white level',
     ]);
-    expect(keys(planVision(state, routine, 5, 'consolidation')).filter((key) => key.endsWith('check'))).toHaveLength(2);
-    expect(keys(planVision(state, routine, 1, 'consolidation'))).toEqual(['diagonals:white level']);
+    expect(keys(planVision(state, routine, limits, 5, 'consolidation')).filter((key) => key.endsWith('check'))).toHaveLength(2);
+    expect(keys(planVision(state, routine, limits, 1, 'consolidation'))).toEqual(['diagonals:white level']);
     // Nothing is checked while Vision is on its first level.
-    expect(keys(planVision(emptyState(), routine, 2, 'consolidation'))).toEqual(['find:white level', 'find:black level']);
+    expect(keys(planVision(emptyState(), routine, limits, 2, 'consolidation'))).toEqual(['find:white level', 'name:white level']);
   });
 
   it('bring a drill that slipped at its check back every day until it has passed again', () => {
     const state = passedState(1);
     state.gated.set('colors', { passed: three(0), checked: day(8), slip: [] });
-    expect(keys(planVision(state, routine, 3, 'standard'))).toEqual(['colors slipped', 'diagonals:white level', 'diagonals:black level']);
+    expect(keys(planVision(state, routine, limits, 3, 'standard'))).toEqual(['colors slipped', 'diagonals:white level', 'ranks:white level']);
     // On a consolidation day it takes the place of a check.
-    expect(keys(planVision(state, routine, 4, 'consolidation'))).toEqual(['colors slipped', 'find:white check', 'diagonals:white level', 'diagonals:black level']);
+    expect(keys(planVision(state, routine, limits, 4, 'consolidation'))).toEqual(['colors slipped', 'find:white check', 'diagonals:white level', 'ranks:white level']);
   });
 });
 
 describe("a day's Vision block by drill", () => {
   it('gives each drill of the first level its runs, the two sides together', () => {
-    expect(visionShares(planVision(emptyState(), routine, 5, 'standard'), [])).toEqual([
+    expect(visionShares(planVision(emptyState(), routine, limits, 5, 'standard'), [])).toEqual([
       { drill: 'find', runs: 2, done: 0 },
       { drill: 'name', runs: 2, done: 0 },
       { drill: 'colors', runs: 1, done: 0 },
@@ -105,7 +132,7 @@ describe("a day's Vision block by drill", () => {
   });
 
   it('counts the runs already done and takes the rest from the plan', () => {
-    expect(visionShares(planVision(emptyState(), routine, 5, 'standard'), ['find', 'find', 'name'])).toEqual([
+    expect(visionShares(planVision(emptyState(), routine, limits, 5, 'standard'), ['find', 'find', 'name'])).toEqual([
       { drill: 'find', runs: 2, done: 2 },
       { drill: 'name', runs: 2, done: 1 },
       { drill: 'colors', runs: 1, done: 0 },
@@ -113,9 +140,9 @@ describe("a day's Vision block by drill", () => {
   });
 
   it('keeps a run that was done even if the plan no longer holds it', () => {
-    expect(visionShares(planVision(emptyState(), routine, 2, 'standard'), ['colors'])).toEqual([
+    expect(visionShares(planVision(emptyState(), routine, limits, 2, 'standard'), ['colors'])).toEqual([
       { drill: 'colors', runs: 1, done: 1 },
-      { drill: 'find', runs: 1, done: 0 },
+      { drill: 'name', runs: 1, done: 0 },
     ]);
   });
 });

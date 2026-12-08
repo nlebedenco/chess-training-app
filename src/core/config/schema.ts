@@ -16,6 +16,10 @@ export const DATA_FORMAT = 1;
 export const BLOCKS = ['vision', 'knight', 'mates1', 'tactics', 'break', 'calc', 'endings', 'mixed'] as const;
 export type BlockName = (typeof BLOCKS)[number];
 
+/** The drills of the Vision block, by the names the config files and the record use. */
+export const VISION_DRILLS = ['find', 'name', 'colors', 'diagonals', 'ranks', 'reach', 'hidden-knight'] as const;
+export type VisionDrill = (typeof VISION_DRILLS)[number];
+
 const whole = z.number().int().positive();
 const positive = z.number().positive();
 const share = z.number().gt(0).lte(1);
@@ -220,11 +224,19 @@ export const routineSchema = z
 const blockEntry = z
   .strictObject({
     block: z.enum(BLOCKS),
+    // Vision has no limit of its own: each of its drills is an entry with its minutes.
+    drill: z.enum(VISION_DRILLS).optional(),
     minutes: positive,
     positions: whole.optional(),
     reviews_only: z.boolean().optional(),
   })
   .superRefine((entry, context) => {
+    if (entry.block === 'vision' && entry.drill === undefined) {
+      context.addIssue({ code: 'custom', path: ['drill'], message: 'the vision block has an entry for each of its drills: name the drill' });
+    }
+    if (entry.block !== 'vision' && entry.drill !== undefined) {
+      context.addIssue({ code: 'custom', path: ['drill'], message: 'only the vision block has drills' });
+    }
     if (entry.positions !== undefined && (entry.block === 'vision' || entry.block === 'break')) {
       context.addIssue({ code: 'custom', path: ['positions'], message: `the ${entry.block} block runs on time alone` });
     }
@@ -236,7 +248,18 @@ const blockEntry = z
 const blockList = z
   .array(blockEntry)
   .min(1)
-  .refine((entries) => noRepeats(entries.map((entry) => entry.block)), { error: 'a block is listed twice' });
+  .superRefine((entries, context) => {
+    const issue = (message: string) => context.addIssue({ code: 'custom', message });
+    if (!noRepeats(entries.filter((entry) => entry.block !== 'vision').map((entry) => entry.block))) issue('a block is listed twice');
+    // Vision: every drill once, one after the other, so that the block has one place in the day.
+    const vision = entries.flatMap((entry, index) => (entry.block === 'vision' && entry.drill !== undefined ? [{ index, drill: entry.drill }] : []));
+    if (vision.length === 0) return;
+    if (!noRepeats(vision.map((entry) => entry.drill))) issue('a vision drill is listed twice');
+    for (const drill of VISION_DRILLS) {
+      if (!vision.some((entry) => entry.drill === drill)) issue(`the vision drill ${drill} has no entry`);
+    }
+    if (vision.at(-1)!.index - vision[0]!.index !== vision.length - 1) issue('the vision drills must follow one another');
+  });
 
 export const blocksSchema = z
   .strictObject({

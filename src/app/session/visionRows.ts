@@ -1,9 +1,9 @@
-// Today's Vision block as the drills it is made of. The block has one total
-// in the config, and how that splits between the drills changes from day to
-// day: a drill that has passed gives its runs to the ones still open. So the
-// day's lists name each drill with the minutes it gets today.
+// Today's Vision block as the drills it is made of. Each drill has its own
+// minutes in the config, and the block is the drills still open: one that has
+// passed leaves it. So the day's lists name each drill with the minutes it
+// gets today.
 
-import { DRILL_NAMES, planVision, visionShares } from '../../core/drills/vision.ts';
+import { DRILL_NAMES, dayNumber, drillMinutes, planVision, visionShares } from '../../core/drills/vision.ts';
 import type { VisionDrill } from '../../core/drills/vision.ts';
 import type { SessionView } from '../../core/session/session.ts';
 import type { Training } from '../../core/training/training.ts';
@@ -32,7 +32,7 @@ export function visionRows(training: Training, view: SessionView): VisionRow[] {
     if (line.day === view.day && line.drill !== 'knight') runs.set(Number(line.run), line.drill as VisionDrill);
   }
   const done = [...runs].sort((a, b) => a[0] - b[0]).map(([, drill]) => drill);
-  const plan = planVision(training.state, routine, total, view.type);
+  const plan = planVision(training.state, routine, drillMinutes(training.config!.blocks, view.type), total, view.type, dayNumber(view.day));
   const upcoming = block.ended ? undefined : plan[done.length]?.run.drill;
   return visionShares(plan, done).map((share) => ({
     drill: share.drill,
