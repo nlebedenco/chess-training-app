@@ -298,7 +298,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
             setRunning({ choice, key: Date.now() });
           }}
         >
-          {summary ? 'Start again' : 'Start'}
+          Start
         </button>
       </div>
     </section>
