@@ -105,7 +105,7 @@ export function BlockHead({ title, clock, count, time, bare = false, back, contr
         <div>
           <h2>{title}</h2>
           {!bare && (
-            <p className="digits">
+            <p className="muted small digits">
               {count !== undefined && `${count} · `}
               {time ?? (!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? clockText(left) : 'time is up')}
             </p>

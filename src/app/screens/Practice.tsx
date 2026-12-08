@@ -196,7 +196,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
       />
       <div>
         <h2>{tile.name}</h2>
-        <p className="digits">Not recorded</p>
+        <p className="muted small digits">Not recorded</p>
       </div>
     </section>
   );
@@ -413,7 +413,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>{title}</h2>
-        <p className="digits">Not recorded{time !== undefined && ` · ${time}`}</p>
+        <p className="muted small digits">Not recorded{time !== undefined && ` · ${time}`}</p>
       </div>
       {next && <div className="block-controls">{next}</div>}
     </section>
@@ -468,11 +468,11 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       <div>
         <h2>Knight routes</h2>
         {limit.by === 'minutes' ? (
-          <p className="digits">
+          <p className="muted small digits">
             Not recorded · <Countdown clock={clock} />
           </p>
         ) : (
-          <p className="digits">Not recorded</p>
+          <p className="muted small digits">Not recorded</p>
         )}
       </div>
       {next && <div className="block-controls">{next}</div>}
@@ -578,7 +578,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>{tile.name}</h2>
-        <p className="digits">Not recorded · {time}</p>
+        <p className="muted small digits">Not recorded · {time}</p>
       </div>
       {controls && <div className="block-controls">{controls}</div>}
     </section>
