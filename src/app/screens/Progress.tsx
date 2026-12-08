@@ -152,7 +152,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
             Level {visionNow + 1} of {visionLevelCount(routine)}: {LEVEL_NAMES[visionNow]}
           </dd>
           <dt>Tactics</dt>
-          <dd>{themesOpen ? `${themes} of ${themeOrder(routine).length} themes opened` : 'Own-game positions only: no theme opened yet'}</dd>
+          <dd>{themesOpen ? `${themes} of ${themeOrder(routine).length} themes opened` : 'Not open yet'}</dd>
           <dt>Calculation</dt>
           <dd>
             Level {calcIndex + 1} of {routine.calc.levels.length}: {CALC_NAMES[level.name] ?? level.name}
@@ -293,10 +293,13 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
       </Card>
 
       <Card title="Calculation">
-        <p className="figure digits">
-          {climb.results === 0 ? '–' : percent(climb.share)}{' '}
-          <span className="muted">{climb.results === 0 ? 'no new positions at this level yet' : `of the last ${plural(climb.results, 'new position')} fully calculated, on ${plural(climb.days, 'day')}`}</span>
-        </p>
+        {climb.results === 0 ? (
+          <p>None played yet</p>
+        ) : (
+          <p className="figure digits">
+            {percent(climb.share)} <span className="muted">{`of the last ${plural(climb.results, 'new position')} fully calculated, on ${plural(climb.days, 'day')}`}</span>
+          </p>
+        )}
         <Split split={split} />
         <p className="muted small">
           Target is {percent(routine.calc.band.low)} to {percent(routine.calc.band.high)} in training.{' '}

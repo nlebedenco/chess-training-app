@@ -114,7 +114,7 @@ export function Mates1Lines({ training }: { training: Training }) {
   );
 }
 
-/** Tactics: how far the themes are from opening and what opens them, or the puzzle rating and where each opened theme stands. */
+/** Tactics: what opens it, or the puzzle rating and where each opened theme stands. */
 export function TacticsLines({ training }: { training: Training }) {
   const { routine } = training.config!;
   const state = training.standing;
@@ -122,16 +122,10 @@ export function TacticsLines({ training }: { training: Training }) {
   const tactics = tacticsOf(state);
   if (tactics.started === '') {
     return (
-      <>
-        <p>
-          {firstTry.results === 0 ? 'None played yet' : `${percent(firstTry.share)} first-try success over ${firstTry.results} new Mate in 1 positions on ${days(firstTry.days)}`}
-          {firstTry.recall ? '' : ', and recall on reviews is below its line'}
-        </p>
-        <p className="muted small">
-          Own-game positions only. Themes open at {percent(routine.tactics.start.mates1_success)} first-try success over the last {routine.tactics.start.last} new Mate in 1 positions, on{' '}
-          {days(routine.tactics.start.days)} or more
-        </p>
-      </>
+      <p className="muted">
+        This section opens after {percent(routine.tactics.start.mates1_success)} success over the last {routine.tactics.start.last} new Mate in 1 positions on the first try, over{' '}
+        {days(routine.tactics.start.days)} or more.{firstTry.recall ? '' : ` Recall on reviews must also be at ${percent(routine.guards.recall.below)} or more.`}
+      </p>
     );
   }
   const ratings = ratingsOf(state, training.replayRules!);

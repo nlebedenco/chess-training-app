@@ -12,7 +12,7 @@ import { makeSquare, squareFile, squareRank } from 'chessops/util';
 import type { Blocks, Config, Routine, VisionDrill } from '../config/schema.ts';
 import type { VisionLine } from '../record/files.ts';
 import type { PlanOptions, SessionType } from '../session/plan.ts';
-import { stepOf } from '../state/levels.ts';
+import { stepOf, tacticsOf } from '../state/levels.ts';
 import { daysPassed, gateOf, hasPassed, hasSlipped, settled } from '../state/state.ts';
 import type { TrainingState } from '../state/state.ts';
 import { RUN_NAMES as SQUARE_NAMES, SQUARE_RUNS } from './squares.ts';
@@ -172,10 +172,11 @@ export function planVision(state: TrainingState, routine: Routine, minutes: Read
 /** How long the day's Vision block is on a day of the standard length, in seconds. */
 export const visionSeconds = (plan: readonly PlannedRun[]): number => plan.reduce((sum, entry) => sum + entry.minutes, 0) * 60;
 
-/** What the day's plan takes from where Vision stands; `done` are the runs already made on `day`. */
+/** What the day's plan takes from where the training stands; `done` are the Vision runs already made on `day`. */
 export const planOptions = (state: TrainingState, config: Config, day: string, done: readonly string[] = []): PlanOptions => ({
   visionSeconds: (type) => visionSeconds(planVision(state, config.routine, drillMinutes(config.blocks, type), type, day, done)),
   knightRetired: knightRetired(state, config.routine),
+  tacticsClosed: tacticsOf(state).started === '',
 });
 
 /** The time a drill's answers are measured against, in seconds, at one of its time steps. */

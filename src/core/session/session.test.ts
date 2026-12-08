@@ -81,6 +81,20 @@ describe('the day plan', () => {
     expect(minutes(planDay(config, 'standard', 120, { visionSeconds: () => 900, knightRetired: true })).slice(0, 2)).toEqual([['vision', 15], ['mates1', 15]]);
   });
 
+  it('leaves Tactics out until it opens, and gives its minutes to Calculation up to the cap', () => {
+    const closed = { ...FIRST, tacticsClosed: true };
+    // A standard day: Calculation's 30 minutes and the 25 of Tactics, held at the cap of 45.
+    expect(minutes(planDay(config, 'standard', 120, closed)).slice(2)).toEqual([['mates1', 15], ['break', 5], ['calc', 45], ['endings', 30]]);
+    // A consolidation day: 30 and 15.
+    expect(minutes(planDay(config, 'consolidation', 120, closed)).slice(2)).toEqual([['mates1', 10], ['mixed', 20], ['break', 5], ['calc', 45], ['endings', 25]]);
+    // A short day goes by the priority, without it.
+    const tight = structuredClone(config);
+    tight.routine.session.short_day_at_most = 60;
+    expect(minutes(planDay(tight, 'standard', 45, closed))).toEqual([['mates1', 15], ['calc', 30]]);
+    // With nothing played, Tactics is closed.
+    expect(planDay(config, 'standard', 120, planOptions(emptyState(), config, DAY)).some((block) => block.block === 'tactics')).toBe(false);
+  });
+
   it('makes every sixth counted session a consolidation session', () => {
     expect(sessionAfter(0, config)).toEqual({ number: 1, type: 'standard' });
     expect(sessionAfter(4, config)).toEqual({ number: 5, type: 'standard' });

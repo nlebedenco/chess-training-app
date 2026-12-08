@@ -115,7 +115,7 @@ A position counts as a mate in 1 when the side to move mates in one move, whatev
 
 A tactics puzzle ends either in mate or in a clearly winning position, and it is solved only when the whole line is found to that end.
 
-Until tactics start, this block holds only own-game positions, and its unused minutes go to Calculation. Once tactics have started, the two pattern blocks run independently: a new batch of mates in 1 goes to the Mate in 1 block and never delays tactics.
+Until tactics start, this block is left out of the session, own-game positions included, and its minutes go to Calculation. Once tactics have started, the two pattern blocks run independently: a new batch of mates in 1 goes to the Mate in 1 block and never delays tactics.
 
 ### 5. Break (5 min)
 

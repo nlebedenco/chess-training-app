@@ -175,18 +175,19 @@ const RATING_SPREAD = 300;
 /**
  * Tactics: reviews due, then the probes due, then new own-game positions, then
  * the themes: Learn puzzles with their theme named, and Mix puzzles unlabeled
- * and in mixed order. Until the tactics gate opens there are no themes.
+ * and in mixed order. Until Tactics opens there is nothing, own-game
+ * positions included.
  */
 export async function tacticsPlan(training: Training, options: PatternOptions): Promise<TacticsPlan> {
   const routine = training.config!.routine;
   const rules = training.replayRules!;
   const today = training.today();
-  const reviews = await dueQueue(training, 'tactics');
-  if (options.reviewsOnly) return { queue: reviews, short: [] };
   const standing = training.standing;
   const tactics = tacticsOf(standing);
+  if (tactics.started === '') return { queue: [], short: [] };
+  const reviews = await dueQueue(training, 'tactics');
+  if (options.reviewsOnly) return { queue: reviews, short: [] };
   const own = await newQueue(training, routine.tactics.own_games.set, options.max - reviews.length);
-  if (tactics.started === '') return { queue: [...reviews, ...own].slice(0, options.max), short: [] };
 
   const rating = ratingsOf(standing, rules).overall.rating;
   const { learn, mix, probe } = routine.tactics;

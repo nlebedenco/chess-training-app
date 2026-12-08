@@ -611,7 +611,7 @@ Each drill is one component used by both the session and Practice; Practice simp
 
 **Mate in 1.** Reviews due today first (oldest first, unlabeled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. Each graded answer sets the next review date.
 
-**Tactics.** Same mechanics over whole lines; the app plays the opponent's moves, one wrong move is a miss, the clock stops on your last move. Until the tactics gate opens the block holds only own-game positions, and its spare minutes go to Calculation. From then on it also runs the themes as the routine sets them out: Learn, Mix and Maintain, probes and fading, with your puzzle rating and each theme's rating worked out by the Glicko-2 method.
+**Tactics.** Same mechanics over whole lines; the app plays the opponent's moves, one wrong move is a miss, the clock stops on your last move. Until the tactics gate opens the block is left out of the session, own-game positions included, and its minutes go to Calculation, up to its cap. From then on it also runs the themes as the routine sets them out: Learn, Mix and Maintain, probes and fading, with your puzzle rating and each theme's rating worked out by the Glicko-2 method.
 
 **Calculation.** The board is locked: nothing moves until you commit.
 1. Enter your first move by tapping its two squares; it appears as an arrow and in notation.
@@ -706,7 +706,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - Positions mastered, by collection, with the change since the last cycle
 - Vision: each drill's progress toward passing (days passed out of 3) and what a day counts at, knight routes likewise, then a board-shaped heat map of slow and missed squares for each drill and side. For the later levels: each drill's step (pieces or moves)
 - Mate in 1: the new positions a day and the first-try success that raises or lowers them
-- Tactics: what opens the themes; once they are open, your puzzle rating and each theme's rating and phase
+- Tactics: what opens it; once it is open, your puzzle rating and each theme's rating and phase
 - Calculation: share calculated over the last 40 new positions, split into calculated, found and missed; what opens the next level; win-material results apart from the mate levels
 - Endings: one line per ending with how many of its positions are played and how many stand at each result (Good, Fair, Slow, Failed); the one in hand and the ones passed are marked
 - Review load for the next 7 days per block, against the backlog guard

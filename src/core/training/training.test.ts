@@ -260,10 +260,9 @@ describe('training against a data store', () => {
     expect([...forms].sort()).toEqual(['', 'mirrored', 'swapped']);
   });
 
-  it('fills Tactics with own-game positions and knows each target time', async () => {
+  it('keeps Tactics empty until it opens, own-game positions included, and knows each target time', async () => {
     const { training } = await open();
-    const queue = await tacticsQueue(training, { max: 25 });
-    expect(queue.map((item) => item.set)).toEqual(['own-games/sample.pgn', 'own-games/sample.pgn']);
+    expect(await tacticsQueue(training, { max: 25 })).toEqual([]);
     expect(targetSecondsOf('own-games/sample.pgn', config.routine)).toBe(60);
     expect(targetSecondsOf('mates-in-1/sample.pgn', config.routine)).toBe(10);
     expect(targetSecondsOf('tactics/fork/1000-1099.pgn', config.routine)).toBe(15);
@@ -292,9 +291,9 @@ describe('training against a data store', () => {
     ]);
     expect(plan.queue[2]!.theme).toBe('fork');
     expect(plan.short).toEqual(['fork', 'pin']);
-    // A day earlier the gate's fifth day was not over, and there were no themes.
+    // A day earlier the gate's fifth day was not over, and Tactics was still closed.
     const before = await open(new MemoryProvider({ ...files, ...record }), addDays(DAY, 4));
-    expect((await tacticsPlan(before.training, { max: 25 })).queue.map((item) => item.set)).toEqual(['own-games/sample.pgn', 'own-games/sample.pgn']);
+    expect((await tacticsPlan(before.training, { max: 25 })).queue).toEqual([]);
   });
 
   it('takes new Calculation positions in sequence, and checking first moves first while below the band', async () => {

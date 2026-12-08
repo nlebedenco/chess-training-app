@@ -31,6 +31,8 @@ export interface PlanOptions {
   visionSeconds(type: SessionType): number;
   /** Once Vision works on hidden knight routes, the Knight routes block is gone. */
   knightRetired?: boolean;
+  /** Until Tactics opens it has no block, and its minutes go to Calculation, up to the routine's cap. */
+  tacticsClosed?: boolean;
 }
 
 /** The blocks of a day of `length` minutes, in the order they run. */
@@ -52,11 +54,19 @@ export function planDay(config: Config, type: SessionType, length: number, optio
   }
 
   if (options.knightRetired) blocks = blocks.filter((entry) => entry.block !== 'knight');
+  const closed = options.tacticsClosed ? blocks.find((entry) => entry.block === 'tactics') : undefined;
+  if (closed) blocks = blocks.filter((entry) => entry !== closed);
 
   if (length > session.short_day_at_most) {
     // The limits are scaled in proportion; the break stays as it is.
     const factor = length / session.standard_length;
-    return blocks.map((entry) => (entry.block === 'break' ? entry : scaled(entry, factor)));
+    const day = blocks.map((entry) => (entry.block === 'break' ? entry : scaled(entry, factor)));
+    const calc = day.find((entry) => entry.block === 'calc');
+    if (closed && calc) {
+      const cap = Math.max(calc.seconds, session.calculation_max_minutes * 60);
+      calc.seconds = Math.min(cap, calc.seconds + Math.round(closed.seconds * factor));
+    }
+    return day;
   }
 
   // A short day: no breaks, and the time is filled in the routine's priority.
