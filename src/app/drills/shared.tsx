@@ -77,6 +77,26 @@ export function Stage({ board, head, prompt, result = false, children }: { board
   );
 }
 
+/** The four buttons that step through a line of moves: to its start, a move back, a move forward, to its end. */
+export function Navigator({ atStart, atEnd, disabled = false, onStart, onBack, onForward, onEnd }: { atStart: boolean; atEnd: boolean; disabled?: boolean; onStart: () => void; onBack: () => void; onForward: () => void; onEnd: () => void }) {
+  return (
+    <div className="actions navigator">
+      <button type="button" className="quiet" aria-label="To the start" onClick={onStart} disabled={disabled || atStart}>
+        |&lt;
+      </button>
+      <button type="button" className="quiet" aria-label="Back" onClick={onBack} disabled={disabled || atStart}>
+        &lt;
+      </button>
+      <button type="button" className="quiet" aria-label="Forward" onClick={onForward} disabled={disabled || atEnd}>
+        &gt;
+      </button>
+      <button type="button" className="quiet" aria-label="To the end" onClick={onEnd} disabled={disabled || atEnd}>
+        &gt;|
+      </button>
+    </div>
+  );
+}
+
 const PROMOTIONS: [Role, string][] = [
   ['queen', 'Queen'],
   ['knight', 'Knight'],

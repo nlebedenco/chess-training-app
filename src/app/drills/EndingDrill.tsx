@@ -19,7 +19,8 @@ import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
 import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
-import { PlayBoard, Stage, keysOf, seconds, sideName, useKeys } from './shared.tsx';
+import { askedText, tryText } from './endingText.ts';
+import { Navigator, PlayBoard, Stage, keysOf, sideName, useKeys } from './shared.tsx';
 
 export interface EndingAnswer {
   result: EndingResult;
@@ -162,6 +163,8 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
     if (!outcome) return;
     if (key === 'ArrowRight') step(1);
     else if (key === 'ArrowLeft') step(-1);
+    else if (key === 'Home') step(-Infinity);
+    else if (key === 'End') step(Infinity);
     else if ((key === 'Enter' || key === ' ') && !busy) onNext();
   });
 
@@ -184,11 +187,9 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
         {!outcome && (
           <>
             {par !== undefined && limits && (
-              <p className="digits">
-                Move {moves + 1} · par {par} · Good up to {limits.good}, solved up to {limits.slower}
-              </p>
+              <p className="digits">{askedText(moves + 1, par, limits)}</p>
             )}
-            {busy && <p className="muted">{par === undefined ? 'Asking the tablebase for par…' : 'The tablebase is choosing the defense…'}</p>}
+            {busy && <p className="muted">{par === undefined ? 'Asking the tablebase for the shortest mate…' : 'The tablebase is choosing the defense…'}</p>}
             {problem && (
               <div className="problem" role="alert">
                 <p>{problem}</p>
@@ -211,22 +212,11 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
         )}
         {outcome && (
           <>
-            <p className="digits">
-              {outcome.result === 'unknown'
-                ? `Par is ${outcome.par} moves.`
-                : `${outcome.moves} ${outcome.moves === 1 ? 'move' : 'moves'} against a par of ${outcome.par}${outcome.moves > 0 ? `, ${seconds(outcome.ms / outcome.moves)} a move` : ''}${outcome.note ? `: ${outcome.note}` : ''}.`}
-            </p>
+            <p className="digits">{tryText({ ...outcome, shortest: outcome.par })}</p>
             {line && (
               <>
                 <p className="moves solution">{written(line.text)}</p>
-                <div className="actions">
-                  <button type="button" className="quiet" onClick={() => step(-1)} disabled={line.at === 0}>
-                    Back
-                  </button>
-                  <button type="button" className="quiet" onClick={() => step(1)} disabled={line.at === line.positions.length - 1}>
-                    Forward
-                  </button>
-                </div>
+                <Navigator atStart={line.at === 0} atEnd={line.at === line.positions.length - 1} onStart={() => step(-Infinity)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={() => step(Infinity)} />
               </>
             )}
             {problem && <p className="problem">{problem}</p>}
@@ -236,7 +226,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
               </button>
               {!line && (outcome.result === 'failed' || outcome.result === 'slower') && (
                 <button type="button" className="quiet" onClick={showLine} disabled={busy}>
-                  Show the tablebase&apos;s line
+                  Show solution
                 </button>
               )}
             </div>

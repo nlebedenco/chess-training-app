@@ -601,6 +601,13 @@ input[type='checkbox'] {
   font-size: 1.05rem;
 }
 
+/* The buttons that step through a line of moves. */
+.navigator button {
+  min-width: 46px;
+  padding-inline: 10px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
 /* The lines of a position being explored: each move leads to its position. */
 .lines {
   display: flex;

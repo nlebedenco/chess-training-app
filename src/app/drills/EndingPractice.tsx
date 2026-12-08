@@ -20,7 +20,8 @@ import type { EndingResult } from '../../core/drills/grading.ts';
 import { Lines } from '../../core/drills/lines.ts';
 import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
 import { useMoveText } from '../moveText.ts';
-import { PlayBoard, Stage, clockText, keysOfText, seconds, sideName, useKeys, useTick } from './shared.tsx';
+import { askedText, tryText } from './endingText.ts';
+import { Navigator, PlayBoard, Stage, clockText, keysOfText, sideName, useKeys, useTick } from './shared.tsx';
 
 export interface EndingPracticeProps {
   /** The position, with the winner to move. */
@@ -60,6 +61,8 @@ interface Play {
   retry?: () => void;
   /** What the tablebase has said, by position: no position is asked for twice. */
   answers: Map<string, TableAnswer>;
+  /** The positions the tablebase's own moves led to: its replies and the solutions it has shown. */
+  tablebaseMoves: Set<number>;
   thinking: { since: number; ms: number };
 }
 
@@ -69,7 +72,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const written = useMoveText();
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const play = useRef<Play>(undefined);
-  play.current ??= { lines: new Lines(fen), at: 0, trying: true, waiting: 'par', answers: new Map(), thinking: { since: performance.now(), ms: 0 } };
+  play.current ??= { lines: new Lines(fen), at: 0, trying: true, waiting: 'par', answers: new Map(), tablebaseMoves: new Set(), thinking: { since: performance.now(), ms: 0 } };
   const now = play.current;
   const { lines } = now;
   const winner = useMemo(() => lines.position(0).turn, [lines]);
@@ -170,6 +173,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
         const replyMove = reply && (parseUci(reply.uci) as NormalMove | undefined);
         const next = replyMove && lines.add(id, replyMove);
         if (!replyMove || next === undefined) return finish('failed', count, 'the tablebase gave no reply');
+        now.tablebaseMoves.add(next);
         if (now.at === id) now.at = next;
         if (after.board.occupied.has(replyMove.to)) finish('failed', count, 'lost a piece');
         now.thinking.since = performance.now();
@@ -189,6 +193,12 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     const to = by < 0 ? lines.node(now.at).parent : lines.node(now.at).next;
     if (to !== undefined) go(to);
   };
+  /** Goes to the end of the line that stepping forward follows. */
+  const toEnd = () => {
+    let to = now.at;
+    for (let next = lines.node(to).next; next !== undefined; next = lines.node(to).next) to = next;
+    go(to);
+  };
 
   /** Adds the shortest mate from the position on the board as a line; the board stays where it is. */
   const showLine = () => {
@@ -204,6 +214,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
         for (const uci of ucis) {
           const next = lines.add(at, parseUci(uci) as NormalMove);
           if (next === undefined) break;
+          now.tablebaseMoves.add(next);
           at = next;
         }
       },
@@ -236,6 +247,8 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   useKeys((key) => {
     if (key === 'ArrowLeft') step(-1);
     else if (key === 'ArrowRight') step(1);
+    else if (key === 'Home') go(0);
+    else if (key === 'End') toEnd();
   });
 
   const answer = now.answers.get(node.fen);
@@ -251,6 +264,11 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const { outcome } = now;
   const busy = now.waiting !== undefined;
   const tokens = lines.text();
+  // The solution is offered where there is one to show: not for a position already mated or drawn, and not
+  // where the lines already hold a mate in as few moves against the tablebase's own defense, since another
+  // one just as short would only confuse. A mate against a defense made by hand does not count.
+  const solved = outlook?.mateIn !== undefined && lines.matesWithin(node.id, outlook.mateIn, now.tablebaseMoves);
+  const offered = !ended && (now.trying || (outlook !== undefined && outlook.won && !solved));
 
   return (
     <Stage
@@ -275,19 +293,13 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       <section className="panel">
         {now.trying && now.par !== undefined && limits && (
           <p className="digits">
-            Move {lines.moves(now.at) + 1} · par {now.par} · Good up to {limits.good}, solved up to {limits.slower}
+            {askedText(lines.moves(now.at) + 1, now.par, limits)}
             {limited && ` · ${clockText(limitSeconds - spent() / 1000)} left`}
           </p>
         )}
-        {outcome && (
-          <p className="digits">
-            {outcome.moves} {outcome.moves === 1 ? 'move' : 'moves'} against a par of {now.par}
-            {outcome.moves > 0 && `, ${seconds(outcome.ms / outcome.moves)} a move`}
-            {outcome.note && `: ${outcome.note}`}.
-          </p>
-        )}
+        {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
         {exploring && now.par !== undefined && <p className="digits">{standing}</p>}
-        {busy && <p className="muted">{now.waiting === 'par' ? 'Asking the tablebase for par…' : now.waiting === 'line' ? 'Asking the tablebase for its line…' : 'The tablebase is choosing the defense…'}</p>}
+        {busy && <p className="muted">{now.waiting === 'par' ? 'Asking the tablebase for the shortest mate…' : now.waiting === 'line' ? 'Asking the tablebase for the solution…' : 'The tablebase is choosing the defense…'}</p>}
         {now.problem !== undefined && (
           <div className="problem" role="alert">
             <p>{now.problem}</p>
@@ -313,23 +325,18 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
                 ),
               )}
             </p>
-            <div className="actions">
-              <button type="button" className="quiet" onClick={() => step(-1)} disabled={busy || node.parent === undefined}>
-                Back
-              </button>
-              <button type="button" className="quiet" onClick={() => step(1)} disabled={busy || node.next === undefined}>
-                Forward
-              </button>
-            </div>
+            <Navigator atStart={node.parent === undefined} atEnd={node.next === undefined} disabled={busy} onStart={() => go(0)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={toEnd} />
           </>
         )}
         <div className="actions">
           <button type="button" className={now.trying ? 'quiet' : undefined} onClick={onNext}>
             New position
           </button>
-          <button type="button" className="quiet" onClick={showLine} disabled={busy || now.par === undefined || ended || outlook?.won === false}>
-            Show the tablebase&apos;s line
-          </button>
+          {offered && (
+            <button type="button" className="quiet" onClick={showLine} disabled={busy || now.par === undefined}>
+              Show solution
+            </button>
+          )}
         </div>
       </section>
     </Stage>
