@@ -5,7 +5,7 @@
 version: 1
 
 session:
-  lengths: [150, 120, 90, 60, 30]       # minutes offered at the start of a day
+  lengths: [120, 90, 60]                # minutes offered at the start of a day
   standard_length: 120                  # the one preselected; the limits in blocks.yaml are for a day of this length
   short_day_at_most: 60                 # a day of this length or less is a short day: no breaks, blocks by priority
   short_day_priority: [mates1, tactics, calc, endings, vision, knight]

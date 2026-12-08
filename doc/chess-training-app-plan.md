@@ -311,7 +311,7 @@ time,day,block,kind,item,result,grade,ms,moves,par,note,device
 version: 1
 
 session:
-  lengths: [150, 120, 90, 60, 30]     # minutes offered at the start of a day
+  lengths: [120, 90, 60]              # minutes offered at the start of a day
   counts_after_minutes: 30
   consolidation_every: 6
   calculation_max_minutes: 45         # with minutes freed by Mate in 1 and Tactics
@@ -866,7 +866,7 @@ About the block limits and "I don't know":
 15. **Starting maximums.** Only the 30 for Mate in 1 is yours. Tactics 25, Calculation 10, Endings 10, Knight routes 30, and the consolidation figures are my proposals, sized so that the time limit and the maximum are reached at about the same moment at the routine's target pace.
 16. **Maximum against new positions.** With a maximum of 30 in Mate in 1, a day with 20 reviews leaves room for 10 new positions even when the new-position limit is 15 or 30. Raise the maximum if new material should not be squeezed.
 17. **Retries.** Ungraded retries do not count toward the maximum.
-18. **Other day lengths.** For a 90- or 150-minute day both limits are scaled in proportion; on short days too.
+18. **Other day lengths.** For a 90-minute day both limits are scaled in proportion; on short days too.
 19. **Backlog guard.** Unchanged: it still estimates review time against the block's minutes. Reviews cut off by the maximum are caught by its other rule, reviews left unfinished 2 days running.
 20. **"I don't know" in Endings** counts as Failed, next to the routine's ungraded Skip.
 21. **The routine document** now carries both changes, with the same starting maximums as above; if you change a figure there, change it in `config/blocks.yaml` too.
