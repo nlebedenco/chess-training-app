@@ -30,7 +30,8 @@ export interface EndingPracticeProps {
   rules: Routine['endings'];
   /** The seconds of thinking the first try may take; none when left out. */
   limitSeconds?: number | undefined;
-  head?: ReactNode;
+  /** The line above the drill, given the position's clock: the time of the first try, which stops when the try is over. */
+  head?: (clock: string) => ReactNode;
   /** Called when the first try at the position has a result. */
   onResult: (result: EndingResult, ms: number) => void;
   /** Asks for another position. */
@@ -66,7 +67,10 @@ interface Play {
   thinking: { since: number; ms: number };
 }
 
-const RESULT_NAMES: Record<EndingResult, string> = { easy: 'Easy', good: 'Good', slower: 'Slower', failed: 'Failed', unknown: 'Failed' };
+/** What Practice calls the results. The routine's names (Easy, Good, Slower) are grades for its review dates, which Practice has none of. */
+const RESULT_NAMES: Record<EndingResult, string> = { easy: 'Good', good: 'Fair', slower: 'Slow', failed: 'Failed', unknown: 'Failed' };
+/** Each result's color, as a class: green, yellow, orange, red. */
+const RESULT_TONES: Record<EndingResult, string> = { easy: 'result-good', good: 'result-fair', slower: 'result-slow', failed: 'result-failed', unknown: 'result-failed' };
 
 export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onResult, onNext }: EndingPracticeProps) {
   const written = useMoveText();
@@ -129,8 +133,15 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     // Once per position.
   }, []);
 
-  /** The thinking time of the try so far. The tablebase's time is not counted. */
-  const spent = (): number => now.thinking.ms + (now.waiting === undefined && now.par !== undefined ? performance.now() - now.thinking.since : 0);
+  /** The thinking time of the first try: it runs while the try is on and you are to move. The tablebase's time is not counted. */
+  const spent = (): number => now.thinking.ms + (now.trying && now.waiting === undefined && now.par !== undefined ? performance.now() - now.thinking.since : 0);
+
+  /** Ends the first try without a result, where it is left to explore. */
+  const leaveTry = () => {
+    if (!now.trying) return;
+    now.thinking.ms = spent();
+    now.trying = false;
+  };
 
   /** Ends the first try with its result. Later calls change nothing: the first reason stands. */
   const finish = (result: EndingResult, moves: number, note: string) => {
@@ -184,7 +195,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   /** Goes to a position of the lines. Leaving the place the try has reached ends the try, without a result. */
   const go = (id: number) => {
     if (now.waiting !== undefined || id === now.at) return;
-    now.trying = false;
+    leaveTry();
     now.at = id;
     lines.follow(id);
     redraw();
@@ -205,7 +216,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     const from = now.at;
     const start = lines.node(from).fen;
     const winnerToMove = lines.position(from).turn === winner;
-    now.trying = false;
+    leaveTry();
     ask(
       'line',
       async () => (outlookOf(await probe(start), winnerToMove).won ? shortestMate(start, { probe }, 80, winnerToMove) : []),
@@ -222,7 +233,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   };
 
   const limited = limitSeconds !== undefined;
-  useTick(250, now.trying && limited);
+  useTick(250, now.trying);
   useEffect(() => {
     if (!now.trying || limitSeconds === undefined || now.par === undefined || now.waiting !== undefined) return;
     if (spent() < limitSeconds * 1000) return;
@@ -281,10 +292,10 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
           onPlay={move}
         />
       }
-      head={head}
+      head={head?.(limited ? `${clockText(limitSeconds - spent() / 1000)} left` : clockText(Math.floor(spent() / 1000)))}
       prompt={
         outcome ? (
-          <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
+          <p className={`prompt ${RESULT_TONES[outcome.result]}`}>{RESULT_NAMES[outcome.result]}</p>
         ) : (
           <p className="prompt">{sideName(winner)} to move and mate</p>
         )
@@ -292,10 +303,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     >
       <section className="panel">
         {now.trying && now.par !== undefined && limits && (
-          <p className="digits">
-            {askedText(lines.moves(now.at) + 1, now.par, limits)}
-            {limited && ` · ${clockText(limitSeconds - spent() / 1000)} left`}
-          </p>
+          <p className="digits">{askedText(lines.moves(now.at) + 1, now.par, limits, RESULT_NAMES.good)}</p>
         )}
         {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
         {exploring && now.par !== undefined && <p className="digits">{standing}</p>}

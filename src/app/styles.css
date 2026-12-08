@@ -20,6 +20,8 @@
   --accent-ink: #1f1a10;
   --right: #81b64c; /* green and red are kept for right and wrong */
   --wrong: #e0483c;
+  --fair: #e6d24a; /* yellow and orange, between green and red, for a result that is neither */
+  --slow: #f0842c;
   --board-light: #f0d9b5;
   --board-dark: #b58863;
 
@@ -178,6 +180,11 @@ button:disabled {
 
 .facts dd {
   margin: 0;
+}
+
+/* A row with a blank line above it. */
+.facts .apart {
+  margin-top: 1.2em;
 }
 
 /* Screens with a board. The eye goes from the top left to the bottom right, so what
@@ -589,6 +596,27 @@ input[type='checkbox'] {
 }
 
 .verdict-wrong {
+  color: var(--wrong);
+}
+
+/* The results of an ending in Practice, from best to worst. */
+.result-good,
+.facts dt.result-good {
+  color: var(--right);
+}
+
+.result-fair,
+.facts dt.result-fair {
+  color: var(--fair);
+}
+
+.result-slow,
+.facts dt.result-slow {
+  color: var(--slow);
+}
+
+.result-failed,
+.facts dt.result-failed {
   color: var(--wrong);
 }
 

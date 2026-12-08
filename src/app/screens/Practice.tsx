@@ -204,9 +204,9 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
       {answers > 0 && (
         <dl className="facts">
           {summary.results.map(([name, n]) => (
-            <FactRow key={name} name={name} value={`${n} · ${Math.round((n / answers) * 100)}%`} />
+            <FactRow key={name} name={name} tone={summary.choice.tile.ending ? ENDING_TONES[name] : undefined} value={`${n} · ${Math.round((n / answers) * 100)}%`} />
           ))}
-          {summary.times.length > 0 && <FactRow name="Median time" value={secondsText(median(summary.times))} />}
+          {summary.times.length > 0 && <FactRow apart name="Median time" value={secondsText(median(summary.times))} />}
         </dl>
       )}
     </section>
@@ -326,11 +326,12 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   );
 }
 
-function FactRow({ name, value }: { name: string; value: string }) {
+/** A row of the summary; `apart` leaves a blank line above it, and `tone` colors its name. */
+function FactRow({ name, value, apart = false, tone }: { name: string; value: string; apart?: boolean; tone?: string | undefined }) {
   return (
     <>
-      <dt>{name}</dt>
-      <dd className="digits">{value}</dd>
+      <dt className={[apart ? 'apart' : '', tone ?? ''].join(' ').trim() || undefined}>{name}</dt>
+      <dd className={apart ? 'digits apart' : 'digits'}>{value}</dd>
     </>
   );
 }
@@ -482,8 +483,10 @@ const OUTCOMES: Record<string, string[]> = {
   mates1: ['Right', 'Wrong', 'Not known'],
   tactics: ['Right', 'Wrong', 'Not known'],
   calc: ['Calculated', 'Found on the board', 'Missed', 'Not known'],
-  endings: ['Easy', 'Good', 'Slower', 'Failed'],
+  endings: ['Good', 'Fair', 'Slow', 'Failed'],
 };
+/** The color of each result of an ending, as a class: green, yellow, orange, red. */
+const ENDING_TONES: Record<string, string> = { Good: 'result-good', Fair: 'result-fair', Slow: 'result-slow', Failed: 'result-failed' };
 const NAMES: Record<string, string> = {
   right: 'Right',
   wrong: 'Wrong',
@@ -491,9 +494,10 @@ const NAMES: Record<string, string> = {
   calculated: 'Calculated',
   found: 'Found on the board',
   missed: 'Missed',
-  easy: 'Easy',
-  good: 'Good',
-  slower: 'Slower',
+  // An ending's results, as Practice calls them.
+  easy: 'Good',
+  good: 'Fair',
+  slower: 'Slow',
   failed: 'Failed',
 };
 
@@ -551,7 +555,23 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
     counted((n) => n + 1);
   };
   const done = tally.current.answers;
-  const head = <BlockHead title={tile.name} clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} controls={<StopButton onStop={() => end('stopped')} />} />;
+  // An ending's clock is the position's own, and its positions are counted in the summary only.
+  const positionHead = (time: string) => (
+    <section className="panel block-head">
+      <div>
+        <h2>{tile.name}</h2>
+        <p className="digits">Not recorded · {time}</p>
+      </div>
+      <div className="block-controls">
+        <StopButton onStop={() => end('stopped')} />
+      </div>
+    </section>
+  );
+  const head = tile.ending ? (
+    positionHead(choice.positionSeconds === undefined ? clockText(0) : `${clockText(choice.positionSeconds)} left`)
+  ) : (
+    <BlockHead title={tile.name} clock={clock} count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`} controls={<StopButton onStop={() => end('stopped')} />} />
+  );
 
   if (offline) {
     return (
@@ -569,7 +589,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const shown = runner.current.item;
   const plain: ReactNode = head;
   if (shown.type === 'ending') {
-    return <EndingPractice key={runner.current.key} fen={shown.item.fen} tablebase={tablebase} rules={routine.endings} limitSeconds={choice.positionSeconds} head={plain} onResult={count} onNext={runner.advance} />;
+    return <EndingPractice key={runner.current.key} fen={shown.item.fen} tablebase={tablebase} rules={routine.endings} limitSeconds={choice.positionSeconds} head={positionHead} onResult={count} onNext={runner.advance} />;
   }
   const { item } = shown;
   if (tile.kind === 'calc') {
