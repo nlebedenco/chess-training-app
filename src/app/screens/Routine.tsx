@@ -4,13 +4,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { planOptions, runsOn } from '../../core/drills/vision.ts';
-import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
+import { guardsOn } from '../../core/session/guards.ts';
 import type { Guards } from '../../core/session/guards.ts';
 import { closeLine, holding, openLines, sessionView } from '../../core/session/session.ts';
 import type { SessionView } from '../../core/session/session.ts';
 import { dueItems } from '../../core/state/state.ts';
 import type { Drill } from '../../core/state/state.ts';
-import { matesNewPerDay } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { clockText, useTick } from '../drills/shared.tsx';
@@ -142,7 +141,6 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
 
   const finished = view.started && !view.current;
   const counted = view.activeSeconds >= routine.session.counts_after_minutes * 60;
-  const newMates = guards.backlog.mates1.active ? 0 : guardedLimit(matesNewPerDay(training.state, routine), guards, routine);
   const notes = guardNotes(guards, routine);
 
   return (
@@ -237,9 +235,6 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
             })}
           </tbody>
         </table>
-        {!finished && view.blocks.some((block) => block.block === 'mates1' && !block.reviewsOnly) && (
-          <p className="muted small">Mate in 1: up to {newMates} new positions today.</p>
-        )}
         {notes.length > 0 && <ul className="guard-notes">{notes}</ul>}
 
         {!finished && (
