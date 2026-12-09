@@ -45,7 +45,9 @@ export function App() {
 
   return (
     <div className="app">
-      <main className="screen">
+      {/* Each destination has a scrolling area of its own, so it opens at its top. One area for all of them
+          kept the place the last screen was scrolled to, far below the end of a screen as short as Routine. */}
+      <main className="screen" key={current}>
         {state?.format === 'app-newer' && (
           <p className="banner" role="status">
             The data store is in an older format than this version of the app writes, so nothing is recorded. Run <code>training upgrade</code> on the PC and
