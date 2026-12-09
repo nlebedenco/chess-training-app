@@ -144,6 +144,12 @@ button:disabled {
   font-size: 0.7rem;
   color: var(--muted);
   text-decoration: none;
+  /* The items are links, and a finger held on a link opens the browser's own menu for it (open, copy,
+     bookmark) or picks the link up to drag it. Here a hold does nothing. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .nav-item[aria-current='page'] {

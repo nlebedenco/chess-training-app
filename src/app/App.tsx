@@ -63,6 +63,12 @@ export function App() {
             href={hrefOf(destination)}
             className={`nav-item nav-${destination}`}
             aria-current={destination === current ? 'page' : undefined}
+            draggable={false}
+            // A finger held on the item opens no menu; a right click with the mouse still does.
+            onContextMenu={(event) => {
+              const { pointerType } = event.nativeEvent as PointerEvent;
+              if (pointerType === 'touch' || pointerType === 'pen') event.preventDefault();
+            }}
           >
             <Icon of={destination} />
             <span>{DESTINATION_NAMES[destination]}</span>
