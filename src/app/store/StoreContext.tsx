@@ -10,6 +10,7 @@ import { isStoreError } from '../../core/store/provider.ts';
 import { DEVICE_DATABASE, deviceSettings, forgetConnection, providerFor, saveConnection, saveDeviceSettings, savedConnection } from './connection.ts';
 import type { Connection, DeviceSettings } from './connection.ts';
 import { BrowserDevice } from './indexedDb.ts';
+import { keepStorage } from './keep.ts';
 import { backgroundSetReader } from './setReader.ts';
 
 export interface StoreApi {
@@ -57,6 +58,8 @@ const SETTLE_MS = 5000;
 
 async function openStore(connection: Connection): Promise<Open> {
   const device = await BrowserDevice.open(DEVICE_DATABASE);
+  // The answers that wait to be pushed are on the device alone: the browser is asked not to delete them for want of space.
+  void keepStorage();
   const store = new DataStore({ device, provider: await providerFor(connection), label: connection.label, readSet });
   await store.open();
   return { connection, device, store };

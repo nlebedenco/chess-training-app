@@ -417,6 +417,7 @@ Where it runs:
 ## 4. Sync
 
 - **Device first.** Every answer is written to the device's own storage the moment it is given, then queued for the data store. Nothing is lost if the connection drops or the tab closes.
+- **The device's storage is kept.** A browser may delete a site's storage when the device runs short of space, and the answers still waiting to be pushed are nowhere else. Each time it opens the data store, the app asks the browser to keep its storage until you clear it yourself. Each browser decides by its own rules, most without asking you (Firefox asks), and an installed app is the surest to be granted.
 - **When it pushes.** After every completed step: each Vision run (Find, Name and Colors from each side), the Knight routes block, and each position in Mate in 1, Tactics, Calculation, Endings and the mixed test. Also at the start and end of each block, on pause, when the app goes to the background, and on a "Sync now" button.
 - **Never in the way.** Pushes run in the background and the next position appears at once. If you answer faster than a push completes, the next push carries everything since. If GitHub is unreachable or asks the app to slow down, answers wait on the device and go with the next push.
 - **What a push contains.** The day's attempt or Vision file and, at block boundaries, the month's session file. The checkpoint in `state/` is written once per session, at its end, or at the next start if the session was closed by midnight.
