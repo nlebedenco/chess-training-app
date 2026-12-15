@@ -87,6 +87,14 @@ export class Mirror {
     return found;
   }
 
+  /**
+   * Every file under a folder that the device holds. A file this device itself committed is held before any
+   * listing has it: the listings are those of the last pull.
+   */
+  held(folder: string): Promise<string[]> {
+    return this.device.keys('files', `${folder}/`);
+  }
+
   /** Brings the device's copy up to the store's current state, for the folders and files asked for. */
   async pull(options: PullOptions): Promise<PullResult> {
     const head = await this.provider.head();

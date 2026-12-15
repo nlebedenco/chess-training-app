@@ -277,6 +277,26 @@ describe('the data store', () => {
     expect(provider.files.has('log/attempts/2026-12/07.csv')).toBe(true);
   });
 
+  it('lists a file it created itself all the while: waiting, pushed, and after the next pull', async () => {
+    const path = 'state/schedule/mates-in-1/sample.csv';
+    for (const how of ['push', 'sync'] as const) {
+      const provider = new MemoryProvider(sampleFiles());
+      const store = open(provider);
+      await store.open();
+      await store.sync();
+      expect(await store.files('state')).toEqual([]);
+      await store.writeFile(path, 'a,b\n1,2\n', 'Checkpoint');
+      expect(await store.files('state')).toEqual([path]);
+      // Its own commit is no pull: the listings are still those from before the file existed.
+      if (how === 'push') await store.push();
+      else await store.sync();
+      expect(store.state.waiting).toBe(0);
+      expect(await store.files('state')).toEqual([path]);
+      await store.sync();
+      expect(await store.files('state')).toEqual([path]);
+    }
+  });
+
   it('fetches the attempts of a month from before the days it keeps, once', async () => {
     const old = (day: string, item: string) => `${ATTEMPT_COLUMNS.join(',')}\n${attempt(`2026-09-${day}T18:00:00.000Z`, item, 'PC', 'wrong')}\n`;
     const provider = new MemoryProvider({ ...sampleFiles(), 'log/attempts/2026-09/03.csv': old('03', 'a'), 'log/attempts/2026-09/20.csv': old('20', 'b'), 'log/attempts/2026-08/11.csv': old('11', 'c'), 'log/attempts/2026-11/02.csv': old('02', 'd'), 'log/attempts/2026-11/20.csv': old('20', 'e') });

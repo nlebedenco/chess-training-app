@@ -192,10 +192,14 @@ export class DataStore {
     if (path.startsWith('config/')) await this.loadConfig();
   }
 
-  /** The files under a folder that the device knows of: those the store lists and those waiting to be pushed. */
+  /**
+   * The files under a folder that the device knows of: those the store lists, those the device holds and
+   * those waiting to be pushed. A file this device created is waiting, then held, and only listed after the
+   * next pull: it is here all the while.
+   */
   async files(folder: string): Promise<string[]> {
     const waiting = (await this.device.entries<Waiting>('outbox')).map(([, item]) => item.path).filter((path) => path.startsWith(`${folder}/`));
-    return [...new Set([...(await this.mirror.known(folder)), ...waiting])].sort();
+    return [...new Set([...(await this.mirror.known(folder)), ...(await this.mirror.held(folder)), ...waiting])].sort();
   }
 
   /** The months the store has attempt records for, as 2026-12, oldest first. */
