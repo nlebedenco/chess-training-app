@@ -1065,11 +1065,6 @@ button.tiny {
   font-size: 0.9rem;
 }
 
-.session-clock {
-  align-self: center;
-  color: var(--muted);
-}
-
 /* The day's blocks beside the board: only where there is room for them. */
 .day-panel {
   display: none;
@@ -1665,4 +1660,20 @@ button.tiny {
 
 .answers.eight button:disabled {
   border-color: color-mix(in srgb, var(--muted) 25%, transparent);
+}
+
+/* The keys for a file and a rank have the size of the keys of the iPhone's own keyboard: 32 by 42 points, 6
+   apart, on a screen 375 wide. They keep that proportion to the width of the screen, as the phone's keyboard
+   does on a larger phone, up to 40 wide; where the column they stand in is too narrow for that, they share it. */
+.answers.eight,
+.stage .keys .answers.eight {
+  grid-template-columns: repeat(8, minmax(0, clamp(28px, 8.53vw, 40px)));
+  gap: clamp(4px, 1.6vw, 7px);
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.answers.eight button {
+  aspect-ratio: 32 / 42;
+  padding: 0;
 }

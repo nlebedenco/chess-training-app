@@ -495,7 +495,7 @@ Phone, portrait: a short reading area on top (the block's line and what is asked
 
 ```
 +--------------------------------+
-| Mate in 1 12/30 07:42 II 38:10|  block, positions done of the maximum, time left, pause, session clock
+| Mate in 1 12/30 07:42      II |  block, positions done of the maximum, time left, pause
 | White to move                  |  what is asked; the verdict after the answer
 +--------------------------------+
 |                                |
@@ -571,7 +571,7 @@ If the guess is already used by another device in the record, a number is added 
 - **Reviews keep their priority.** Reviews due come first, so the maximum is filled with reviews before any new position; today's limit for new positions still applies inside it.
 - **Block limits in Settings.** A table of the blocks of each session type with two fields each, minutes and maximum positions. Vision has a row for each of its drills, the ones of later levels included, with the minutes of one run; a drill taken from both sides is marked "each side". A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
 - **Between two drills.** The next block, or the next Vision run, is on screen and waits for **Start**, off the clock. Nothing is said about the one that ended: the day's list and Progress have its figures. There is no button to stop for now: leaving the app is the pause, and the back arrow at the top left leads to the Routine page with the session as it stands.
-- **Session clock.** Counts only active time. Pause is always one tap away, and the clock also pauses by itself when the app goes to the background or the screen locks. Pausing in the middle of a timed item hides the position and voids that item; it returns to the queue.
+- **Session clock.** Counts only active time. It is kept in the record and shown on Progress, not on the session's screens: a drill shows one clock, its own. Pause is always one tap away, and the clock also pauses by itself when the app goes to the background or the screen locks. Pausing in the middle of a timed item hides the position and voids that item; it returns to the queue.
 - **Break and stand-up.** The break is no block to start or to skip. It is a wait on the wall clock, counted from the end of the block before it: until it is over the next block shows the time left and its Start is disabled. Time away from the app is part of the wait. The stand-up prompt before Endings is optional, and shown as required when Calculation ran past 30 minutes.
 - **Same day only.** A session can be interrupted and resumed any number of times on the day it started. At midnight on the device's clock an unfinished session is closed as it stands and can never be reopened. The next training day, whether it is the next calendar day or a week later, starts a new session from the first block.
 - **A sequence, not a calendar.** Sessions are numbered in order and the weekday plays no part. A day without a session is a rest day; training seven days running just moves through the sequence faster. Nothing is made up and nothing is penalized.

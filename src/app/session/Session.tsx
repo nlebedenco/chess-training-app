@@ -288,9 +288,6 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     const controls = (
       <>
         {unrecorded && <span className="chip">Repeat</span>}
-        <span className="digits session-clock" title="Session clock: active time today">
-          {clockText(view.activeSeconds + daySeconds)}
-        </span>
         {sitting.paused ? (
           <>
             <button type="button" onClick={resume} autoFocus>
@@ -341,7 +338,12 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
       <DayContext.Provider value={day}>
         {sitting.paused && (
           <p className="banner" role="status">
-            Paused. {unrecorded ? 'Nothing of this repeat is recorded.' : storeState?.waiting ? `${storeState.waiting} ${storeState.waiting === 1 ? 'change is' : 'changes are'} still on its way to the data store.` : 'Everything is in the data store: the session can go on here or on another device.'}
+            Paused.
+            {/* A repeat has nothing in the data store to speak of. */}
+            {!unrecorded &&
+              (storeState?.waiting
+                ? ` ${storeState.waiting} ${storeState.waiting === 1 ? 'change is' : 'changes are'} still on its way to the data store.`
+                : ' Everything is in the data store: the session can go on here or on another device.')}
           </p>
         )}
         {block}
@@ -368,7 +370,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
           Session {view.number}
           {view.type === 'consolidation' ? ' · consolidation' : ''}
         </h1>
-        {unrecorded ? <span className="chip">Repeat · not recorded</span> : <span className="digits muted">{clockText(view.activeSeconds)} active</span>}
+        {unrecorded && <span className="chip">Repeat · not recorded</span>}
       </header>
       {next ? (
         <section className="panel">

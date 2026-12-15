@@ -127,13 +127,8 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
   };
 
   if (!runner.current || runner.loading) {
-    if (paused) {
-      return (
-        <BlockWait head={head}>
-          <p>Paused. A run that was broken off starts again.</p>
-        </BlockWait>
-      );
-    }
+    // Paused: the session says so above this line, and there is nothing to add to it.
+    if (paused) return <div className="page drill-page">{head}</div>;
     const done = plan.findIndex((entry) => !entry.done);
     const coming = plan[done];
     if (coming && go) return show({ run: coming.run, reason: coming.reason, number: done + 1, seconds: secondsOf(coming), gate: false }, `waiting ${done}`, { onStart: go });
