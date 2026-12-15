@@ -240,12 +240,19 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
         />
       }
       head={top}
-      prompt={run.drill === 'find' ? <p className="asked">{shownName}</p> : undefined}
+      // The same place above the board in both drills, and of the same height whatever stands in it, so that the
+      // board is where it was when one drill follows the other: the square asked in Find square, and in Name
+      // square the file typed so far, or what the last wrong answer was.
+      prompt={
+        run.drill === 'find' ? (
+          <p className="asked square-name">{shownName}</p>
+        ) : (
+          <p className="asked square-name">{live && file ? file : live && note ? <span className="square-note verdict-wrong">{note}</span> : '–'}</p>
+        )
+      }
     >
       {run.drill === 'name' && (
         <section className="panel keys">
-          {/* The line above the keys: the file typed so far, or what the last wrong answer was. Under the keys it would be out of view on a small phone. */}
-          <p className={`typed${live && !file && note ? ' verdict-wrong' : ''}`}>{live ? (file ?? note ?? '·') : '·'}</p>
           <div className="answers eight">
             {FILES.map((letter) => (
               <button type="button" key={letter} className={file === letter ? 'chosen' : undefined} onClick={() => setFile(letter)} disabled={!live}>

@@ -266,8 +266,9 @@ button.plus {
 }
 
 .stage-board {
-  /* Full width, but never so tall that nothing fits above and under it. */
-  width: min(100%, 100dvh - 230px);
+  /* Full width, but never so tall that nothing fits above and under it: the line above a drill, a square's name,
+     two rows of keys and Start. The room is the same for every drill, so the board is the same size in all. */
+  width: min(100%, 100dvh - 280px);
   margin: 0 auto;
   flex: none;
 }
@@ -830,18 +831,10 @@ input[type='checkbox'] {
   grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 
-/* The keys of Name square, under the board: the file typed so far stands small above them, and the panel
-   is no taller than it has to be, so that both rows are in view on a small phone. */
+/* The keys of Name square, under the board: the panel is no taller than it has to be, so that both rows are
+   in view on a small phone. */
 .keys {
   padding-block: 12px;
-}
-
-.keys .typed {
-  margin: 0 0 8px;
-  font-size: 1.1rem;
-  font-weight: 700;
-  line-height: 1.1;
-  text-align: center;
 }
 
 .keys .answers:last-child {
@@ -894,16 +887,28 @@ input[type='checkbox'] {
   /* They stand close under the board, so that the keys and Start under them are in view on a small phone without scrolling. */
   .stage .keys {
     margin-inline: -6px;
-    padding-block: 4px;
-  }
-
-  .stage .keys .typed {
-    margin-bottom: 4px;
+    padding-block: 2px;
   }
 
   .stage-tail:has(.keys) {
     padding-block: 6px;
     gap: 8px;
+  }
+
+  /* A square drill: the name stands close over the board, and Start at the bottom of the screen. */
+  .stage-lead:has(.square-name) {
+    gap: 8px;
+    padding-bottom: 6px;
+  }
+
+  .stage-tail:has(> .drill-start) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 6px;
+  }
+
+  .stage-tail > .actions.drill-start {
+    margin-top: auto;
   }
 
   .stage .keys .answers.eight {
@@ -1700,4 +1705,32 @@ button.tiny {
 /* Start under a drill that waits: the space above it is the one between any two parts of the drill. */
 .actions.drill-start {
   margin-top: 0;
+}
+
+/* The name of a square above the board, in Find square and Name square: a little smaller than other things
+   asked, and in a place of one height whatever stands in it, so that the board under it does not move. */
+.asked.square-name {
+  display: grid;
+  place-items: center;
+  height: 1.2em;
+  margin: 0;
+  font-size: clamp(1.9rem, 8vmin, 3.4rem);
+}
+
+.stage-prompt:has(.square-name) {
+  padding-block: 0;
+}
+
+/* What the last wrong answer was, in that place: words, in the size of text. */
+.square-note {
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Start under a drill that waits is as wide as the drill. */
+.drill-start button {
+  width: 100%;
+  padding-block: 11px;
+  font-size: 1.05rem;
 }
