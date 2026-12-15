@@ -1,25 +1,25 @@
 // Endings: you play the winning side; after each of your moves the tablebase
 // gives the verdict and the reply that resists longest. Your moves are counted
-// against par.
+// against par. Once the position has its result there is nothing more to do
+// with it here: no solution is shown and no move can be stepped through. An
+// ending is looked into in Practice.
 
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
-import { makeSanAndPlay } from 'chessops/san';
 import type { NormalMove } from 'chessops/types';
 import { parseUci } from 'chessops/util';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { positionFromFen } from '../../core/chess/position.ts';
 import type { Routine } from '../../core/config/schema.ts';
-import { bestDefense, parOf, shortestMate, verdictOf } from '../../core/drills/ending.ts';
+import { bestDefense, parOf, verdictOf } from '../../core/drills/ending.ts';
 import { ENDING_GRADES, endingLimits, gradeEnding } from '../../core/drills/grading.ts';
 import type { EndingResult } from '../../core/drills/grading.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
-import { useMoveText } from '../moveText.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
-import { Navigator, PlayBoard, Stage, sideName, useKeys, useLasting } from './shared.tsx';
+import { PlayBoard, Stage, sideName, useKeys, useLasting } from './shared.tsx';
 
 export interface EndingAnswer {
   result: EndingResult;
@@ -50,14 +50,12 @@ const RESULT_NAMES = ENDING_NAMES;
 export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer, onSkip, onNext }: EndingDrillProps) {
   const start = useMemo(() => positionFromFen(item.fen).pos!, [item.fen]);
   const winner = start.turn;
-  const written = useMoveText();
   const [pos, setPos] = useState<Position>(start);
   const [par, setPar] = useState<number>();
   const [busy, setBusy] = useState(true);
   const [problem, setProblem] = useState<string>();
   const [moves, setMoves] = useState(0);
   const [outcome, setOutcome] = useState<EndingAnswer>();
-  const [line, setLine] = useState<{ positions: Position[]; text: string; at: number }>();
   const thinking = useRef({ since: performance.now(), ms: 0 });
   const retry = useRef<() => void>(undefined);
   const alive = useRef(true);
@@ -142,49 +140,15 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
     );
   };
 
-  const showLine = () => {
-    ask(
-      () => shortestMate(item.fen, tablebase),
-      (ucis) => {
-        const at = start.clone();
-        const positions: Position[] = [start];
-        const sans: string[] = [];
-        for (const uci of ucis) {
-          const move = parseUci(uci);
-          if (!move || !at.isLegal(move)) break;
-          sans.push(at.turn === 'white' ? `${at.fullmoves}. ${makeSanAndPlay(at, move)}` : `${sans.length === 0 ? `${at.fullmoves}... ` : ''}${makeSanAndPlay(at, move)}`);
-          positions.push(at.clone());
-        }
-        setLine({ positions, text: sans.join(' '), at: 0 });
-      },
-    );
-  };
+  const giveUp = () => finish('unknown', moves, '');
 
-  const giveUp = () => {
-    finish('unknown', moves, '');
-    showLine();
-  };
-
-  const step = (by: number) => line && setLine({ ...line, at: Math.min(line.positions.length - 1, Math.max(0, line.at + by)) });
   useKeys((key) => {
-    if (!outcome) return;
-    if (key === 'ArrowRight') step(1);
-    else if (key === 'ArrowLeft') step(-1);
-    else if (key === 'Home') step(-Infinity);
-    else if (key === 'End') step(Infinity);
-    else if ((key === 'Enter' || key === ' ') && !busy) onNext();
+    if (outcome && (key === 'Enter' || key === ' ') && !busy) onNext();
   });
-
-  const shown = line ? line.positions[line.at]! : pos;
 
   return (
     <Stage
-      board={<PlayBoard pos={shown} orientation={winner} canMove={!outcome && !busy && par !== undefined && !problem} onPlay={play} />}
-      under={
-        outcome && line ? (
-          <Navigator atStart={line.at === 0} atEnd={line.at === line.positions.length - 1} onStart={() => step(-Infinity)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={() => step(Infinity)} />
-        ) : null
-      }
+      board={<PlayBoard pos={pos} orientation={winner} canMove={!outcome && !busy && par !== undefined && !problem} onPlay={play} />}
       head={head?.(
         // Next stands at the right end of the line above, once the ending has its result.
         outcome && (
@@ -225,20 +189,7 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
             </div>
           </>
         )}
-        {outcome && (
-          <>
-            <p className="digits">{tryText({ ...outcome, shortest: outcome.par })}</p>
-            {line && <p className="moves solution">{written(line.text)}</p>}
-            {problem && <p className="problem">{problem}</p>}
-            {!line && (outcome.result === 'failed' || outcome.result === 'unknown' || outcome.moves > outcome.par) && (
-              <div className="actions">
-                <button type="button" className="quiet" onClick={showLine} disabled={busy}>
-                  Show solution
-                </button>
-              </div>
-            )}
-          </>
-        )}
+        {outcome && <p className="digits">{tryText({ ...outcome, shortest: outcome.par })}</p>}
       </section>
     </Stage>
   );

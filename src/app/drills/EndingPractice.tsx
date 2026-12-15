@@ -8,18 +8,19 @@
 // Once the try is over the position is there to explore: from any position
 // either side can be given another move. A move of yours is still answered:
 // by the reply already on the line, or else by the best defense. Nothing is
-// recorded, so there is nothing to give up or skip. The solution, the
-// shortest mate from the start, can be asked for until the position is solved
-// in as few moves, and takes the place of the line; asked for before the
-// position is solved, it makes the try a failed one. The next position can be
-// asked for once the try is over.
+// recorded, so there is nothing to give up or skip. A hint can be asked for
+// in any position: it marks the piece of the best move, and asked for again
+// the square the piece goes to. Asked for before the try has its result, it
+// makes the try a failed one. The next position can be asked for once the try
+// is over.
 
+import type { Key } from '../Board.tsx';
 import type { NormalMove } from 'chessops/types';
 import { makeUci, parseUci } from 'chessops/util';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Routine } from '../../core/config/schema.ts';
-import { bestDefense, outlookOf, parOf, shortestMate, verdictOf } from '../../core/drills/ending.ts';
+import { bestAttack, bestDefense, outlookOf, parOf, verdictOf } from '../../core/drills/ending.ts';
 import { endingLimits, gradeEnding } from '../../core/drills/grading.ts';
 import type { EndingResult } from '../../core/drills/grading.ts';
 import { Line } from '../../core/drills/line.ts';
@@ -65,11 +66,11 @@ interface Play {
   par?: number;
   /** Whether the first try is still on. */
   trying: boolean;
-  /** The moves made in a try that the solution was asked for. */
+  /** The moves made in a try that a hint was asked for. */
   triedMoves?: number;
   outcome?: Outcome;
-  /** Whether the solution is the line. */
-  solutionShown?: boolean;
+  /** The hint given for a position: the squares of its best move, and whether the square the piece goes to is shown too. */
+  hint?: { fen: string; from: Key; to: Key; whole: boolean };
   /** What the tablebase is being asked for; nothing when it is not being asked. */
   waiting?: string;
   problem?: string;
@@ -148,7 +149,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   /** The thinking time of the first try: it runs while the try is on and you are to move. The tablebase's time is not counted. */
   const spent = (): number => now.thinking.ms + (now.trying && now.waiting === undefined && now.par !== undefined ? performance.now() - now.thinking.since : 0);
 
-  /** Ends the first try where the solution is asked for; its result follows. */
+  /** Ends the first try where a hint is asked for; its result follows. */
   const leaveTry = () => {
     if (!now.trying) return;
     now.thinking.ms = spent();
@@ -179,12 +180,10 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     const id = line.add(from.id, made);
     if (id === undefined) return;
     now.at = id;
-    // Another move where one was already made takes its place, and what followed is gone.
-    if (madeBefore !== undefined && madeBefore !== makeUci(made)) {
-      now.solutionShown = false;
-      // It is a move taken back: before the try has its result, it fails the try.
-      finish('failed', reached, 'move taken back');
-    }
+    delete now.hint;
+    // Another move where one was already made takes its place, and what followed is gone. It is a move
+    // taken back: before the try has its result, it fails the try.
+    if (madeBefore !== undefined && madeBefore !== makeUci(made)) finish('failed', reached, 'move taken back');
     const after = line.position(id);
     const count = line.moves(id);
     if (after.isEnd()) {
@@ -220,34 +219,36 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const go = (id: number) => {
     if (now.waiting !== undefined || id === now.at || id < 0 || id > line.end) return;
     now.at = id;
+    delete now.hint;
     redraw();
   };
   const step = (by: -1 | 1) => go(now.at + by);
   const toEnd = () => go(line.end);
 
   /**
-   * Puts the solution, the shortest mate from the start, in the place of the line, and goes to the start,
-   * from where stepping forward follows it. Asked for before the position is solved, it makes the try a failed one.
+   * Marks the piece of the best move in the position on the board: the move that mates soonest, or for the
+   * defender the one that resists longest. Asked for again in the same position, it marks the square the
+   * piece goes to as well. Asked for before the try has its result, it makes the try a failed one.
    */
-  const showSolution = () => {
-    if (now.par === undefined || now.solutionShown || now.waiting !== undefined) return;
+  const giveHint = () => {
+    const at = line.node(now.at);
+    const pos = line.position(at.id);
+    if (now.par === undefined || now.waiting !== undefined || pos.isEnd()) return;
+    if (now.hint?.fen === at.fen) {
+      now.hint.whole = true;
+      return redraw();
+    }
     if (!now.outcome) {
       leaveTry();
-      now.outcome = { result: 'failed', moves: now.triedMoves ?? 0, ms: Math.round(now.thinking.ms), note: 'solution shown', end: '' };
+      now.outcome = { result: 'failed', moves: now.triedMoves ?? 0, ms: Math.round(now.thinking.ms), note: 'hint used', end: '' };
       onResult('failed', now.outcome.ms);
     }
     ask(
-      'line',
-      () => shortestMate(fen, { probe }),
-      (ucis) => {
-        let at = 0;
-        for (const uci of ucis) {
-          const next = line.add(at, parseUci(uci) as NormalMove);
-          if (next === undefined) break;
-          at = next;
-        }
-        now.solutionShown = true;
-        now.at = 0;
+      'hint',
+      () => probe(at.fen),
+      (answer) => {
+        const best = pos.turn === winner ? bestAttack(answer) : bestDefense(answer);
+        if (best) now.hint = { fen: at.fen, from: best.uci.slice(0, 2) as Key, to: best.uci.slice(2, 4) as Key, whole: false };
       },
     );
   };
@@ -295,10 +296,10 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const { outcome } = now;
   const busy = now.waiting !== undefined;
   const tokens = line.text();
-  // The solution belongs to the position as a whole, wherever the board stands: it is offered while it is
-  // not the line, unless the try found a mate in as few moves.
-  const needed = !outcome || outcome.result === 'failed' || (now.par !== undefined && outcome.moves > now.par);
-  const offered = !now.solutionShown && needed && (now.par !== undefined || now.waiting === 'par');
+  // A hint is for the position on the board, as long as there is a move to make in it.
+  const hint = now.hint?.fen === node.fen ? now.hint : undefined;
+  const marks = hint && new Map<Key, string>(hint.whole ? [[hint.from, 'asked'], [hint.to, 'asked']] : [[hint.from, 'asked']]);
+  const offered = !ended && (now.par !== undefined || now.waiting === 'par');
 
   return (
     <Stage
@@ -307,6 +308,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
           pos={shown}
           orientation={winner}
           canMove={!busy && now.par !== undefined && !ended && !(now.trying && now.problem !== undefined)}
+          marks={marks}
           onPlay={move}
         />
       }
@@ -333,7 +335,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
         {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
         {/* Where the try itself ended in mate or a draw, its result has said so already. */}
         {exploring && now.par !== undefined && !(ended && outcome?.end === node.fen) && <p className="digits">{standing}</p>}
-        {slow && <p className="muted">{now.waiting === 'par' ? 'Asking the tablebase for the shortest mate…' : now.waiting === 'line' ? 'Asking the tablebase for the solution…' : 'The tablebase is choosing the defense…'}</p>}
+        {slow && <p className="muted">{now.waiting === 'par' ? 'Asking the tablebase for the shortest mate…' : now.waiting === 'hint' ? 'Asking the tablebase for a hint…' : 'The tablebase is choosing the defense…'}</p>}
         {now.problem !== undefined && (
           <div className="problem" role="alert">
             <p>{now.problem}</p>
@@ -357,8 +359,8 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
         )}
         {offered && (
           <div className="actions">
-            <button type="button" className="quiet" onClick={showSolution} disabled={busy || now.par === undefined}>
-              Show solution
+            <button type="button" className="quiet" onClick={giveHint} disabled={busy || now.par === undefined || hint?.whole === true}>
+              Hint
             </button>
           </div>
         )}
