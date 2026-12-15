@@ -71,8 +71,11 @@ function Misses({ training, tablebase }: { training: Training; tablebase: Tableb
   const [reading, setReading] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [drill, setDrill] = useState<Drill | ''>('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  /** The two days as chosen; until one is, it is the day that leaves nothing of the record out. */
+  const [chosenFrom, setFrom] = useState<string>();
+  const [chosenTo, setTo] = useState<string>();
+  /** The first month the store has a record for. */
+  const [firstMonth, setFirstMonth] = useState<string>();
   const [order, setOrder] = useState<MissOrder>(LATEST_FIRST);
   const [lines, setLines] = useState(LINES);
   const [running, setRunning] = useState<{ choice: Choice; key: number }>();
@@ -91,15 +94,24 @@ function Misses({ training, tablebase }: { training: Training; tablebase: Tableb
   // The months the store has a record for, back from the one the device's own record begins in.
   useEffect(() => {
     void training.store.recordMonths().then((all) => {
-      if (alive.current) setMonths(all.filter((month) => month <= recordFrom.slice(0, 7)).reverse());
+      if (!alive.current) return;
+      setFirstMonth(all[0]);
+      setMonths(all.filter((month) => month <= recordFrom.slice(0, 7)).reverse());
     });
   }, [training, recordFrom]);
+
+  // The days open on the whole record, from its first month to today: a date field cannot be emptied on a phone,
+  // so there the whole record is got back by setting the days, and these are the ones to set.
+  const today = training.today();
+  const wholeFrom = firstMonth !== undefined && `${firstMonth}-01` < recordFrom ? `${firstMonth}-01` : recordFrom;
+  const from = chosenFrom ?? wholeFrom;
+  const to = chosenTo ?? today;
 
   const all = useMemo(() => joinMisses(recent, older), [recent, older]);
   const shown = useMemo(() => sortMisses(filterMisses(all, { drill: drill === '' ? undefined : drill, from, to }), order), [all, drill, from, to, order]);
   const latestFirst = order.by === 'time' && order.descending;
   /** Whether the record goes further back than was read, within the days asked for. */
-  const more = months !== undefined && months.length > 0 && (from === '' || from < since);
+  const more = months !== undefined && months.length > 0 && from < since;
 
   const readOlder = async () => {
     const month = months?.[0];
@@ -182,7 +194,6 @@ function Misses({ training, tablebase }: { training: Training; tablebase: Tableb
     setLines(LINES);
   };
 
-  const today = training.today();
   const thisYear = today.slice(0, 4);
   const dateOf = (miss: Miss): string => new Date(miss.time).toLocaleDateString([], { day: 'numeric', month: 'short', ...(miss.day.startsWith(thisYear) ? {} : { year: 'numeric' }) });
   const timeOf = (miss: Miss): string => new Date(miss.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -193,7 +204,7 @@ function Misses({ training, tablebase }: { training: Training; tablebase: Tableb
     const count = miss.moves !== undefined && miss.par !== undefined && miss.moves > 0 ? `${miss.moves} moves, shortest mate ${miss.par}` : '';
     return [capital(miss.note), count].filter((part) => part !== '').join(' · ');
   };
-  const narrowed = drill !== '' || from !== '' || to !== '';
+  const narrowed = drill !== '' || from !== wholeFrom || to !== today;
 
   return (
     <div className="page" ref={page}>
@@ -218,11 +229,11 @@ function Misses({ training, tablebase }: { training: Training; tablebase: Tableb
           </label>
           <label className="option">
             <span>From</span>
-            <input type="date" value={from} max={to === '' ? today : to} onChange={(event) => narrow(setFrom)(event.target.value)} />
+            <input type="date" value={from} min={wholeFrom} max={to} onChange={(event) => narrow(setFrom)(event.target.value || undefined)} />
           </label>
           <label className="option">
             <span>To</span>
-            <input type="date" value={to} min={from} max={today} onChange={(event) => narrow(setTo)(event.target.value)} />
+            <input type="date" value={to} min={from} max={today} onChange={(event) => narrow(setTo)(event.target.value || undefined)} />
           </label>
         </div>
 
