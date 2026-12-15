@@ -163,27 +163,26 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
       )}
 
       <section className="panel">
-        <h2>
-          Session {view.number} · {view.type === 'consolidation' ? 'consolidation' : 'standard'}
-        </h2>
-        {/* Where the day's session stands, in the same words every day. What follows them is only what the
-            table below does not show: a session that does not count, another device. The active time is on Progress. */}
+        {/* Where the day's session stands is a tag beside its number, in the same words every day. */}
+        <div className="session-head">
+          <h2>
+            Session {view.number} · {view.type === 'consolidation' ? 'consolidation' : 'standard'}
+          </h2>
+          <span className={`chip${finished ? ' chip-ok' : view.started ? ' chip-busy' : ''}`}>{finished ? 'Complete' : view.started ? 'In progress' : 'Pending'}</span>
+        </div>
+        {/* Text is added only for what the table below does not show: a session that does not count, another device. */}
         {finished ? (
-          <p>
-            Completed
-            {!counted && `. It does not count, since it stayed under ${routine.session.counts_after_minutes} active minutes: the next session has the same number.`}
-          </p>
+          !counted && <p>It does not count, since it stayed under {routine.session.counts_after_minutes} active minutes: the next session has the same number.</p>
         ) : view.started ? (
-          <p>
-            In progress
-            {held.by === 'other' &&
-              (held.open
-                ? `. Open in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} since ${timeOf(held.line.started)}, with no pause. Continuing here takes it over: that device stops at its next step.`
-                : `. Paused in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} at ${timeOf(held.line.ended)}.`)}
-          </p>
+          held.by === 'other' && (
+            <p>
+              {held.open
+                ? `Open in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} since ${timeOf(held.line.started)}, with no pause. Continuing here takes it over: that device stops at its next step.`
+                : `Paused in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} at ${timeOf(held.line.ended)}.`}
+            </p>
+          )
         ) : (
           <>
-            <p>Not started yet</p>
             {view.type === 'consolidation' && <p className="muted">No new pattern or ending material today: reviews, the mixed test, and a look back at the cycle.</p>}
             <div className="choices" role="radiogroup" aria-label="Day length in minutes">
               {routine.session.lengths.map((minutes) => (

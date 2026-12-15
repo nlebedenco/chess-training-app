@@ -1631,3 +1631,16 @@ button.tiny {
   font-size: 0.7rem;
   opacity: 0.6;
 }
+
+/* The session's number with the tag of where it stands at the end of its line. */
+.session-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.session-head h2 {
+  margin: 0;
+}
