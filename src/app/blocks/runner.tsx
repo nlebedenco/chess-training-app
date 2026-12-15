@@ -125,7 +125,7 @@ export function BlockHead({ title, clock, count, time, bare = false, back, contr
 /** What a block shows while it has no item on screen. */
 export function BlockWait({ head, children }: { head?: ReactNode; children: ReactNode }) {
   return (
-    <div className="page">
+    <div className="page drill-page">
       {head}
       <section className="panel">{children}</section>
     </div>

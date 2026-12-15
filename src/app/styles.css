@@ -843,6 +843,26 @@ input[type='checkbox'] {
   background: var(--board-dark);
 }
 
+/* On a phone the parts of a drill stand on the screen itself, not in panels: the edges and the padding of
+   a panel cost width and height that the board and the keys need. */
+@media not ((min-width: 900px) and (orientation: landscape)) {
+  .stage .panel,
+  .drill-page .panel {
+    background: none;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  /* The keys of Name square reach nearly from edge to edge, so that each is as wide as a finger needs. */
+  .stage .keys {
+    margin-inline: -6px;
+  }
+
+  .stage .keys .answers.eight {
+    gap: 4px;
+  }
+}
+
 kbd {
   font: inherit;
   font-size: 0.75em;
