@@ -1,6 +1,9 @@
 // The running session: the day's blocks one after the other, each sitting
 // written to the session file when it starts and when it ends, with the
 // session clock, pause, the break, and the hand-over to another device.
+//
+// A repeat of the day's session runs here too, on a training that records
+// nothing: the screens say so, and that is all the difference there is.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -68,7 +71,7 @@ export interface SessionProps {
 }
 
 export function Session({ training, tablebase, view, claim, onLeave }: SessionProps) {
-  const { store } = training;
+  const { store, unrecorded } = training;
   const { state: storeState } = useStore();
   const config = training.config!;
   const { routine } = config;
@@ -236,7 +239,8 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     if (!running) return;
     const save = () => {
       const now = live.current;
-      if (!now || now.closed) return;
+      // A repeat is not in the record, so there is no sitting of it to close after a killed app.
+      if (!now || now.closed || unrecorded) return;
       saveSitting({ day: now.line.day, block: now.block, started: now.line.started, activeSeconds: now.clock.usedSeconds() - now.usedBefore, at: new Date().toISOString() });
     };
     save();
@@ -264,8 +268,8 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
 
   const daySeconds = sitting && !sitting.closed ? sitting.clock.usedSeconds() - sitting.usedBefore : 0;
   const day = useMemo(
-    () => ({ view, ...(sitting && !sitting.closed ? { running: { block: sitting.block, seconds: daySeconds } } : {}) }),
-    [view, sitting, Math.floor(daySeconds / 10)],
+    () => ({ view, training, ...(sitting && !sitting.closed ? { running: { block: sitting.block, seconds: daySeconds } } : {}) }),
+    [view, training, sitting, Math.floor(daySeconds / 10)],
   );
 
   if (stage === 'claiming') {
@@ -285,6 +289,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   if (stage === 'block' && sitting) {
     const controls = (
       <>
+        {unrecorded && <span className="chip">Repeat</span>}
         <span className="digits session-clock" title="Session clock: active time today">
           {clockText(view.activeSeconds + daySeconds)}
         </span>
@@ -333,7 +338,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
       <DayContext.Provider value={day}>
         {sitting.paused && (
           <p className="banner" role="status">
-            Paused. {storeState?.waiting ? `${storeState.waiting} ${storeState.waiting === 1 ? 'change is' : 'changes are'} still on its way to the data store.` : 'Everything is in the data store: the session can go on here or on another device.'}
+            Paused. {unrecorded ? 'Nothing of this repeat is recorded.' : storeState?.waiting ? `${storeState.waiting} ${storeState.waiting === 1 ? 'change is' : 'changes are'} still on its way to the data store.` : 'Everything is in the data store: the session can go on here or on another device.'}
           </p>
         )}
         {block}
@@ -354,7 +359,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
           Session {view.number}
           {view.type === 'consolidation' ? ' · consolidation' : ''}
         </h1>
-        <span className="digits muted">{clockText(view.activeSeconds)} active</span>
+        {unrecorded ? <span className="chip">Repeat · not recorded</span> : <span className="digits muted">{clockText(view.activeSeconds)} active</span>}
       </header>
       {last && (
         <section className="panel">

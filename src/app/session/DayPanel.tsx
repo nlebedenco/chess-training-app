@@ -3,12 +3,14 @@
 
 import { createContext, useContext } from 'react';
 import type { SessionView } from '../../core/session/session.ts';
+import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
-import { useTraining } from '../TrainingContext.tsx';
 import { visionRows } from './visionRows.ts';
 
 export interface DayNow {
   view: SessionView;
+  /** The training the session runs on: the device's own, or the one of a repeat. */
+  training: Training;
   /** The block in progress and the seconds of its open sitting, which the record does not have yet. */
   running?: { block: string; seconds: number };
 }
@@ -19,9 +21,8 @@ const minutes = (seconds: number): string => String(Math.floor(seconds / 60));
 
 export function DayPanel() {
   const day = useContext(DayContext);
-  const { training } = useTraining();
   if (!day) return null;
-  const { view, running } = day;
+  const { view, running, training } = day;
   return (
     <section className="panel day-panel" aria-label="Today's blocks">
       <h2>
@@ -32,7 +33,7 @@ export function DayPanel() {
         {view.blocks.flatMap((block) => {
           const here = running?.block === block.block;
           // Vision is listed as its drills, each with the minutes it gets today.
-          if (block.block === 'vision' && training) {
+          if (block.block === 'vision') {
             return visionRows(training, view).map((row) => (
               <li key={`vision ${row.drill}`} className={row.over ? 'over' : here && row.next ? 'here' : undefined}>
                 <span>{row.name}</span>

@@ -466,6 +466,89 @@ describe('training against a data store', () => {
     expect(await recordedPosition(training, { item: 'gone', set: mate!.set, form: '' })).toBeUndefined();
   });
 
+  it('still has every scheduled position after the sync that pushed their first checkpoint', async () => {
+    const { store, training } = await open();
+    const queue = await matesQueue(training, { max: 30 });
+    await training.attempt(right(queue[0]!, 'mates1', { result: 'wrong', grade: 'again' }), 'no. 1 wrong');
+    await store.push();
+    // The checkpoint makes a schedule file the store did not have. One sync pulls, then pushes it.
+    await training.checkpoint('Session ended');
+    await store.sync();
+    expect(store.state.waiting).toBe(0);
+    await training.load();
+    expect(training.state.items.has(queue[0]!.id)).toBe(true);
+    expect((await matesQueue(training, { max: 30 })).map((item) => item.position.number)).toEqual([2, 3, 4, 5, 6]);
+  });
+
+  it('repeats the day from where it began, and records nothing of the repeat', async () => {
+    const numbers = async (training: Training) => (await matesQueue(training, { max: 30 })).map((item) => [item.kind, item.position.number]);
+    // The day before: two mates, one of them missed.
+    const first = await open();
+    const queue = await matesQueue(first.training, { max: 30 });
+    await first.training.attempt(right(queue[0]!, 'mates1'), 'no. 1 right');
+    await first.training.attempt(right(queue[1]!, 'mates1', { result: 'wrong', grade: 'again' }), 'no. 2 wrong');
+    await first.store.push();
+
+    // Today: the review and two new ones, and the checkpoint at the end of the session.
+    const today = addDays(DAY, 1);
+    const { provider, store, training } = await open(first.provider, today, first.device);
+    const morning = await numbers(training);
+    expect(morning.slice(0, 3)).toEqual([['review', 2], ['new', 3], ['new', 4]]);
+    for (const item of (await matesQueue(training, { max: 30 })).slice(0, 3)) await training.attempt(right(item, 'mates1'), 'answered');
+    await training.checkpoint('Session ended');
+    await store.push();
+    expect(await numbers(training)).toEqual([['new', 5], ['new', 6]]);
+
+    const commits = provider.commits.length;
+    const stored = new Map(provider.files);
+    const repeat = new Training({ store, label: 'PC', now: training.now, random: seeded(5), unrecorded: true });
+    await repeat.load();
+    // The day stands as it began: the same positions in the same order, and the same session number.
+    expect(await numbers(repeat)).toEqual(morning);
+    expect(repeat.attempts.map((line) => line.day)).toEqual([DAY, DAY]);
+    expect(repeat.sessionsOf(today)).toEqual([]);
+
+    // What is answered in the repeat moves the repeat on, and goes nowhere else.
+    const again = await matesQueue(repeat, { max: 30 });
+    await repeat.attempt(right(again[0]!, 'mates1'), 'answered in the repeat');
+    await repeat.visionAnswers([{ time: repeat.now().toISOString(), drill: 'find', level: '1', run: 'r', side: 'white', item: 'e4', answer: 'e4', result: 'right', ms: '900' } as never], 'a run of the repeat');
+    await repeat.checkpoint('never written');
+    await store.push();
+    expect(await numbers(repeat)).toEqual(morning.slice(1));
+    expect(repeat.vision).toHaveLength(1);
+    expect(store.state.waiting).toBe(0);
+    expect(provider.commits.length).toBe(commits);
+    expect(new Map(provider.files)).toEqual(stored);
+    await expect(repeat.rebuild()).rejects.toThrow();
+
+    // The training itself knows nothing of it.
+    await training.load();
+    expect(training.attempts.filter((line) => line.day === today)).toHaveLength(3);
+    expect(await numbers(training)).toEqual([['new', 5], ['new', 6]]);
+  });
+
+  it('fetches the days from before those the device keeps for a repeat, and says so when it cannot', async () => {
+    const [mate] = await matesQueue((await open()).training, { max: 30 });
+    const old = addDays(DAY, -90);
+    const line = formatLine(ATTEMPT_COLUMNS, attempt({ day: old, item: mate!.id, result: 'wrong', grade: 'again' }));
+    const withOld = () => new MemoryProvider({ ...files, [attemptsPath(old)]: `${ATTEMPT_COLUMNS.join(',')}\n${line}\n` });
+
+    const { store, training } = await open(withOld());
+    // The device keeps the last weeks, so the training does not have that day.
+    expect(await store.read(attemptsPath(old))).toBeUndefined();
+    expect(training.state.items.has(mate!.id)).toBe(false);
+    const repeat = new Training({ store, label: 'PC', now: training.now, unrecorded: true });
+    await repeat.load();
+    expect(await store.read(attemptsPath(old))).toBeDefined();
+    expect(repeat.state.items.get(mate!.id)?.result).toBe('wrong');
+    // The lists hold the last weeks only, as they do in training.
+    expect(repeat.attempts).toEqual([]);
+
+    const away = await open(withOld());
+    away.provider.offline = true;
+    await expect(new Training({ store: away.store, label: 'PC', now: away.training.now, unrecorded: true }).load()).rejects.toThrow(/whole record/);
+  });
+
   it('records the answers of a Vision run in the day file of the Vision record', async () => {
     const { provider, store, training } = await open();
     const answers = ['e4', 'f6', 'a1'].map((asked, index) => ({

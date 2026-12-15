@@ -1643,3 +1643,8 @@ button.tiny {
 .session-head h2 {
   margin: 0;
 }
+
+/* The tag of a repeat among a drill's controls keeps its own height beside the buttons. */
+.block-controls .chip {
+  align-self: center;
+}

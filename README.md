@@ -17,6 +17,7 @@ Stages 1 to 6 of the plan, which is all of release 1:
 - the session: the day planned from the block limits for any day length, block clocks, pause and resuming on another device, the limits table in Settings, the recall and backlog guards, consolidation sessions with the mixed test and the cycle review, and the checkpoint under `state/` with Rebuild;
 - the later levels: Vision levels 2 to 4 (Lines, Reach, Hidden knight routes) with checks of passed drills and the retirement of the Knight routes block; tactics themes with Learn, Mix and Maintain, probes, fading, and puzzle ratings by the Glicko-2 method; Calculation at mate in 3, and win-material blocks judged by the Stockfish engine, which runs in the browser;
 - Progress: a card per line of the routine's “What to watch” table, among them training time per session and cycle, recall on reviews, positions mastered by collection, the Calculation split, the endings' grades, a board-shaped heat map per square drill, the review load of the coming days, and the guards;
+- Repeat: a completed session run once more for trying the app, with the morning's positions and nothing recorded;
 - Practice: a tile per drill and per level or ending already opened, for a time or a number of positions, drawing only on positions the routine has shown, and recording nothing;
 - Log: the misses of the position drills in one list, narrowed by drill and by days and put in any column's order, each opening its position in Practice;
 - an installable app that works offline and updates itself at its next start.

@@ -4,6 +4,9 @@
 // The state is not replayed from the first line at every start. It is read
 // from the checkpoint in state/, and only the lines written after the
 // checkpoint are applied on top.
+//
+// A repeat of the day's session is a training of its own that is not recorded:
+// it stands where the day began, and what is answered in it goes nowhere.
 
 import type { Config } from '../config/schema.ts';
 import { rowsByName } from '../record/csv.ts';
@@ -38,7 +41,7 @@ import {
   statusText,
 } from '../state/checkpoint.ts';
 import type { HistoryLine } from '../state/checkpoint.ts';
-import { checkpointFiles, recordLines } from '../state/rebuild.ts';
+import { checkpointFiles, rebuild, recordLines } from '../state/rebuild.ts';
 import { applyAttempt, applySession, applyVision, replay, stateOn } from '../state/apply.ts';
 import { emptyState, rulesOf } from '../state/state.ts';
 import type { Rules, TrainingState } from '../state/state.ts';
@@ -56,6 +59,11 @@ export interface TrainingOptions {
   random?: () => number;
   /** How many days of the record the device holds. */
   recordDays?: number;
+  /**
+   * For a repeat of the day's session: the state is the one the day began with, and nothing is written, to the
+   * device or to the store. What is answered lives in this object only.
+   */
+  unrecorded?: boolean;
 }
 
 const byTime = <T extends { time: string }>(lines: T[]): T[] => lines.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
@@ -66,6 +74,8 @@ export class Training {
   readonly label: string;
   readonly now: () => Date;
   readonly random: () => number;
+  /** Whether this is a repeat of the day's session, of which nothing is recorded. */
+  readonly unrecorded: boolean;
   state: TrainingState = emptyState();
   /** The record lines of the last weeks, each list in time order. */
   attempts: AttemptLine[] = [];
@@ -100,6 +110,7 @@ export class Training {
     this.now = options.now ?? (() => new Date());
     this.random = options.random ?? Math.random;
     this.recordDays = options.recordDays ?? 30;
+    this.unrecorded = options.unrecorded ?? false;
   }
 
   get config(): Config | undefined {
@@ -145,6 +156,7 @@ export class Training {
   private async read(): Promise<void> {
     const rules = this.currentRules();
     if (!rules) return;
+    if (this.unrecorded) return this.readBeforeToday();
     const today = this.today();
 
     const statusFile = await this.store.read(STATUS_PATH);
@@ -206,6 +218,52 @@ export class Training {
     this.changed();
   }
 
+  /**
+   * For a repeat: the state as the day began, which is the whole record without today's lines, replayed.
+   * The checkpoint cannot give it, since it already holds today. Days from before those the device keeps
+   * are fetched once for it, which needs a connection; the device keeps them from then on.
+   */
+  private async readBeforeToday(): Promise<void> {
+    const config = this.config!;
+    const today = this.today();
+    const gather = async (): Promise<{ texts: [string, string][]; complete: boolean }> => {
+      const texts: [string, string][] = [];
+      let complete = true;
+      for (const path of await this.store.files('log')) {
+        if (!recordFile(path)) continue;
+        const text = await this.store.read(path);
+        if (text === undefined) complete = false;
+        else texts.push([path, text]);
+      }
+      const months = new Set(texts.map(([path]) => recordFile(path)!.month));
+      if ((await this.store.recordMonths()).some((month) => !months.has(month))) complete = false;
+      return { texts, complete };
+    };
+    let record = await gather();
+    if (!record.complete) {
+      await this.store.sync('none', { wholeRecord: true });
+      record = await gather();
+      if (!record.complete) throw new Error('A repeat needs the whole record, and its older days could not be fetched: the data store could not be reached.');
+    }
+
+    const all = recordLines(record.texts);
+    const before = { attempts: all.attempts.filter((line) => line.day < today), vision: all.vision.filter((line) => line.day < today), sessions: all.sessions.filter((line) => line.day < today) };
+    const { state, history } = rebuild(before, config);
+    // The lists hold the last weeks, as they do when the record is read for training.
+    const from = addDays(today, -this.recordDays);
+    this.recordFrom = from;
+    this.attempts = byTime(before.attempts.filter((line) => line.day >= from));
+    this.vision = byTime(before.vision.filter((line) => line.day >= from));
+    this.sessions = byStart(before.sessions.filter((line) => line.day.slice(0, 7) >= from.slice(0, 7)));
+    this.state = state;
+    this.written = history;
+    this.dirty.clear();
+    this.uncovered = false;
+    this.needsRebuild = false;
+    this.loaded = true;
+    this.changed();
+  }
+
   /** Records an attempt on a position: on the device at once, in the store with the push that follows. */
   attempt(fields: AttemptFields, message: string): Promise<AttemptLine> {
     return this.inTurn(() => this.writeAttempt(fields, message));
@@ -217,7 +275,7 @@ export class Training {
     const time = fields.time ?? this.now().toISOString();
     const day = this.today();
     const line: AttemptLine = { ...fields, time, day, device: this.label };
-    await this.store.addLine(attemptsPath(day), formatLine(ATTEMPT_COLUMNS, line), `${day} ${message}`);
+    if (!this.unrecorded) await this.store.addLine(attemptsPath(day), formatLine(ATTEMPT_COLUMNS, line), `${day} ${message}`);
     this.attempts.push(line);
     // A position that was moved to another file leaves its old schedule file.
     const before = this.state.items.get(line.item)?.set;
@@ -226,7 +284,7 @@ export class Training {
     this.uncovered = true;
     applyAttempt(this.state, line, rules);
     this.changed();
-    void this.store.push();
+    if (!this.unrecorded) void this.store.push();
     return line;
   }
 
@@ -241,13 +299,13 @@ export class Training {
     const day = this.today();
     for (const fields of answers) {
       const line: VisionLine = { ...fields, day, device: this.label };
-      await this.store.addLine(visionPath(day), formatLine(VISION_COLUMNS, line), `${day} ${message}`);
+      if (!this.unrecorded) await this.store.addLine(visionPath(day), formatLine(VISION_COLUMNS, line), `${day} ${message}`);
       this.vision.push(line);
       applyVision(this.state, line, rules);
     }
     if (answers.length > 0) this.uncovered = true;
     this.changed();
-    void this.store.push();
+    if (!this.unrecorded) void this.store.push();
   }
 
   /**
@@ -268,7 +326,7 @@ export class Training {
   private async writeSession(line: SessionLine, message: string): Promise<void> {
     const rules = this.currentRules();
     if (!rules) throw new Error('the config is not loaded');
-    await this.store.addLine(sessionsPath(line.day), formatLine(SESSION_COLUMNS, line), `${line.day} ${message}`);
+    if (!this.unrecorded) await this.store.addLine(sessionsPath(line.day), formatLine(SESSION_COLUMNS, line), `${line.day} ${message}`);
     const same = (other: SessionLine) =>
       other.day === line.day && other.session === line.session && other.block === line.block && other.started === line.started && other.device === line.device;
     const at = this.sessions.findIndex(same);
@@ -309,7 +367,7 @@ export class Training {
   /** Writes the checkpoint if anything was recorded since the last one. */
   checkpoint(message: string): Promise<void> {
     return this.inTurn(async () => {
-      if (!this.uncovered || !this.currentRules()) return;
+      if (this.unrecorded || !this.uncovered || !this.currentRules()) return;
       const history = this.history();
       const bySet = itemsBySet(this.state);
       const day = this.today();
@@ -329,6 +387,7 @@ export class Training {
    * of every day are fetched first, so it needs a connection.
    */
   async rebuild(): Promise<void> {
+    if (this.unrecorded) throw new Error('a repeat writes no checkpoint');
     await this.store.sync('none', { wholeRecord: true });
     if (this.store.state.problem) throw new Error(this.store.state.problemText ?? 'the data store could not be reached');
     await this.inTurn(async () => {

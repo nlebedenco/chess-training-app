@@ -2,7 +2,7 @@
 // lengths, and starts or continues the session; while it runs, the session
 // has the screen.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { planOptions, runsOn } from '../../core/drills/vision.ts';
 import { guardsOn } from '../../core/session/guards.ts';
 import type { Guards } from '../../core/session/guards.ts';
@@ -10,7 +10,7 @@ import { closeLine, holding, openLines, sessionView } from '../../core/session/s
 import type { SessionView } from '../../core/session/session.ts';
 import { dueItems } from '../../core/state/state.ts';
 import type { Drill } from '../../core/state/state.ts';
-import type { Training } from '../../core/training/training.ts';
+import { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { useTick } from '../drills/shared.tsx';
 import { CycleReview } from '../session/CycleReview.tsx';
@@ -62,6 +62,8 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   const { routine } = config;
   const [length, setLength] = useState(routine.session.standard_length);
   const [running, setRunning] = useState<{ claim: boolean }>();
+  /** A repeat of today's completed session: a training of its own, of which nothing is recorded. */
+  const [repeat, setRepeat] = useState<Training>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   // The day changes at midnight on the device's clock, whether or not anything else happens.
@@ -102,6 +104,20 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
     if (any) void training.store.push();
   }, [running, revision, today, training]);
 
+  if (repeat) {
+    return (
+      <Repeat
+        training={repeat}
+        tablebase={tablebase}
+        length={view.length}
+        onLeave={(note) => {
+          setRepeat(undefined);
+          setMessage(note);
+        }}
+      />
+    );
+  }
+
   if (running) {
     return (
       <Session
@@ -134,6 +150,21 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
         }
       }
       setRunning({ claim });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Starts today's session over as it stood this morning, for trying the app: see `Repeat`. */
+  const beginRepeat = async () => {
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const again = new Training({ store: training.store, label: training.label, unrecorded: true });
+      await again.load();
+      setRepeat(again);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'The repeat could not be started.');
     } finally {
       setBusy(false);
     }
@@ -244,6 +275,16 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
             </button>
           </div>
         )}
+        {finished && (
+          <>
+            <div className="actions">
+              <button type="button" className="quiet" onClick={() => void beginRepeat()} disabled={busy || training.needsRebuild}>
+                Repeat
+              </button>
+            </div>
+            <p className="muted small">A repeat is not recorded and does not count toward progress.</p>
+          </>
+        )}
       </section>
 
       {view.type === 'consolidation' && finished && <CycleReview training={training} day={today} />}
@@ -251,6 +292,33 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
       <p className="app-version muted digits">Version {__APP_VERSION__}</p>
     </div>
   );
+}
+
+/**
+ * Today's session once more, from its first block and with the positions it had this morning. It runs on a
+ * training that stands where the day began and writes nothing, so progress is as if it never happened.
+ * Leaving it, by any way, drops it.
+ */
+function Repeat({ training, tablebase, length, onLeave }: { training: Training; tablebase: ReturnType<typeof useTraining>['tablebase']; length: number; onLeave: (note?: string) => void }) {
+  useSyncExternalStore(
+    (listener) => training.subscribe(listener),
+    () => training.revision,
+  );
+  useTick(20_000);
+  const config = training.config!;
+  const day = useRef(training.today()).current;
+  const { revision } = training;
+  const view: SessionView = useMemo(
+    () => sessionView(config, day, training.sessionsOf(day), { ...training.sessionOn(day), length }, planOptions(training.standing, config, day, runsOn(training.vision, day))),
+    [config, day, length, revision, training],
+  );
+  // The repeat is of one day's session: it does not go on into the next day.
+  const midnight = training.today() !== day;
+  useEffect(() => {
+    if (midnight) onLeave('Midnight ended the repeat.');
+  }, [midnight]);
+  if (midnight) return null;
+  return <Session training={training} tablebase={tablebase} view={view} claim={false} onLeave={(why) => onLeave(why.finished ? 'The repeat is over. Nothing of it was recorded.' : why.message)} />;
 }
 
 function Head() {
