@@ -1648,3 +1648,12 @@ button.tiny {
 .block-controls .chip {
   align-self: center;
 }
+
+/* Repeat stands at the right, away from where Start was: it is not the day's training. */
+.repeat .actions {
+  justify-content: flex-end;
+}
+
+.repeat p {
+  text-align: right;
+}

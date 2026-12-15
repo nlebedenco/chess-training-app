@@ -276,14 +276,14 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
           </div>
         )}
         {finished && (
-          <>
+          <div className="repeat">
             <div className="actions">
               <button type="button" className="quiet" onClick={() => void beginRepeat()} disabled={busy || training.needsRebuild}>
                 Repeat
               </button>
             </div>
             <p className="muted small">A repeat is not recorded and does not count toward progress.</p>
-          </>
+          </div>
         )}
       </section>
 
