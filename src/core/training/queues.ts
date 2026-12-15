@@ -7,7 +7,7 @@ import { firstMoveChecks } from '../sets/solution.ts';
 import type { StoredPosition } from '../sets/readSet.ts';
 import { blocksSinceMaterial, calcLevelIndex, materialDue, ratingsOf, tacticsOf } from '../state/levels.ts';
 import type { CalcLevel, ThemeState } from '../state/levels.ts';
-import { dueItems, endingOfSet, newCalc, share, themeOfSet } from '../state/state.ts';
+import { dueItems, endingOfSet, isRandomEnding, newCalc, share, themeOfSet } from '../state/state.ts';
 import type { Drill, ItemState, TrainingState } from '../state/state.ts';
 import type { StoredSet } from '../store/dataStore.ts';
 import { inForm, pickForm, transformFen } from '../drills/forms.ts';
@@ -334,9 +334,10 @@ export class CalcNew {
 // Endings
 
 export interface EndingItem {
-  /** The position's Id; for a fresh extra, its FEN. */
+  /** The position's Id; for a random position, fresh or returning, its FEN. */
   id: string;
   set: string;
+  /** `extra` is a fresh random position; one that returns after it was failed is a `review`. */
   kind: 'new' | 'review' | 'extra';
   form: Form;
   /** The position in the form it is shown in. */
@@ -389,21 +390,35 @@ export interface EndingPlan {
 
 /**
  * Endings: reviews due, then the current ending: its positions not yet played
- * in order, then those not yet Good, worst first, then the fresh extras.
+ * in order, then those not yet Good, worst first, then the extras. An extra is
+ * a random position: first those that were failed and are due again, the one
+ * longest due first and of whichever ending, then fresh ones. There are as
+ * many extras a day as the config says, the returning ones included.
  */
 export async function endingQueue(training: Training, options: { reviewsOnly?: boolean } = {}): Promise<EndingPlan> {
   const routine = training.config!.routine;
+  const today = training.today();
   const reviews = await dueQueue(training, 'endings');
   const items: EndingItem[] = reviews.flatMap((item) =>
     item.position.fen === undefined ? [] : [{ id: item.id, set: item.set, kind: 'review' as const, form: item.form, fen: item.position.fen, number: item.position.number }],
   );
-  if (options.reviewsOnly) return { items, extras: 0 };
+  // The day's extras: those already played today, fresh or returning, are not offered again.
+  const played = training.attempts.filter((line) => line.day === today && line.block === 'endings' && isRandomEnding(line.item)).length;
+  const slots = Math.max(0, routine.endings.extras.count - played);
+  const returning: EndingItem[] = dueItems(training.state, 'endings', today)
+    .filter(([id]) => isRandomEnding(id))
+    .slice(0, slots)
+    .map(([id, item]) => {
+      const form = pickForm(id, training.random);
+      return { id, set: item.set, kind: 'review', form, fen: transformFen(id, form) };
+    });
+  // Returning extras are reviews: they are played also where nothing new is, and whatever the current ending is.
+  if (options.reviewsOnly) return { items: [...items, ...returning], extras: 0 };
 
   const current = (await endingsProgress(training)).find((ending) => !ending.passed);
   // An ending without a set file cannot be continued: the routine waits there until its positions are added.
-  if (!current?.set) return { items, extras: 0 };
+  if (!current?.set) return { items: [...items, ...returning], extras: 0 };
   const queued = new Set(items.map((item) => item.id));
-  const today = training.today();
   for (const position of current.positions) {
     if (position.grade === undefined && !queued.has(position.id)) {
       items.push({ id: position.id, set: current.set, kind: 'new', form: '', fen: position.fen, number: position.number });
@@ -418,7 +433,8 @@ export async function endingQueue(training: Training, options: { reviewsOnly?: b
     const form = pickForm(position.fen, training.random);
     items.push({ id: position.id, set: current.set, kind: 'review', form, fen: transformFen(position.fen, form), number: position.number });
   }
-  return { items, current, extras: current.positions.length > 0 ? routine.endings.extras.count : 0 };
+  items.push(...returning);
+  return { items, current, extras: current.positions.length > 0 ? slots - returning.length : 0 };
 }
 
 

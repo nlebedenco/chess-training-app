@@ -63,7 +63,10 @@ export function stateOn(state: TrainingState, today: string, rules: Rules): Trai
   return view;
 }
 
-/** `retry` is the ungraded second try, `extra` a fresh ending position, `practice` never reaches the record. */
+/**
+ * `retry` is the ungraded second try, and `practice` never reaches the record. `extra` is a random ending
+ * position on its first showing: it is graded only when it is failed, see below.
+ */
 const GRADED_KINDS = new Set(['new', 'review', 'test', 'probe']);
 
 export function applyAttempt(state: TrainingState, line: AttemptLine, rules: Rules): void {
@@ -71,7 +74,10 @@ export function applyAttempt(state: TrainingState, line: AttemptLine, rules: Rul
   turnDay(state, line.day, rules);
   noteDayOfAttempt(state, line);
   const drill = drillOfSet(line.set);
-  if (!drill || !GRADED_KINDS.has(line.kind) || line.result === 'skipped') return;
+  // A random ending position that is solved never comes back; a failed one goes on the schedule, and from
+  // then on it is reviewed like any other position.
+  const failedExtra = line.kind === 'extra' && drill === 'endings' && line.grade === 'again';
+  if (!drill || (!GRADED_KINDS.has(line.kind) && !failedExtra) || line.result === 'skipped') return;
 
   const known = state.items.get(line.item);
   // A position is graded once a day: a second line, from another device that held the session too, counts like a retry.
@@ -104,16 +110,27 @@ export function applyAttempt(state: TrainingState, line: AttemptLine, rules: Rul
   item.streak = inTime ? item.streak + 1 : 0;
 
   const theme = themeOfSet(line.set);
-  // A puzzle solved first try within its target is retired; a missed or slow one goes on the schedule.
-  if (theme !== undefined && inTime && (known === undefined || known.retired === true)) {
+  const leave = () => {
     item.retired = true;
     delete item.due;
     delete item.card;
+  };
+  // A puzzle solved first try within its target is never scheduled. A position that is off the schedule
+  // and right within its target again, in the mixed test, stays off.
+  if (inTime && (known?.retired === true || (theme !== undefined && known === undefined))) {
+    leave();
   } else {
+    // A missed or slow one goes on the schedule, or back on it.
     delete item.retired;
     const next = rules.scheduler.next(item.card, grade, line.time, line.day);
-    item.card = next.card;
-    item.due = next.due;
+    const { due_in_days, last_right } = rules.routine.scheduler.mastered;
+    // Mastered: the latest attempts were all right within the target, and the next review would be far
+    // enough away. The position leaves the schedule, so that the schedule cannot grow without end.
+    if (item.streak >= last_right && next.card.scheduled >= due_in_days) leave();
+    else {
+      item.card = next.card;
+      item.due = next.due;
+    }
   }
 
   if (line.kind === 'new' && drill === 'mates1') {

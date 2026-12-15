@@ -50,10 +50,10 @@ export interface ItemState {
   /** The result and grade of the latest graded attempt. */
   result: string;
   grade: string;
-  /** The day of the next review. Absent when it has none: a retired puzzle, a calculated position. */
+  /** The day of the next review. Absent when it has none: a position off the schedule, a calculated position. */
   due?: string;
   card?: Card;
-  /** A tactics puzzle solved first try within its target: it is not scheduled. */
+  /** Off the schedule: a tactics puzzle solved first try within its target, or a position that was mastered. */
   retired?: boolean;
   /** A Calculation position that was calculated: it is finished. */
   done?: boolean;
@@ -308,11 +308,20 @@ export function askedStep(state: TrainingState, key: string, routine: Routine): 
 
 // Reading the state
 
-/** Mastered: the next review is far enough away and the latest attempts were all right within the target. */
+/**
+ * Mastered: the latest attempts were all right within the target, and the next review is far enough away.
+ * A position leaves the schedule when an attempt makes it mastered (see `applyAttempt`), and it stays
+ * mastered from then on, until it is missed or slow in the mixed test. The review date is still looked at
+ * for a position that was scheduled before that rule.
+ */
 export function isMastered(item: ItemState, today: string, routine: Routine): boolean {
   const { due_in_days, last_right } = routine.scheduler.mastered;
-  return item.due !== undefined && item.due >= addDays(today, due_in_days) && item.streak >= last_right;
+  if (item.streak < last_right) return false;
+  return item.retired === true || (item.due !== undefined && item.due >= addDays(today, due_in_days));
 }
+
+/** Whether a scheduled ending position is a random one: it is known by its FEN, a position of a set file by its Id. */
+export const isRandomEnding = (id: string): boolean => id.includes('/');
 
 /** The scheduled positions of a drill that are due on `today`, the one longest due first. */
 export function dueItems(state: TrainingState, drill: Drill, today: string): [id: string, item: ItemState][] {

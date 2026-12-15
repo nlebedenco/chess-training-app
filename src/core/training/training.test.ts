@@ -4,7 +4,9 @@ import { ATTEMPT_COLUMNS, addDays, attemptsPath, formatLine, mergeRecord, vision
 import type { AttemptLine, SessionLine, VisionLine } from '../record/files.ts';
 import { makeScheduler } from '../schedule/scheduler.ts';
 import { replay } from '../state/apply.ts';
+import { itemsBySet, readSchedule, scheduleText } from '../state/checkpoint.ts';
 import { daysPassed, hasPassed, isMastered, rulesOf } from '../state/state.ts';
+import type { ItemState } from '../state/state.ts';
 import { DataStore } from '../store/dataStore.ts';
 import { MemoryDevice } from '../store/device.ts';
 import { MemoryProvider } from '../store/memoryProvider.ts';
@@ -130,18 +132,68 @@ describe('the state that follows from the record', () => {
     expect(matesNewPerDay(run([...all(16, true), ...all(4, false)]), config.routine)).toBe(15);
   });
 
-  it('counts a position as mastered once its reviews are far apart and its last answers were right in time', () => {
+  it('takes a position off the schedule once it is mastered, and puts it back when it is missed or slow', () => {
     const lines: AttemptLine[] = [];
+    const on = (day: string, part: Partial<AttemptLine> = {}) => {
+      lines.push(attempt({ day, time: `${day}T18:00:00.000Z`, kind: lines.length === 0 ? 'new' : 'review', ...part }));
+      return state(lines).items.get('a')!;
+    };
     let day = DAY;
-    for (let index = 0; index < 6; index++) {
-      lines.push(attempt({ day, time: `${day}T18:00:00.000Z`, kind: index === 0 ? 'new' : 'review' }));
-      const item = state(lines).items.get('a')!;
-      expect(isMastered(item, day, config.routine)).toBe(item.streak >= 3 && item.card!.scheduled >= 30);
+    let item = on(day);
+    // Right within the target every time: the gaps grow, and it stays scheduled until it is mastered.
+    for (let index = 0; index < 12 && !item.retired; index++) {
+      expect(item.streak < 3 || item.card!.scheduled < 30).toBe(true);
+      expect(isMastered(item, day, config.routine)).toBe(false);
       day = item.due!;
+      item = on(day);
     }
-    expect(isMastered(state(lines).items.get('a')!, lines.at(-1)!.day, config.routine)).toBe(true);
-    lines.push(attempt({ day, time: `${day}T18:00:00.000Z`, kind: 'review', result: 'wrong', grade: 'again' }));
-    expect(isMastered(state(lines).items.get('a')!, day, config.routine)).toBe(false);
+    expect(item).toMatchObject({ retired: true, streak: 3 });
+    expect(item.due).toBeUndefined();
+    expect(item.card).toBeUndefined();
+    // It counts as mastered from then on, however long ago that was.
+    expect(isMastered(item, addDays(day, 400), config.routine)).toBe(true);
+
+    // Right in time again, in the mixed test: it stays off the schedule.
+    day = addDays(day, 100);
+    item = on(day);
+    expect(item).toMatchObject({ retired: true, streak: 4 });
+    expect(item.due).toBeUndefined();
+
+    // Slow there: back on the schedule, and no longer mastered. A miss does the same.
+    day = addDays(day, 100);
+    item = on(day, { grade: 'hard' });
+    expect(item.retired).toBeUndefined();
+    expect(item.due).toBeDefined();
+    expect(isMastered(item, day, config.routine)).toBe(false);
+  });
+
+  it('masters an ending position and an own-game position by the same rule', () => {
+    for (const part of [
+      { block: 'endings', set: 'endings/1-queen.pgn', result: 'good' },
+      { block: 'tactics', set: 'own-games/2026.pgn', result: 'right' },
+    ]) {
+      const lines: AttemptLine[] = [];
+      let day = DAY;
+      for (let index = 0; index < 12; index++) {
+        lines.push(attempt({ ...part, day, time: `${day}T18:00:00.000Z`, kind: index === 0 ? 'new' : 'review' }));
+        const item = state(lines).items.get('a')!;
+        if (item.retired) break;
+        day = item.due!;
+      }
+      const item = state(lines).items.get('a')!;
+      expect(item.retired).toBe(true);
+      expect(isMastered(item, day, config.routine)).toBe(true);
+    }
+  });
+
+  it('schedules a random ending position only when it is failed', () => {
+    const extra = (item: string, result: string, grade: string) => attempt({ block: 'endings', kind: 'extra', set: 'endings/1-queen.pgn', item, result, grade });
+    const after = state([extra('8/8/8/3k4/8/8/8/KQ6 w - - 0 1', 'failed', 'again'), extra('8/8/8/4k3/8/8/8/KQ6 w - - 0 1', 'slower', 'hard'), extra('8/8/8/5k2/8/8/8/KQ6 w - - 0 1', 'good', 'good')]);
+    expect([...after.items.keys()]).toEqual(['8/8/8/3k4/8/8/8/KQ6 w - - 0 1']);
+    expect(after.items.get('8/8/8/3k4/8/8/8/KQ6 w - - 0 1')).toMatchObject({ drill: 'endings', due: addDays(DAY, 1), streak: 0 });
+    // The checkpoint keeps it under its FEN.
+    const [[set, items]] = [...itemsBySet(after)] as [[string, [string, ItemState][]]];
+    expect(readSchedule(set, scheduleText(items))).toEqual(items);
   });
 });
 
@@ -354,6 +406,40 @@ describe('training against a data store', () => {
     const after = await endingQueue(tomorrow);
     expect(after.current!.name).toBe('rook');
     expect(after.items.map((item) => [item.kind, item.set])).toEqual([['new', 'endings/2-rook.pgn'], ['new', 'endings/2-rook.pgn']]);
+  });
+
+  it('brings a failed random ending back in the place of a fresh extra', async () => {
+    const { training } = await open();
+    const set = (await endingQueue(training)).items[0]!.set;
+    const failed = '8/8/8/3k4/8/8/8/KQ6 w - - 0 1';
+    const play = (on: Training, item: string, result: string, grade: string, kind: string, form = '') =>
+      on.attempt({ block: 'endings', kind, set, item, form, result, grade, ms: '40000', moves: '10', par: '9', rating: '', rd: '', note: '' }, 'Endings');
+    await play(training, failed, 'failed', 'again', 'extra');
+    await play(training, '8/8/8/4k3/8/8/8/KQ6 w - - 0 1', 'slower', 'hard', 'extra');
+    expect([...training.state.items.keys()]).toEqual([failed]);
+    // Two of the day's three extras are played, and the failed one is not due before tomorrow.
+    let plan = await endingQueue(training);
+    expect(plan.extras).toBe(1);
+    expect(plan.items.every((item) => item.kind === 'new')).toBe(true);
+
+    const tomorrow = new Training({ store: training.store, label: 'PC', now: () => at(addDays(DAY, 1)), random: seeded(2) });
+    await tomorrow.load();
+    plan = await endingQueue(tomorrow);
+    // It comes after the ending's own positions, as a review in a form the position allows, and takes one of the three extras.
+    const back = plan.items.at(-1)!;
+    expect(back).toMatchObject({ id: failed, set, kind: 'review' });
+    expect(back.number).toBeUndefined();
+    expect(back.fen.split(' ')[0]!.replace(/\d/g, '').toLowerCase().split('').sort().join('')).toBe('///////kkq');
+    expect(plan.items.filter((item) => item.kind === 'review')).toHaveLength(1);
+    expect(plan.extras).toBe(2);
+    // It is a review, so it is played also on a day without new material.
+    expect((await endingQueue(tomorrow, { reviewsOnly: true })).items.map((item) => item.id)).toEqual([failed]);
+
+    await play(tomorrow, failed, 'good', 'good', 'review', back.form);
+    plan = await endingQueue(tomorrow);
+    expect(plan.items.some((item) => item.id === failed)).toBe(false);
+    expect(plan.extras).toBe(2);
+    expect(tomorrow.state.items.get(failed)).toMatchObject({ streak: 1, seen: 2 });
   });
 
   it('records the answers of a Vision run in the day file of the Vision record', async () => {

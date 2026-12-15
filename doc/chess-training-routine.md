@@ -19,7 +19,7 @@ Every drill follows these rules:
 1. **Test, never re-read.** Produce the answer (a move, a square, a line) before seeing it. Looking at a solution without trying counts as a miss.
 2. **Never guess.** When you cannot see the answer, say "I don't know" and move on. It is a miss like a wrong answer, and an honest one: a guess that happens to be right would enter the record as knowledge.
 3. **Reviews before new material.** New material is capped per day, so reviews never pile up.
-4. **Space every item.** Each position has its own next-review date: misses come back soon, easy items fade out.
+4. **Space every item.** Each position has its own next-review date: misses come back soon, easy items fade out, and a mastered one leaves the schedule.
 5. **Speed measures patterns; accuracy measures calculation.** Pattern drills are timed. Calculation is untimed but strict.
 6. **No trial and error in calculation.** Pieces stay where they are until the whole line is decided.
 7. **Blocked first, then mixed.** New material arrives in short runs of similar items; reviews are mixed and unlabeled.
@@ -100,7 +100,7 @@ The side makes no difference to route finding, so always use a white knight with
 2. Then new mates in 1, in book order so similar patterns come together: 15 a day, or 30 while first-try success on new mates stays at 90% or more with no backlog, back to 15 below 85%. A batch added later joins the end of the queue.
 3. Start the clock when you see the position. Your first move is your answer; the target is 10 seconds.
 4. **Right:** note the time and go on. **Wrong, or "I don't know":** it is a miss. If you cannot see the mate, say so instead of trying a move: there is no time limit on a position, so this is the way to move on. Either way, look at the solution, play it once on the board, and put the position at the end of today's block for one more, ungraded try.
-5. Grade each answer and set its next review date (see Spacing and grading). Every mate in 1 stays on the review schedule for good.
+5. Grade each answer and set its next review date (see Spacing and grading). A mate in 1 stays on the review schedule until it is mastered.
 
 A position counts as a mate in 1 when the side to move mates in one move, whatever other motifs it also shows.
 
@@ -111,7 +111,7 @@ A position counts as a mate in 1 when the side to move mates in one move, whatev
 3. Then new items: own-game positions (the position before each mistake from your recent games, as you add them), then new puzzles for the active themes.
 4. Find the whole line: a wrong move at any point is a miss, and the clock stops on your last move. Targets: the wave's target for a puzzle, 60 seconds for an own-game position.
 5. Treat right answers, wrong answers and "I don't know" as in Mate in 1, including the ungraded retry at the end of the block.
-6. A puzzle solved first try within its target is retired; a missed or slow one goes on the review schedule. Own-game positions always stay on the schedule.
+6. A puzzle solved first try within its target is retired; a missed or slow one goes on the review schedule until it is mastered. Own-game positions are always scheduled, and leave the same way.
 
 A tactics puzzle ends either in mate or in a clearly winning position, and it is solved only when the whole line is found to that end.
 
@@ -139,7 +139,7 @@ Stand up and leave the board and screens. The break may be skipped and is not tr
 The five elementary mates come in this order: queen, rook, two rooks, two bishops, bishop and knight, each with a fixed set of start positions. You always play the winning side against perfect defense.
 
 1. First play the ending positions due for review today.
-2. Then continue the current ending: its positions in order, then 3 extra positions picked at random from its hardest ones.
+2. Then continue the current ending: its positions in order, then 3 extra positions picked at random from its hardest ones. An extra you fail goes on the review schedule: when it is due again it takes the place of one of the 3, ahead of the fresh ones and whichever ending is the current one.
 3. Count your moves against par, the shortest possible mate against perfect defense:
    - **Good:** at par, thinking under 3 seconds a move.
    - **Fair:** within par + 2 moves, or 1.25 × par if that is more.
@@ -159,7 +159,8 @@ Every mate-in-1 and ending position gets a grade after each attempt, and a space
 
 - "I don't know" is graded like a wrong answer, and the record keeps the two apart.
 - A skipped ending position gets no grade and stays in the queue. Skipping sets a position aside untried; "I don't know" gives it up as Failed.
-- A tactics puzzle solved first try within its target is retired; only missed or slow puzzles are scheduled. Mate in 1 and own-game positions always stay on the schedule.
+- A tactics puzzle solved first try within its target is retired; only missed or slow puzzles are scheduled. Mates in 1, own-game positions and an ending's own positions are scheduled from their first showing; an extra ending position only when it is failed.
+- **A mastered position leaves the schedule,** whatever its drill, so that the schedule cannot grow without end. It is mastered when its last 3 attempts were right within target time (endings: Fair or better) and its next review would be at least 30 days away. It stays counted as mastered. If it comes up in the mixed test and is missed or slow, it goes back on the schedule.
 - Calculation positions are not graded this way: each is used until calculated, coming back 14 days after a found or missed result.
 - Vision and knight routes are not scheduled; Vision simply favors weak squares.
 - **Backlog guard.** Each of Mate in 1, Tactics and Endings checks its own load. Estimate the time its due reviews will take as their number × your median time per review over the last 14 days. When that is more than two-thirds of the block's minutes (10 of 15, 17 of 25, 20 of 30), or the block's due reviews were left unfinished 2 days running, the block takes no new items until its backlog clears. Calculation has no guard.
@@ -203,7 +204,7 @@ What to watch:
 | --- | --- | --- |
 | Training time | Active minutes per session and per cycle | About 115 a session, 11.5 hours a cycle |
 | Recall on reviews | Share of reviews answered right, last 30 days | 90% |
-| Positions mastered | Next review at least 30 days away, and the last 3 attempts right within target time (endings: Fair or better) | Rising each cycle |
+| Positions mastered | Next review at least 30 days away, and the last 3 attempts right within target time (endings: Fair or better). A mastered position leaves the schedule and stays counted | Rising each cycle |
 | Calculation accuracy | Share of the last 40 new positions fully calculated | 60–70% in training; 80% to climb a level |
 | Endings | Endings passed, and the current one | One new ending when ready |
 | Vision speed | Slowest and most-missed squares, from each side | Under 1.5 s everywhere |

@@ -1,4 +1,5 @@
-// Endings: reviews due, then the current ending, then its fresh extras. The
+// Endings: reviews due, then the current ending, then the extras: random
+// positions that were failed and are due again, then fresh ones. The
 // endings the device has tables for need no connection. Any other is played
 // against the Lichess tablebase: without a connection the block is offered as
 // skipped.
@@ -34,8 +35,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
       const example = plan.current?.positions[0]?.fen;
       run.current = {
         items: plan.items,
-        // Extras already played today are not made again.
-        extras: Math.max(0, plan.extras - mine.filter((line) => line.kind === 'extra').length),
+        extras: plan.extras,
         ...(example === undefined ? {} : { example }),
         ...(plan.current?.set === undefined ? {} : { set: plan.current.set }),
         done: mine.length,
@@ -69,7 +69,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
   const answer = (item: EndingItem, given: EndingAnswer) => {
     runner.answered();
     run.current!.done += 1;
-    const what = item.kind === 'extra' ? 'an extra' : `no. ${item.number}`;
+    const what = item.kind === 'extra' ? 'an extra' : item.number === undefined ? 'a returning extra' : `no. ${item.number}`;
     void training.attempt(
       {
         block: 'endings',
@@ -121,7 +121,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
         <>
           {head(next)}
           <p className="muted small drill-note">
-            {endingOfSet(item.set).replaceAll('-', ' ')} · {item.kind === 'extra' ? 'a fresh extra position' : item.kind === 'review' ? `review of no. ${item.number}` : `no. ${item.number}`}
+            {endingOfSet(item.set).replaceAll('-', ' ')} · {item.kind === 'extra' ? 'a fresh extra position' : item.number === undefined ? 'a returning extra position' : item.kind === 'review' ? `review of no. ${item.number}` : `no. ${item.number}`}
           </p>
         </>
       )}
