@@ -4,7 +4,7 @@
 // evenly and counts toward its gate, later runs favor the weak items.
 //
 // A run ends when its time is up, and the next one is on screen at once, drawn as it will be and waiting for
-// Start, off the clock. Nothing is said about the run that ended: Progress has its figures.
+// Start, off the clock. In a repeat a run can be skipped, running or waiting. Nothing is said about the run that ended: Progress has its figures.
 
 import { useRef, useState } from 'react';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
@@ -14,7 +14,6 @@ import type { PlannedRun, VisionRun } from '../../core/drills/vision.ts';
 import type { SessionType } from '../../core/session/plan.ts';
 import { askedStep, hasPassed } from '../../core/state/state.ts';
 import type { Training, VisionFields } from '../../core/training/training.ts';
-import { BackArrow } from '../BackArrow.tsx';
 import { ItemRun } from '../drills/ItemRun.tsx';
 import { SquareRun } from '../drills/SquareRun.tsx';
 import type { RunHead } from '../drills/shared.tsx';
@@ -33,34 +32,41 @@ interface Planned {
 
 const isSquares = (run: VisionRun): run is SquaresRun => (SQUARE_DRILLS as readonly string[]).includes(run.drill);
 
-export function VisionBlock({ training, limits, sessionType = 'standard', clock, paused, controls, onLeave, onEnd }: BlockProps & { training: Training; sessionType?: SessionType | undefined }) {
+export function VisionBlock({ training, limits, sessionType = 'standard', clock, paused, controls, onEnd }: BlockProps & { training: Training; sessionType?: SessionType | undefined }) {
   const routine = training.config!.routine;
-  // Between two runs the next one waits for a tap, off the clock: this is what starts it.
-  const [go, setGo] = useState<() => void>();
+  // Between two runs the next one waits for a tap, off the clock: this is what starts it, or in a repeat skips it.
+  const [go, setGo] = useState<(what: 'start' | 'skip') => void>();
+  /** The runs skipped in a repeat: they count as made for as long as this block is on screen. */
+  const skipped = useRef(new Set<string>());
 
   /** The day's runs, those made first, and how long one lasts today: the block's time is that of the day's length. */
   const dayPlan = (): { plan: PlannedRun[]; secondsOf: (entry: PlannedRun) => number } => {
     const today = training.today();
-    const plan = planVision(training.state, routine, drillMinutes(training.config!.blocks, sessionType), sessionType, today, runsOn(training.vision, today));
+    const plan = planVision(training.state, routine, drillMinutes(training.config!.blocks, sessionType), sessionType, today, runsOn(training.vision, today)).map((entry) =>
+      skipped.current.has(runKey(entry.run)) ? { ...entry, done: true } : entry,
+    );
     const full = visionSeconds(plan);
     const scale = limits.seconds === undefined || full === 0 ? 1 : limits.seconds / full;
     return { plan, secondsOf: (entry) => Math.max(1, Math.round(entry.minutes * 60 * scale)) };
   };
 
   const next = async (): Promise<Next<Planned>> => {
-    const { plan, secondsOf } = dayPlan();
-    const done = plan.findIndex((entry) => !entry.done);
-    const entry = plan[done];
-    if (!entry) return { end: 'time' };
-    const { run } = entry;
-    const today = training.today();
-    // The day's first run of a drill counts toward its gate; Reach has a gate only once it is at its most pieces.
-    const gated = run.drill !== 'reach' || reachPieces(training.state, routine) === routine.vision.reach.pieces.max;
-    const gate = gated && !training.vision.some((line) => line.day === today && line.gate === '1' && line.drill === run.drill && line.side === run.side);
-    const planned: Planned = { run, reason: entry.reason, number: done + 1, seconds: secondsOf(entry), gate };
-    await new Promise<void>((start) => setGo(() => start));
-    setGo(undefined);
-    return { item: planned };
+    for (;;) {
+      const { plan, secondsOf } = dayPlan();
+      const done = plan.findIndex((entry) => !entry.done);
+      const entry = plan[done];
+      if (!entry) return { end: skipped.current.size > 0 ? 'skipped' : 'time' };
+      const { run } = entry;
+      const today = training.today();
+      // The day's first run of a drill counts toward its gate; Reach has a gate only once it is at its most pieces.
+      const gated = run.drill !== 'reach' || reachPieces(training.state, routine) === routine.vision.reach.pieces.max;
+      const gate = gated && !training.vision.some((line) => line.day === today && line.gate === '1' && line.drill === run.drill && line.side === run.side);
+      const planned: Planned = { run, reason: entry.reason, number: done + 1, seconds: secondsOf(entry), gate };
+      const what = await new Promise<'start' | 'skip'>((choose) => setGo(() => choose));
+      setGo(undefined);
+      if (what === 'start') return { item: planned };
+      skipped.current.add(runKey(run));
+    }
   };
 
   const runner = useRunner<Planned>({ clock, paused, next, onEnd });
@@ -76,16 +82,24 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
   };
 
   const { plan, secondsOf } = dayPlan();
+  /** Skip, at the end of the line above a run, in a repeat only: the run on screen, running or waiting, is passed over. */
+  const skipRun = () => {
+    if (go) return go('skip');
+    const now = runner.current;
+    if (!now) return;
+    skipped.current.add(runKey(now.item.run));
+    runner.answered();
+    clock.stop();
+    runner.advance();
+  };
+  const skip = training.unrecorded ? (
+    <button type="button" className="quiet" onClick={skipRun}>
+      Skip
+    </button>
+  ) : undefined;
   const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} controls={controls} />;
-  /** The line above a run: the run's own name and time take the place of the block's, and Start stands at its end while the run waits. */
-  const runHead = ({ title, time }: RunHead) => <BlockHead title={title} clock={clock} time={time} controls={controls} />;
-  /**
-   * The same line for a run that waits: nothing is running, so there is nothing to pause. The way out stands at
-   * its start and Start at its end, in the place of Pause, so that the line keeps its height.
-   */
-  const waitHead = ({ title, time, next }: RunHead) => (
-    <BlockHead title={title} clock={clock} time={time} back={onLeave && <BackArrow label="Back to Routine" onBack={onLeave} />} next={next} />
-  );
+  /** The line above a run, running or waiting: the run's own name and time take the place of the block's. */
+  const runHead = ({ title, time }: RunHead) => <BlockHead title={title} clock={clock} time={time} controls={controls} next={skip} />;
 
   /** A run on screen: running, or waiting for Start with every part in its place. */
   const show = (planned: Planned, key: number | string, preview?: { onStart: () => void }) => {
@@ -101,7 +115,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
           gate={planned.gate}
           weights={squareWeights(training.vision, run, targetMs)}
           random={training.random}
-          head={preview ? waitHead : runHead}
+          head={runHead}
           onDone={(answers) => finished(planned, answers)}
           preview={preview}
         />
@@ -119,7 +133,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
         pieces={reachPieces(training.state, routine)}
         minJumps={hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1}
         random={training.random}
-        head={preview ? waitHead : runHead}
+        head={runHead}
         onDone={(answers) => finished(planned, answers)}
         preview={preview}
       />
@@ -131,7 +145,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
     if (paused) return <div className="page drill-page">{head}</div>;
     const done = plan.findIndex((entry) => !entry.done);
     const coming = plan[done];
-    if (coming && go) return show({ run: coming.run, reason: coming.reason, number: done + 1, seconds: secondsOf(coming), gate: false }, `waiting ${done}`, { onStart: go });
+    if (coming && go) return show({ run: coming.run, reason: coming.reason, number: done + 1, seconds: secondsOf(coming), gate: false }, `waiting ${done}`, { onStart: () => go('start') });
     return (
       <BlockWait head={head}>
         <Throbber label="Getting the next run" />

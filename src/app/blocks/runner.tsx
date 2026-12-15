@@ -7,7 +7,7 @@
 // on screen when the time runs out is still solved or given up, with its
 // feedback, and the block ends after it.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { clockText, useTick } from '../drills/shared.tsx';
 import type { BlockClock, EndedBy } from './clock.ts';
@@ -94,14 +94,21 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
   };
 }
 
+/**
+ * The way back that the line above a drill shows when the drill gives it none of its own. The session sets it, so
+ * that every screen of a session has the arrow in the same place whichever block is on it.
+ */
+export const HeadBack = createContext<ReactNode>(undefined);
+
 /** The line above a drill: the way back where there is one, the block, its clock, how far it is, and its buttons. A bare one leaves the clock and the count out; a time given takes the place of the block's own. Next, where the screen has one, is its last button, at the top right. */
 export function BlockHead({ title, clock, count, time, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
   useTick(500, !bare);
+  const inherited = useContext(HeadBack);
   const left = clock.left();
   return (
     <>
       <section className="panel block-head">
-        {back}
+        {back ?? inherited}
         <div>
           <h2>{title}</h2>
           {!bare && (
@@ -143,7 +150,5 @@ export interface BlockProps {
   paused: boolean;
   /** Buttons for the line above the drill, such as Pause. */
   controls?: ReactNode;
-  /** Leaves the block as it stands, where the block offers that itself: Vision does, between two runs. */
-  onLeave?: (() => void) | undefined;
   onEnd: (by: EndedBy) => void;
 }

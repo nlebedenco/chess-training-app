@@ -218,12 +218,15 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const top = head?.({
     title: runTitle(run),
     time: seconds === undefined ? undefined : clockText(ready ? seconds : live ? Math.max(0, left) : 0),
-    next: ready ? (
+  });
+  /** Start stands under everything else, so that nothing moves when it goes. */
+  const start = ready && (
+    <div className="actions drill-start">
       <button type="button" onClick={preview.onStart} autoFocus>
         Start
       </button>
-    ) : undefined,
-  });
+    </div>
+  );
   const status = live && note && (
     <section className="panel">
       <p className="verdict-wrong">{note}</p>
@@ -245,6 +248,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
         }
       >
         {status}
+        {start}
       </Stage>
     );
   }
@@ -272,6 +276,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
           </button>
         </div>
         {status}
+        {start}
       </div>
     );
   }
@@ -300,6 +305,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
         </div>
       </section>
       {status}
+      {start}
     </div>
   );
 }

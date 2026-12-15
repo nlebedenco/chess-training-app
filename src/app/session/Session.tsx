@@ -6,8 +6,13 @@
 // no block to start or to skip: it is a wait on the wall clock, counted from
 // the end of the block before it, during which the next block cannot start.
 //
+// Every screen of a session has the back arrow at its top left. It leaves the
+// session as it stands, which for the day's session is a pause, and leads to
+// the Routine page.
+//
 // A repeat of the day's session runs here too, on a training that records
-// nothing: the screens say so, and that is all the difference there is.
+// nothing. Its screens say so, its back arrow drops it, and it alone has Skip
+// at the top right, which passes over the drill on screen.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -28,6 +33,7 @@ import { KnightBlock } from '../blocks/KnightBlock.tsx';
 import { MixedBlock } from '../blocks/MixedBlock.tsx';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { PatternBlock } from '../blocks/PatternBlock.tsx';
+import { HeadBack } from '../blocks/runner.tsx';
 import type { BlockProps } from '../blocks/runner.tsx';
 import { VisionBlock } from '../blocks/VisionBlock.tsx';
 import { clockText, useTick } from '../drills/shared.tsx';
@@ -163,12 +169,20 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   const blockEnded = (by: EndedBy) => {
     const now = live.current;
     if (!now) return;
-    // The end of a block is heard and felt. A Vision run has said so itself, when its time ran out.
-    if (now.block !== 'vision') drillDone();
+    // The end of a block is heard and felt, unless it was skipped. A Vision run has said so itself, when its time ran out.
+    if (now.block !== 'vision' && by !== 'skipped') drillDone();
     void close(by).then(() => {
       set(undefined);
       setStage('between');
     });
+  };
+
+  /** In a repeat: passes over a block that has not started, or the wait of the break. */
+  const skip = (block: BlockProgress) => {
+    const now = latest.current.view;
+    const at = new Date().toISOString();
+    const line = closeLine(openLine(now, block, { started: at, device: training.label, app: __APP_VERSION__ }), { ended: at, activeSeconds: 0, items: 0, endedBy: 'skipped' });
+    void training.sessionLine(line, `#${line.session} ${BLOCK_NAMES[block.block]} skipped`).then(() => store.push());
   };
 
   /** The break is over: it is written down as taken, and the block after it starts. */
@@ -289,27 +303,26 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
       <>
         {unrecorded && <span className="chip">Repeat</span>}
         {sitting.paused ? (
-          <>
-            <button type="button" onClick={resume} autoFocus>
-              Resume
-            </button>
-            <button type="button" className="quiet" onClick={() => leave({})}>
-              Leave
-            </button>
-          </>
-        ) : (
-          <button type="button" className="quiet" onClick={pause} aria-label="Pause">
-            Pause
+          <button type="button" onClick={resume} autoFocus>
+            Resume
           </button>
+        ) : (
+          // Vision skips run by run, and has the button itself.
+          unrecorded &&
+          sitting.block !== 'vision' && (
+            <button type="button" className="quiet" onClick={() => blockEnded('skipped')}>
+              Skip
+            </button>
+          )
         )}
       </>
     );
-    /** Leaves the session as it stands: the open sitting is closed as a pause. */
+    /** The back arrow: leaves the session as it stands, the open sitting closed as a pause. */
     const leaveBlock = () => {
       void close('pause');
       leave({});
     };
-    const props: BlockProps = { limits: sitting.limits, reviewsOnly: sitting.reviewsOnly, clock: sitting.clock, paused: sitting.paused, controls, onLeave: leaveBlock, onEnd: blockEnded };
+    const props: BlockProps = { limits: sitting.limits, reviewsOnly: sitting.reviewsOnly, clock: sitting.clock, paused: sitting.paused, controls, onEnd: blockEnded };
     let block: ReactNode = null;
     switch (sitting.block) {
       case 'vision':
@@ -335,6 +348,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
         break;
     }
     return (
+      <HeadBack.Provider value={<BackArrow label="Back to Routine" onBack={leaveBlock} />}>
       <DayContext.Provider value={day}>
         {sitting.paused && (
           <p className="banner" role="status">
@@ -348,6 +362,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
         )}
         {block}
       </DayContext.Provider>
+      </HeadBack.Provider>
     );
   }
 
@@ -370,7 +385,16 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
           Session {view.number}
           {view.type === 'consolidation' ? ' · consolidation' : ''}
         </h1>
-        {unrecorded && <span className="chip">Repeat · not recorded</span>}
+        {unrecorded && (
+          <div className="block-controls">
+            <span className="chip">Repeat · not recorded</span>
+            {current && (
+              <button type="button" className="quiet" onClick={() => skip(current)}>
+                Skip
+              </button>
+            )}
+          </div>
+        )}
       </header>
       {next ? (
         <section className="panel">

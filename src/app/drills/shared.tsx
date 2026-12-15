@@ -32,8 +32,6 @@ export interface RunHead {
   title: string;
   /** The time the run has left, or that it is up. A run without a limit has none. */
   time: string | undefined;
-  /** The Next button, once the run is over. */
-  next: ReactNode;
 }
 
 export function useTick(ms = 250, active = true): void {

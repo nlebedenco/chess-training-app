@@ -208,7 +208,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
           held.by === 'other' && (
             <p>
               {held.open
-                ? `Open in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} since ${timeOf(held.line.started)}, with no pause. Continuing here takes it over: that device stops at its next step.`
+                ? `Open in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} since ${timeOf(held.line.started)}, with no pause. Resuming here takes it over: that device stops at its next step.`
                 : `Paused in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} at ${timeOf(held.line.ended)}.`}
             </p>
           )
@@ -271,7 +271,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
         {!finished && (
           <div className="actions">
             <button type="button" onClick={() => void begin()} disabled={busy || training.needsRebuild}>
-              {view.started ? (held.by === 'other' ? 'Continue here' : 'Continue') : 'Start'}
+              {view.started ? (held.by === 'other' ? 'Resume here' : 'Resume') : 'Start'}
             </button>
           </div>
         )}
