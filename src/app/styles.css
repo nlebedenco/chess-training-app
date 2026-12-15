@@ -112,8 +112,11 @@ button:disabled {
 
 /* Shell: the screen with the navigation under it; on a wide screen, a rail beside it. */
 
+/* The phone's status bar (the clock, the battery) lies over the top of the page. The whole shell starts below
+   it, so nothing scrolls underneath it: iOS blurs what passes there. */
 .app {
   height: 100dvh;
+  padding-top: env(safe-area-inset-top);
   display: grid;
   grid-template: 'screen' minmax(0, 1fr) 'nav' auto / minmax(0, 1fr);
 }
@@ -122,7 +125,6 @@ button:disabled {
   grid-area: screen;
   min-height: 0;
   overflow-y: auto;
-  padding-top: env(safe-area-inset-top);
 }
 
 .nav {
