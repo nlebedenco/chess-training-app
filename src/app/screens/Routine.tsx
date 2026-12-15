@@ -12,7 +12,7 @@ import { dueItems } from '../../core/state/state.ts';
 import type { Drill } from '../../core/state/state.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
-import { clockText, useTick } from '../drills/shared.tsx';
+import { useTick } from '../drills/shared.tsx';
 import { CycleReview } from '../session/CycleReview.tsx';
 import { guardNotes } from '../session/GuardNotes.tsx';
 import { Session } from '../session/Session.tsx';
@@ -166,23 +166,24 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
         <h2>
           Session {view.number} · {view.type === 'consolidation' ? 'consolidation' : 'standard'}
         </h2>
+        {/* Where the day's session stands, in the same words every day. What follows them is only what the
+            table below does not show: a session that does not count, another device. The active time is on Progress. */}
         {finished ? (
           <p>
-            Today&apos;s session is done: {clockText(view.activeSeconds)} active. {counted ? 'It counts.' : `It does not count, since it stayed under ${routine.session.counts_after_minutes} active minutes: the next session has the same number.`}
+            Completed
+            {!counted && `. It does not count, since it stayed under ${routine.session.counts_after_minutes} active minutes: the next session has the same number.`}
           </p>
         ) : view.started ? (
           <p>
-            {held.by === 'other'
-              ? held.open
-                ? `Open in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} since ${timeOf(held.line.started)}, with no pause. Continuing here takes it over: that device stops at its next step.`
-                : `Paused in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} at ${timeOf(held.line.ended)}.`
-              : view.current!.usedSeconds > 0 || view.current!.items > 0
-                ? `Paused in ${BLOCK_NAMES[view.current!.block]}.`
-                : `Paused before ${BLOCK_NAMES[view.current!.block]}.`}{' '}
-            <span className="digits">{clockText(view.activeSeconds)} active so far.</span>
+            In progress
+            {held.by === 'other' &&
+              (held.open
+                ? `. Open in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} since ${timeOf(held.line.started)}, with no pause. Continuing here takes it over: that device stops at its next step.`
+                : `. Paused in ${BLOCK_NAMES[held.line.block]} on ${held.line.device} at ${timeOf(held.line.ended)}.`)}
           </p>
         ) : (
           <>
+            <p>Not started yet</p>
             {view.type === 'consolidation' && <p className="muted">No new pattern or ending material today: reviews, the mixed test, and a look back at the cycle.</p>}
             <div className="choices" role="radiogroup" aria-label="Day length in minutes">
               {routine.session.lengths.map((minutes) => (
