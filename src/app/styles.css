@@ -647,6 +647,12 @@ input[type='checkbox'] {
     margin: 0;
   }
 
+  /* A drill without a board is one column. */
+  .stage.boardless {
+    grid-template-columns: minmax(var(--side), 460px);
+    grid-template-areas: 'lead' 'tail';
+  }
+
   /* The room under the board is kept from the start, so that the board keeps its size when the buttons come. */
   .stage.with-under {
     --under: 50px;

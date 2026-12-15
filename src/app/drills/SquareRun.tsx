@@ -9,7 +9,8 @@
 // nothing on the screen moves when one run ends and the next waits. The line
 // above the run holds its name with the side and its time, and Start stands
 // under everything else, so nothing stands under the board during a run but
-// the last wrong answer, in words.
+// the last wrong answer, in words. Square colors has no board, and keeps the
+// square's name and Start where the other two drills have them.
 
 import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useRef, useState } from 'react';
@@ -126,7 +127,8 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
     const name = makeSquare(square);
     /** Marks a wrong answer and says what it was; the square asked stays. */
     const missed = () => {
-      setNote(run.drill === 'find' ? `That is ${given}, not ${name}` : `This is ${name} not ${given}`);
+      // The words are red like the square marked, so they speak of that square.
+      setNote(`That is ${given}, not ${name}`);
       setFlash({ marks: new Map([[given as Key, run.drill === 'find' ? 'wrong' : 'missed']]), ms: MISSED_MS });
       setFile(undefined);
     };
@@ -211,9 +213,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
 
   if (run.drill === 'colors') {
     return (
-      <div className="page drill-page">
-        {top}
-        <p className="asked">{shownName}</p>
+      <Stage head={top} prompt={<p className="asked square-name">{shownName}</p>}>
         <div className="answers two">
           <button type="button" className="answer-light" onClick={() => answer('light')} disabled={!live}>
             Light
@@ -224,7 +224,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
         </div>
         {status}
         {start}
-      </div>
+      </Stage>
     );
   }
 

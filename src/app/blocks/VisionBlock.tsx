@@ -3,8 +3,9 @@
 // drill's own minutes; on a consolidation day passed drills are checked first. The first run of a drill each day draws
 // evenly and counts toward its gate, later runs favor the weak items.
 //
-// A run ends when its time is up, and the next one is on screen at once, drawn as it will be and waiting for
-// Start, off the clock. In a repeat a run can be skipped, running or waiting. Nothing is said about the run that ended: Progress has its figures.
+// A run ends when its time is up, and stays on screen as it stood, with Next at the top right: nothing changes
+// place until that is tapped. Then the next run is on screen, drawn as it will be and waiting for Start, off the
+// clock. In a repeat a run can be skipped, running or waiting. Nothing is said about the run that ended: Progress has its figures.
 
 import { useRef, useState } from 'react';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
@@ -72,14 +73,18 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
   const runner = useRunner<Planned>({ clock, paused, next, onEnd });
   /** The keeping of the last run's answers. */
   const saved = useRef<Promise<unknown>>(undefined);
+  /** The run whose time is up: it stays on screen until Next is tapped. */
+  const [over, setOver] = useState<number>();
 
-  /** A run's time is up: its answers are kept at once, and the next run comes on screen. */
-  const finished = (planned: Planned, answers: VisionFields[]) => {
+  /** A run's time is up: its answers are kept at once, and the run stays on screen for Next. */
+  const finished = (planned: Planned, answers: VisionFields[], key: number | string) => {
     runner.answered();
     clock.stop();
     saved.current = training.visionAnswers(answers, `Vision: ${RUN_NAMES[runKey(planned.run)]!}, ${answers.length} answers`);
-    void saved.current.then(() => runner.advance());
+    if (typeof key === 'number') setOver(key);
   };
+  /** Next, after a run: the next one comes on screen, once the answers of this one are kept. */
+  const afterRun = () => void (saved.current ?? Promise.resolve()).then(() => runner.advance());
 
   const { plan, secondsOf } = dayPlan();
   /** Skip, at the end of the line above a run, in a repeat only: the run on screen, running or waiting, is passed over. */
@@ -92,11 +97,18 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
     clock.stop();
     runner.advance();
   };
-  const skip = training.unrecorded ? (
-    <button type="button" className="quiet" onClick={skipRun}>
-      Skip
-    </button>
-  ) : undefined;
+  // Where a repeat has Skip, a run that is over has Next: the one button at the top right.
+  const skip =
+    !runner.loading && runner.current !== undefined && runner.current.key === over ? (
+      // A button of its own, not Skip with other words: it takes the keyboard when it comes.
+      <button type="button" key="next" onClick={afterRun} autoFocus>
+        Next
+      </button>
+    ) : training.unrecorded ? (
+      <button type="button" key="skip" className="quiet" onClick={skipRun}>
+        Skip
+      </button>
+    ) : undefined;
   const head = <BlockHead title={BLOCK_NAMES.vision!} clock={clock} controls={controls} />;
   /** The line above a run, running or waiting: the run's own name and time take the place of the block's. */
   const runHead = ({ title, time }: RunHead) => <BlockHead title={title} clock={clock} time={time} controls={controls} next={skip} />;
@@ -116,7 +128,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
           weights={squareWeights(training.vision, run, targetMs)}
           random={training.random}
           head={runHead}
-          onDone={(answers) => finished(planned, answers)}
+          onDone={(answers) => finished(planned, answers, key)}
           preview={preview}
         />
       );
@@ -134,7 +146,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
         minJumps={hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1}
         random={training.random}
         head={runHead}
-        onDone={(answers) => finished(planned, answers)}
+        onDone={(answers) => finished(planned, answers, key)}
         preview={preview}
       />
     );

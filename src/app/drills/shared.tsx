@@ -75,7 +75,8 @@ export function useLasting(on: boolean, ms = 400): boolean {
  * A screen with a board. What is read comes first: the head and a short prompt
  * lead, then the board, then the buttons and whatever changes with the answer.
  * A phone stacks the three; a wide screen puts lead and rest in a column on
- * the left and the board on the right.
+ * the left and the board on the right. A drill without a board leaves it out
+ * and keeps the rest in its place.
  */
 export function Stage({
   board,
@@ -85,7 +86,7 @@ export function Stage({
   result = false,
   children,
 }: {
-  board: ReactNode;
+  board?: ReactNode;
   /**
    * What sits right below the board: the buttons that step through the moves. A drill that can have them passes
    * `null` while it has none, so that on a wide screen the board keeps its size when they come.
@@ -98,15 +99,17 @@ export function Stage({
   children?: ReactNode;
 }) {
   return (
-    <div className={`stage${result ? ' result' : ''}${under !== undefined ? ' with-under' : ''}`}>
+    <div className={`stage${result ? ' result' : ''}${under !== undefined ? ' with-under' : ''}${board === undefined ? ' boardless' : ''}`}>
       <div className="stage-lead">
         {head}
         {prompt && <section className="panel stage-prompt">{prompt}</section>}
       </div>
-      <div className="stage-board">
-        {board}
-        {under !== undefined && <div className="stage-under">{under}</div>}
-      </div>
+      {board !== undefined && (
+        <div className="stage-board">
+          {board}
+          {under !== undefined && <div className="stage-under">{under}</div>}
+        </div>
+      )}
       <aside className="stage-tail">
         {children}
         <DayPanel />

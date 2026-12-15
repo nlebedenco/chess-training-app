@@ -10,6 +10,10 @@
 // session as it stands, which for the day's session is a pause, and leads to
 // the Routine page.
 //
+// A drill that ends by itself (a Vision run whose time is up, a block whose
+// last position moved on without a tap) stays on screen with Next at the top
+// right, so that the screen changes only when that is tapped.
+//
 // A repeat of the day's session runs here too, on a training that records
 // nothing. Its back arrow drops it, and it alone has Skip at the top right,
 // which passes over the drill on screen.
@@ -33,7 +37,7 @@ import { KnightBlock } from '../blocks/KnightBlock.tsx';
 import { MixedBlock } from '../blocks/MixedBlock.tsx';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { PatternBlock } from '../blocks/PatternBlock.tsx';
-import { HeadBack } from '../blocks/runner.tsx';
+import { HeadBack, HeadOver } from '../blocks/runner.tsx';
 import type { BlockProps } from '../blocks/runner.tsx';
 import { VisionBlock } from '../blocks/VisionBlock.tsx';
 import { clockText, useTick } from '../drills/shared.tsx';
@@ -57,6 +61,8 @@ interface Sitting {
   paused: boolean;
   /** Whether this sitting's line has its end written. */
   closed: boolean;
+  /** The block ended by itself: its last screen stays until Next is tapped. */
+  over?: boolean;
 }
 
 const ENDED: Record<string, string> = {
@@ -147,7 +153,8 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
 
   const pause = () => {
     const now = live.current;
-    if (!now || now.paused) return;
+    // A block that is over has nothing left to pause.
+    if (!now || now.paused || now.over) return;
     void close('pause');
     set({ ...now, paused: true, closed: true });
   };
@@ -166,12 +173,21 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     latest.current.onLeave(why);
   };
 
-  const blockEnded = (by: EndedBy) => {
+  /** The writing of the end of the block that is over. */
+  const closing = useRef<Promise<void>>(Promise.resolve());
+  const blockEnded = (by: EndedBy, unasked = false) => {
     const now = live.current;
-    if (!now) return;
+    if (!now || now.over) return;
     // The end of a block is heard and felt, unless it was skipped. A Vision run has said so itself, when its time ran out.
     if (now.block !== 'vision' && by !== 'skipped') drillDone();
-    void close(by).then(() => {
+    closing.current = close(by);
+    // A block that ended by itself keeps its last screen until Next is tapped.
+    if (unasked && by !== 'skipped') set({ ...now, closed: true, over: true });
+    else afterBlock();
+  };
+  /** Goes on to what follows the block that ended, once its end is written. */
+  const afterBlock = () => {
+    void closing.current.then(() => {
       set(undefined);
       setStage('between');
     });
@@ -305,6 +321,10 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
           <button type="button" onClick={resume} autoFocus>
             Resume
           </button>
+        ) : sitting.over ? (
+          <button type="button" key="next" onClick={afterBlock} autoFocus>
+            Next
+          </button>
         ) : (
           // Vision skips run by run, and has the button itself.
           unrecorded &&
@@ -348,6 +368,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     }
     return (
       <HeadBack.Provider value={<BackArrow label="Back to Routine" onBack={leaveBlock} />}>
+      <HeadOver.Provider value={sitting.over === true}>
       <DayContext.Provider value={day}>
         {sitting.paused && (
           <p className="banner" role="status">
@@ -361,6 +382,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
         )}
         {block}
       </DayContext.Provider>
+      </HeadOver.Provider>
       </HeadBack.Provider>
     );
   }

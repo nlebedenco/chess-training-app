@@ -45,5 +45,5 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
   );
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The route on screen was set aside.</p> : <Throbber label="Getting the next route" />}</BlockWait>;
   const route = runner.current.item;
-  return <KnightDrill key={runner.current.key} route={route} head={head} onAnswer={(given) => answer(route, given)} onNext={runner.advance} timeIsUp={() => clock.expired()} />;
+  return <KnightDrill key={runner.current.key} route={route} head={head} onAnswer={(given) => answer(route, given)} onNext={runner.advance} onAuto={runner.advanceUnasked} timeIsUp={() => clock.expired()} />;
 }

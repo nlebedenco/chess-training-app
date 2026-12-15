@@ -30,6 +30,8 @@ export interface KnightDrillProps {
   head?: (next: ReactNode) => ReactNode;
   onAnswer: (answer: KnightAnswer) => void;
   onNext: () => void;
+  /** The same when the drill goes on by itself, after a right answer; left out, that is `onNext`. */
+  onAuto?: () => void;
   /** Whether the time of the block or run is up: then a right answer does not move on by itself, and the screen says so and waits for Next. */
   timeIsUp?: () => boolean;
 }
@@ -48,7 +50,7 @@ const RIGHT_SHOWN_MS = 700;
 /** How long a square tapped by a slip of the finger stays red. */
 const STRAYED_MS = 3000;
 
-export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightDrillProps) {
+export function KnightDrill({ route, head, onAnswer, onNext, onAuto, timeIsUp }: KnightDrillProps) {
   /** The squares jumped to so far. */
   const [tapped, setTapped] = useState<number[]>([]);
   // The same, where the next tap finds them at once.
@@ -71,10 +73,11 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
     [],
   );
 
-  const next = () => {
+  const next = (unasked = false) => {
     if (gone.current) return;
     gone.current = true;
-    onNext();
+    if (unasked && onAuto) onAuto();
+    else onNext();
   };
 
   const finish = (ok: boolean, squares: number[], why: string, unknown = false) => {
@@ -84,7 +87,7 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
     setOutcome({ ok, ms, why, gaveUp: unknown });
     onAnswer({ ok, ms, answer: unknown ? 'unknown' : squares.map(makeSquare).join(' ') });
     if (timeIsUp?.()) setHeld(true);
-    else if (ok) timer.current = window.setTimeout(() => (timeIsUp?.() ? setHeld(true) : next()), RIGHT_SHOWN_MS);
+    else if (ok) timer.current = window.setTimeout(() => (timeIsUp?.() ? setHeld(true) : next(true)), RIGHT_SHOWN_MS);
   };
 
   /** Next: a route with its answer gives way to the next one; a route not solved yet is given up first, which is a miss. */

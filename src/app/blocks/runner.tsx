@@ -6,6 +6,10 @@
 // when the next item is asked for (each block's `next` does it), so the item
 // on screen when the time runs out is still solved or given up, with its
 // feedback, and the block ends after it.
+//
+// A block that ends without having been asked to go on (its last item moved on
+// by itself) keeps that item on screen and says so, so that whatever runs the
+// block can wait for a tap before anything else is shown.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -20,11 +24,13 @@ export interface Runner<T> {
   loading: boolean;
   /** Says that the item on screen has its answer: a pause no longer voids it. */
   answered: () => void;
-  /** Goes on to the next item. */
+  /** Goes on to the next item, because that was asked for: by a tap or a key. */
   advance: () => void;
+  /** Goes on to the next item by itself, after an answer was shown. If the block ends here, its last item stays on screen. */
+  advanceUnasked: () => void;
 }
 
-export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next: () => Promise<Next<T>>; onEnd: (by: EndedBy) => void }): Runner<T> {
+export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next: () => Promise<Next<T>>; onEnd: (by: EndedBy, unasked?: boolean) => void }): Runner<T> {
   const { clock, paused } = options;
   const [current, setCurrent] = useState<{ item: T; key: number }>();
   const [loading, setLoading] = useState(true);
@@ -32,7 +38,7 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
   latest.current = options;
   const state = useRef({ key: 0, answered: false, busy: false, ended: false, alive: true });
 
-  const advance = useCallback(() => {
+  const go = useCallback((unasked: boolean) => {
     const now = state.current;
     if (now.busy || now.ended) return;
     now.busy = true;
@@ -44,8 +50,9 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
       setLoading(false);
       if ('end' in next) {
         now.ended = true;
-        setCurrent(undefined);
-        latest.current.onEnd(next.end);
+        // Nobody asked for what comes after the block, so its last item stays where it is.
+        if (!unasked) setCurrent(undefined);
+        latest.current.onEnd(next.end, unasked);
         return;
       }
       now.answered = false;
@@ -54,6 +61,8 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
       if (!latest.current.paused) latest.current.clock.start();
     });
   }, []);
+  const advance = useCallback(() => go(false), [go]);
+  const advanceUnasked = useCallback(() => go(true), [go]);
 
   useEffect(() => {
     const now = state.current;
@@ -91,6 +100,7 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
       state.current.answered = true;
     },
     advance,
+    advanceUnasked,
   };
 }
 
@@ -100,10 +110,14 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
  */
 export const HeadBack = createContext<ReactNode>(undefined);
 
+/** Whether the block on screen is over and waits for the session's Next: the drill's own Next, which has nothing left to bring, then gives way to it. */
+export const HeadOver = createContext(false);
+
 /** The line above a drill: the way back where there is one, the block, its clock, how far it is, and its buttons. A bare one leaves the clock and the count out; a time given takes the place of the block's own. Next, where the screen has one, is its last button, at the top right. */
 export function BlockHead({ title, clock, count, time, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
   useTick(500, !bare);
   const inherited = useContext(HeadBack);
+  const over = useContext(HeadOver);
   const left = clock.left();
   return (
     <>
@@ -121,7 +135,7 @@ export function BlockHead({ title, clock, count, time, bare = false, back, contr
         {(controls || next) && (
           <div className="block-controls">
             {controls}
-            {next}
+            {!over && next}
           </div>
         )}
       </section>
@@ -148,7 +162,8 @@ export interface BlockProps {
   reviewsOnly?: boolean | undefined;
   clock: BlockClock;
   paused: boolean;
-  /** Buttons for the line above the drill, such as Pause. */
+  /** Buttons for the line above the drill, such as Resume. */
   controls?: ReactNode;
-  onEnd: (by: EndedBy) => void;
+  /** The block is over. Unasked: it ended by itself with its last item still on screen, which is to stay until a tap. */
+  onEnd: (by: EndedBy, unasked?: boolean) => void;
 }

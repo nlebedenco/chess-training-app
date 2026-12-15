@@ -29,6 +29,8 @@ export interface LineDrillProps {
   onAnswer: (answer: LineAnswer) => string | undefined;
   /** Called when the position is done with and the next one may come: a moment after a right answer, or after the solution was played through. */
   onNext: () => void;
+  /** The same when the drill goes on by itself, after showing the answer; left out, that is `onNext`. */
+  onAuto?: () => void;
 }
 
 /** How long a right answer stays on screen before the next position comes by itself. */
@@ -38,7 +40,7 @@ const PLAYED_SHOWN_MS = 1200;
 /** How long the opponent's reply takes to come. */
 const REPLY_MS = 350;
 
-export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineDrillProps) {
+export function LineDrill({ item, head, retry = false, onAnswer, onNext, onAuto }: LineDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const line = useMemo(() => mainLine(position), [position]);
@@ -57,10 +59,11 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
 
   // The next position is asked for once, whether by a key or by itself.
   const gone = useRef(false);
-  const next = () => {
+  const next = (unasked = false) => {
     if (gone.current) return;
     gone.current = true;
-    onNext();
+    if (unasked && onAuto) onAuto();
+    else onNext();
   };
 
   const answer = (result: Answer, note = '') => {
@@ -68,7 +71,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
     setOutcome({ answer: result, ms, shown: onAnswer({ answer: result, ms, note }) });
     if (result === 'right') {
       setPhase('right');
-      later(next, RIGHT_SHOWN_MS);
+      later(() => next(true), RIGHT_SHOWN_MS);
     } else {
       setPhase('missed');
       // The solution is played once on the board, from the start.
@@ -114,7 +117,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineD
       // Only the solution's own move is taken; anything else goes back.
       if (acceptsMove(pos, expected.move, move) && advance(expected.move, step)) {
         setPhase('replayed');
-        later(next, PLAYED_SHOWN_MS);
+        later(() => next(true), PLAYED_SHOWN_MS);
       }
     }
   };
