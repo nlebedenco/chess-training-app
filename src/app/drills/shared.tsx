@@ -65,6 +65,20 @@ export function useKeys(handler: (key: string, event: KeyboardEvent) => void): v
   }, []);
 }
 
+/** Whether something has gone on for a moment already: a line shown while waiting must not flash by when the wait is too short to read it. */
+export function useLasting(on: boolean, ms = 400): boolean {
+  const [lasting, setLasting] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setLasting(false);
+      return;
+    }
+    const timer = setTimeout(() => setLasting(true), ms);
+    return () => clearTimeout(timer);
+  }, [on, ms]);
+  return on && lasting;
+}
+
 /**
  * A screen with a board. What is read comes first: the head and a short prompt
  * lead, then the board, then the buttons and whatever changes with the answer.

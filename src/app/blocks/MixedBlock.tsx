@@ -68,7 +68,9 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
   const shown = runner.current.item;
   if (shown.type === 'ending') {
     const answer = (given: EndingAnswer) => record(shown, { result: given.result, grade: given.grade, ms: given.ms, moves: given.moves, par: given.par, note: given.note });
-    return <EndingDrill key={runner.current.key} item={shown.item} tablebase={tablebase} rules={routine.endings} head={head} onAnswer={answer} onSkip={runner.advance} onNext={runner.advance} />;
+    // As in the Endings block, the clock stands still while the tablebase is asked.
+    const waits = (waiting: boolean) => (waiting ? clock.stop() : clock.start());
+    return <EndingDrill key={runner.current.key} item={shown.item} tablebase={tablebase} rules={routine.endings} head={head} onWaiting={waits} onAnswer={answer} onSkip={runner.advance} onNext={runner.advance} />;
   }
   const answer = (given: LineAnswer): string | undefined => {
     const grade = gradeTimed(given.answer, given.ms, targetSecondsOf(shown.item.set, routine), routine.grading);

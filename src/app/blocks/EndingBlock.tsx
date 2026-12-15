@@ -1,9 +1,15 @@
 // Endings: reviews due, then the current ending, then its fresh extras. The
-// block needs the tablebase, so without a connection it is offered as skipped.
+// endings the device has tables for need no connection. Any other is played
+// against the Lichess tablebase: without a connection the block is offered as
+// skipped.
+//
+// The clock counts your thinking only: it stands still while the tablebase is
+// asked.
 
-import { useRef, useState } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { freshExtra } from '../../core/drills/ending.ts';
+import { tableMaterial } from '../../core/drills/endingTables.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import { endingOfSet } from '../../core/state/state.ts';
 import { endingQueue, fetchSets } from '../../core/training/queues.ts';
@@ -17,7 +23,7 @@ import type { BlockProps, Next } from './runner.tsx';
 export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, paused, controls, onEnd }: BlockProps & { training: Training; tablebase: Tablebase }) {
   const routine = training.config!.routine;
   const run = useRef<{ items: EndingItem[]; extras: number; example?: string; set?: string; done: number } | undefined>(undefined);
-  const [offline, setOffline] = useState(() => !navigator.onLine);
+  const [, lookAgain] = useReducer((count: number) => count + 1, 0);
 
   const next = async (): Promise<Next<EndingItem>> => {
     if (!run.current) {
@@ -52,7 +58,13 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
     return { end: 'empty' };
   };
 
-  const runner = useRunner<EndingItem>({ clock, paused: paused || offline, next, onEnd });
+  const runner = useRunner<EndingItem>({ clock, paused, next, onEnd });
+  // A position the device has no table for cannot be played without a connection.
+  const shown = runner.current?.item;
+  const offline = shown !== undefined && !navigator.onLine && tableMaterial(shown.fen) === undefined;
+  useEffect(() => {
+    if (offline) clock.stop();
+  }, [offline, clock]);
 
   const answer = (item: EndingItem, given: EndingAnswer) => {
     runner.answered();
@@ -85,9 +97,9 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
   if (offline) {
     return (
       <BlockWait head={head()}>
-        <p>Endings need an internet connection.</p>
+        <p>This ending needs an internet connection.</p>
         <div className="actions">
-          <button type="button" onClick={() => setOffline(!navigator.onLine)}>
+          <button type="button" onClick={lookAgain}>
             Try again
           </button>
           <button type="button" className="quiet" onClick={() => onEnd('skipped')}>
@@ -113,6 +125,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
           </p>
         </>
       )}
+      onWaiting={(waiting) => (waiting ? clock.stop() : clock.start())}
       onAnswer={(given) => answer(item, given)}
       onSkip={runner.advance}
       onNext={runner.advance}

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { randomRoute } from '../../core/drills/knight.ts';
 import { exampleOf, freshExtra } from '../../core/drills/ending.ts';
+import { tableMaterial } from '../../core/drills/endingTables.ts';
 import type { Route } from '../../core/drills/knight.ts';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
 import type { VisionRun as SquaresRun } from '../../core/drills/squares.ts';
@@ -533,7 +534,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const [, counted] = useState(0);
   const queue = useRef<PracticeQueue | undefined>(undefined);
   const note = useRef<string | undefined>(undefined);
-  const [offline, setOffline] = useState(() => tile.kind === 'endings' && !navigator.onLine);
+  // An ending the device has no table for is played against the Lichess tablebase, which needs a connection.
+  const [offline, setOffline] = useState(() => tile.kind === 'endings' && !navigator.onLine && !(tile.ending && tableMaterial(exampleOf(tile.ending.letters, 'white')) !== undefined));
   const end = (by: EndedBy) =>
     onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times, ...(note.current === undefined ? {} : { note: note.current }) });
 
@@ -608,7 +610,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   if (offline) {
     return (
       <BlockWait head={head}>
-        <p>Endings need an internet connection.</p>
+        <p>This ending needs an internet connection.</p>
         <div className="actions">
           <button type="button" onClick={() => setOffline(!navigator.onLine)}>
             Try again

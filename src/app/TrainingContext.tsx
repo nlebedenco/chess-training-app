@@ -3,10 +3,12 @@
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
+import { withTables } from '../core/drills/endingTables.ts';
 import { lichessTablebase } from '../core/drills/tablebase.ts';
 import type { Tablebase } from '../core/drills/tablebase.ts';
 import { Training } from '../core/training/training.ts';
 import { useStore } from './store/StoreContext.tsx';
+import { deviceTables } from './tables/endingTables.ts';
 
 interface TrainingApi {
   training: Training | undefined;
@@ -14,7 +16,8 @@ interface TrainingApi {
 }
 
 const TrainingContext = createContext<TrainingApi | undefined>(undefined);
-const tablebase = lichessTablebase();
+// The endings small enough for it are answered from tables built on the device; the rest by the Lichess tablebase.
+const tablebase = withTables(deviceTables(), lichessTablebase());
 const never = () => () => undefined;
 
 export function TrainingProvider({ children }: { children: ReactNode }) {

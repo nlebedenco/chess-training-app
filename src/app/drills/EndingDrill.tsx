@@ -20,7 +20,7 @@ import type { EndingItem } from '../../core/training/queues.ts';
 import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
-import { Navigator, PlayBoard, Stage, keysOf, sideName, useKeys } from './shared.tsx';
+import { Navigator, PlayBoard, Stage, keysOf, sideName, useKeys, useLasting } from './shared.tsx';
 
 export interface EndingAnswer {
   result: EndingResult;
@@ -38,6 +38,8 @@ export interface EndingDrillProps {
   rules: Routine['endings'];
   /** What stands above the position, given the Next button for its right end. */
   head?: (next: ReactNode) => ReactNode;
+  /** Told whenever the drill starts or stops waiting for the tablebase: that time is not yours. */
+  onWaiting?: (waiting: boolean) => void;
   onAnswer: (answer: EndingAnswer) => void;
   /** Sets the position aside untried: no grade, and it stays in the queue. */
   onSkip: () => void;
@@ -46,7 +48,7 @@ export interface EndingDrillProps {
 
 const RESULT_NAMES = ENDING_NAMES;
 
-export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, onNext }: EndingDrillProps) {
+export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer, onSkip, onNext }: EndingDrillProps) {
   const start = useMemo(() => positionFromFen(item.fen).pos!, [item.fen]);
   const winner = start.turn;
   const written = useMoveText();
@@ -99,6 +101,14 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
     );
     // Once per position.
   }, []);
+
+  // While the tablebase is asked, or could not be reached during the try, there is nothing for you to think about.
+  const waiting = busy || (problem !== undefined && !outcome);
+  useEffect(() => {
+    onWaiting?.(waiting);
+    // Only a change of the waiting itself is told.
+  }, [waiting]);
+  const slow = useLasting(busy);
 
   const finish = (result: EndingResult, count: number, note: string) => {
     const answer: EndingAnswer = { result, grade: ENDING_GRADES[result], moves: count, par: par ?? 0, ms: Math.round(thinking.current.ms), note };
@@ -198,7 +208,7 @@ export function EndingDrill({ item, tablebase, rules, head, onAnswer, onSkip, on
       <section className="panel">
         {!outcome && (
           <>
-            {busy && <p className="muted">{par === undefined ? 'Asking the tablebase for the shortest mate…' : 'The tablebase is choosing the defense…'}</p>}
+            {slow && <p className="muted">{par === undefined ? 'Asking the tablebase for the shortest mate…' : 'The tablebase is choosing the defense…'}</p>}
             {problem && (
               <div className="problem" role="alert">
                 <p>{problem}</p>

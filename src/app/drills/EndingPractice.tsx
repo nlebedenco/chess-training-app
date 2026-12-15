@@ -25,7 +25,7 @@ import { Lines } from '../../core/drills/lines.ts';
 import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
 import { useMoveText } from '../moveText.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
-import { Navigator, PlayBoard, Stage, clockText, keysOfText, sideName, useKeys, useTick } from './shared.tsx';
+import { Navigator, PlayBoard, Stage, clockText, keysOfText, sideName, useKeys, useLasting, useTick } from './shared.tsx';
 
 export interface EndingPracticeProps {
   /** The position, with the winner to move. */
@@ -88,6 +88,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const play = useRef<Play>(undefined);
   play.current ??= { lines: new Lines(fen), at: 0, trying: true, waiting: 'par', answers: new Map(), thinking: { since: performance.now(), ms: 0 } };
   const now = play.current;
+  const slow = useLasting(now.waiting !== undefined);
   const { lines } = now;
   const winner = useMemo(() => lines.position(0).turn, [lines]);
   const alive = useRef(true);
@@ -341,7 +342,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
         {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
         {/* Where the try itself ended in mate or a draw, its result has said so already. */}
         {exploring && now.par !== undefined && !(ended && outcome?.at === node.id) && <p className="digits">{standing}</p>}
-        {busy && <p className="muted">{now.waiting === 'par' ? 'Asking the tablebase for the shortest mate…' : now.waiting === 'line' ? 'Asking the tablebase for the solution…' : 'The tablebase is choosing the defense…'}</p>}
+        {slow && <p className="muted">{now.waiting === 'par' ? 'Asking the tablebase for the shortest mate…' : now.waiting === 'line' ? 'Asking the tablebase for the solution…' : 'The tablebase is choosing the defense…'}</p>}
         {now.problem !== undefined && (
           <div className="problem" role="alert">
             <p>{now.problem}</p>
