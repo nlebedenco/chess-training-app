@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from './icons.tsx';
 import { DESTINATION_NAMES, DESTINATIONS, hrefOf, useDestination } from './route.ts';
@@ -9,6 +10,9 @@ import { Sets } from './screens/Sets.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Routine } from './screens/Routine.tsx';
 import { useStore } from './store/StoreContext.tsx';
+import { Throbber } from './Throbber.tsx';
+import { useRecordRead } from './TrainingContext.tsx';
+import { updateStep } from './update.ts';
 
 const SCREENS: Record<Destination, () => ReactNode> = {
   routine: Routine,
@@ -21,11 +25,24 @@ const SCREENS: Record<Destination, () => ReactNode> = {
 /** The shell: navigation as a bar under the screen on a phone, as a rail beside it on a wide screen. */
 export function App() {
   const current = useDestination();
-  const { phase, state } = useStore();
+  const { phase, state, settling } = useStore();
+  const read = useRecordRead();
+  const update = useSyncExternalStore(updateStep.subscribe, updateStep.get);
   const Screen = SCREENS[current];
 
-  // Until the device's own storage was read there is nothing to show.
-  if (phase === 'starting') return <div className="app" />;
+  // When the app is opened it shows a throbber until it knows where it stands: the device's own storage was
+  // read, no newer version of the app is on its way, and the store has answered and the record was read with
+  // what it brought. A screen drawn before that would be drawn again a moment later.
+  if (phase === 'starting' || update !== 'done' || (phase === 'connected' && state?.problem !== 'token' && (settling || !read))) {
+    return (
+      <div className="app">
+        <div className="starting">
+          <Throbber label={update === 'loading' ? 'Getting the new version' : 'Starting'} />
+          {update === 'loading' && <p className="muted small">Getting the new version</p>}
+        </div>
+      </div>
+    );
+  }
   // A device is connected to a data store before anything else; the screen is seen once per device.
   if (phase === 'disconnected') return <Alone><Connect /></Alone>;
   if (state?.problem === 'token') return <Alone><NewToken /></Alone>;

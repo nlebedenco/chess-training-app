@@ -15,6 +15,8 @@ import { backgroundSetReader } from './setReader.ts';
 export interface StoreApi {
   /** `starting` until the device's own storage was read. */
   phase: 'starting' | 'disconnected' | 'connected';
+  /** Whether the app was just opened and has not yet heard from the store: what it shows now may change in a moment. */
+  settling: boolean;
   connection?: Connection;
   store?: DataStore;
   state?: StoreState;
@@ -50,6 +52,9 @@ interface Open {
 
 const readSet = backgroundSetReader();
 
+/** How long the app waits at its start for the store before it goes on with the device's own copy. */
+const SETTLE_MS = 5000;
+
 async function openStore(connection: Connection): Promise<Open> {
   const device = await BrowserDevice.open(DEVICE_DATABASE);
   const store = new DataStore({ device, provider: await providerFor(connection), label: connection.label, readSet });
@@ -62,6 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<Open>();
   const [state, setState] = useState<StoreState>();
   const [settings, setSettings] = useState(deviceSettings);
+  const [settling, setSettling] = useState(false);
   const current = useRef<Open>(undefined);
   const settingsNow = useRef(settings);
   settingsNow.current = settings;
@@ -86,13 +92,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPhase('disconnected');
       return;
     }
+    let timer: number | undefined;
     void openStore(saved).then((opened) => {
       if (canceled) return;
       adopt(opened);
-      void sync();
+      const settled = () => {
+        if (!canceled) setSettling(false);
+      };
+      // The screen waits for the store's answer, so that it is not drawn from the device's copy and then again.
+      // Without a connection, or with one too slow, the device's copy is what there is.
+      if (navigator.onLine) {
+        setSettling(true);
+        timer = window.setTimeout(settled, SETTLE_MS);
+      }
+      void sync().finally(settled);
     });
     return () => {
       canceled = true;
+      window.clearTimeout(timer);
     };
   }, [adopt, sync]);
 
@@ -118,6 +135,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const api = useMemo<StoreApi>(
     () => ({
       phase,
+      // The first pull is what the screen waits for; the set files that follow it are fetched in the background.
+      settling: settling && (state?.pulls ?? 0) === 0,
       ...(open ? { connection: open.connection, store: open.store } : {}),
       ...(state ? { state } : {}),
       settings,
@@ -179,7 +198,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setSettings(next);
       },
     }),
-    [phase, open, state, settings, adopt, sync],
+    [phase, open, state, settings, settling, adopt, sync],
   );
 
   return <StoreContext.Provider value={api}>{children}</StoreContext.Provider>;

@@ -288,6 +288,14 @@ button.plus {
   margin-top: 12px;
 }
 
+/* What the app shows when it is opened, until it knows where it stands: a throbber in the middle of the screen. */
+.starting {
+  grid-area: screen;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+
 /* Shown while something is read from the device's own storage. */
 .throbber {
   display: flex;
