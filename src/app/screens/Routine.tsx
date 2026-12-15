@@ -144,7 +144,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   const notes = guardNotes(guards, routine);
 
   return (
-    <div className="page">
+    <div className="page page-full">
       <Head />
       {message && (
         <p className="banner" role="status">
@@ -247,6 +247,8 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
       </section>
 
       {view.type === 'consolidation' && finished && <CycleReview training={training} day={today} />}
+      {/* The version of the app, so that an update can be told at a glance. */}
+      <p className="app-version muted digits">{__APP_VERSION__}</p>
     </div>
   );
 }

@@ -52,9 +52,12 @@ body,
   margin: 0;
 }
 
+/* The background is given on the body as well: iOS tints the bar it draws behind the status bar with the body's
+   color, not with the page's or the theme color. */
 body {
   overflow: hidden;
   overscroll-behavior: none;
+  background: var(--page);
 }
 
 h1,
@@ -1585,4 +1588,20 @@ button.tiny {
     font-size: 0.92rem;
   }
 
+}
+
+/* A page that reaches the bottom of the screen even when it is short, with the app's version in small print at
+   its bottom right. */
+.page-full {
+  position: relative;
+  min-height: 100%;
+  padding-bottom: 34px;
+}
+
+.app-version {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  margin: 0;
+  font-size: 0.7rem;
 }
