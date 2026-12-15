@@ -277,6 +277,36 @@ describe('the data store', () => {
     expect(provider.files.has('log/attempts/2026-12/07.csv')).toBe(true);
   });
 
+  it('fetches the attempts of a month from before the days it keeps, once', async () => {
+    const old = (day: string, item: string) => `${ATTEMPT_COLUMNS.join(',')}\n${attempt(`2026-09-${day}T18:00:00.000Z`, item, 'PC', 'wrong')}\n`;
+    const provider = new MemoryProvider({ ...sampleFiles(), 'log/attempts/2026-09/03.csv': old('03', 'a'), 'log/attempts/2026-09/20.csv': old('20', 'b'), 'log/attempts/2026-08/11.csv': old('11', 'c'), 'log/attempts/2026-11/02.csv': old('02', 'd'), 'log/attempts/2026-11/20.csv': old('20', 'e') });
+    const device = new MemoryDevice();
+    const store = open(provider, 'PC', device);
+    await store.open();
+    await store.sync();
+    expect(await store.recordMonths()).toEqual(['2026-08', '2026-09', '2026-11']);
+    // The device keeps the last weeks only.
+    expect(await store.read('log/attempts/2026-09/03.csv')).toBeUndefined();
+
+    const month = await store.attemptsOfMonth('2026-09');
+    expect(month!.map(([path, text]) => [path, text.trim().split('\n').length])).toEqual([['log/attempts/2026-09/03.csv', 2], ['log/attempts/2026-09/20.csv', 2]]);
+    // The other month was left alone.
+    expect(await store.read('log/attempts/2026-08/11.csv')).toBeUndefined();
+
+    // A month the device holds the last days of is completed.
+    expect(await store.read('log/attempts/2026-11/20.csv')).toBeDefined();
+    expect(await store.read('log/attempts/2026-11/02.csv')).toBeUndefined();
+    expect((await store.attemptsOfMonth('2026-11'))!.map(([path]) => path)).toEqual(['log/attempts/2026-11/02.csv', 'log/attempts/2026-11/20.csv']);
+
+    // Kept from then on: no connection is needed for it again, but one is for a month not fetched yet.
+    provider.offline = true;
+    expect((await store.attemptsOfMonth('2026-09'))!.length).toBe(2);
+    expect(await store.attemptsOfMonth('2026-08')).toBeUndefined();
+    provider.offline = false;
+    expect((await store.attemptsOfMonth('2026-08'))!.length).toBe(1);
+    expect(store.state.problem).toBeUndefined();
+  });
+
   it('refuses a store in a newer format and only reads one in an older format', async () => {
     const newer = sampleFiles();
     newer['config/profile.yaml'] = newer['config/profile.yaml']!.replace('format: 1', 'format: 2');

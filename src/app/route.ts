@@ -1,15 +1,16 @@
-// The five destinations of the app. The current one is kept in the address
+// The six destinations of the app. The current one is kept in the address
 // after the #, so that a reload and the back button work on a static site.
 
 import { useEffect, useState } from 'react';
 
-export const DESTINATIONS = ['routine', 'practice', 'progress', 'sets', 'settings'] as const;
+export const DESTINATIONS = ['routine', 'practice', 'progress', 'log', 'sets', 'settings'] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
 export const DESTINATION_NAMES: Record<Destination, string> = {
   routine: 'Routine',
   practice: 'Practice',
   progress: 'Progress',
+  log: 'Log',
   sets: 'Sets',
   settings: 'Settings',
 };

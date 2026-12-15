@@ -69,6 +69,8 @@ export class Training {
   state: TrainingState = emptyState();
   /** The record lines of the last weeks, each list in time order. */
   attempts: AttemptLine[] = [];
+  /** The first day those lines were read from; empty until the record was read. */
+  recordFrom = '';
   vision: VisionLine[] = [];
   sessions: SessionLine[] = [];
   /** Whether the record was read at least once. */
@@ -183,6 +185,7 @@ export class Training {
       void this.store.sync('none');
     }
 
+    this.recordFrom = from;
     this.attempts = byTime(attempts);
     this.vision = byTime(vision);
     this.sessions = byStart(sessions);

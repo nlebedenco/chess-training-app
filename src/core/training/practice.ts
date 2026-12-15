@@ -5,14 +5,14 @@
 
 import type { Routine } from '../config/schema.ts';
 import { lettersOfName } from '../drills/ending.ts';
-import { inForm, pickForm } from '../drills/forms.ts';
+import { inForm, isForm, pickForm, transformFen } from '../drills/forms.ts';
 import { DRILL_NAMES, VISION_LEVELS, visionLevel } from '../drills/vision.ts';
 import type { VisionDrill, VisionRun } from '../drills/vision.ts';
 import { collectionOf } from '../progress/progress.ts';
-import { themeOfSet } from '../state/state.ts';
+import { drillOfSet, isRandomEnding, themeOfSet } from '../state/state.ts';
 import type { Drill, TrainingState } from '../state/state.ts';
 import { themeName } from './queues.ts';
-import type { PositionItem } from './queues.ts';
+import type { EndingItem, PositionItem } from './queues.ts';
 import type { Training } from './training.ts';
 
 /** Positions already shown that belong together: a collection, a theme, a Calculation level or an ending. */
@@ -26,7 +26,8 @@ export interface PracticeSource {
 
 const CALC_NAMES: Record<string, string> = { 'mates-in-2': 'Mate in 2', 'mates-in-3': 'Mate in 3', 'win-material': 'Win material' };
 
-function sourceName(drill: Drill, set: string): { key: string; name: string } {
+/** The collection a set file belongs to, with the name Practice gives it. */
+export function sourceName(drill: Drill, set: string): { key: string; name: string } {
   if (drill === 'calc') {
     const folder = set.split('/')[0]!;
     return { key: folder, name: CALC_NAMES[folder] ?? folder };
@@ -151,4 +152,28 @@ export class PracticeQueue {
       return { id, set: position.file, kind: 'review', form, position: inForm(position, form), ...(theme === undefined ? {} : { theme }) };
     }
   }
+}
+
+/** One position to practice: a set position with its solution, or an ending to play out. */
+export type PracticeItem = { type: 'position'; item: PositionItem } | { type: 'ending'; item: EndingItem };
+
+/**
+ * A position of the record, in the form it was shown in: a set position by its
+ * Id, a random ending position by its FEN. Nothing when its set file is gone,
+ * or not on this device and out of reach.
+ */
+export async function recordedPosition(training: Training, at: { item: string; set: string; form: string }): Promise<PracticeItem | undefined> {
+  const form = isForm(at.form) ? at.form : '';
+  const ending = drillOfSet(at.set) === 'endings';
+  if (ending && isRandomEnding(at.item)) return { type: 'ending', item: { id: at.item, set: at.set, kind: 'review', form, fen: transformFen(at.item, form) } };
+  // The set file is fetched if it is new or changed; without a connection the device's copy serves.
+  await training.store.sync((path) => path === at.set);
+  const position = await training.store.position(at.item);
+  if (!position) return undefined;
+  if (ending) {
+    if (position.fen === undefined) return undefined;
+    return { type: 'ending', item: { id: at.item, set: position.file, kind: 'review', form, fen: transformFen(position.fen, form), number: position.number } };
+  }
+  const theme = themeOfSet(position.file);
+  return { type: 'position', item: { id: at.item, set: position.file, kind: 'review', form, position: inForm(position, form), ...(theme === undefined ? {} : { theme }) } };
 }

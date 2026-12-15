@@ -203,6 +203,32 @@ export class DataStore {
     return ((await this.mirror.listing('log/attempts')) ?? []).filter((entry) => entry.folder).map((entry) => entry.name).sort();
   }
 
+  /**
+   * The attempt files of a month, each with its text, the earliest day first. The device keeps the record
+   * of the last weeks only: a month from before is fetched here, once, and kept from then on. Nothing when
+   * a file is missing and the store cannot be reached.
+   */
+  async attemptsOfMonth(month: string): Promise<[path: string, text: string][] | undefined> {
+    const folder = `log/attempts/${month}`;
+    const held = async (): Promise<[string, string][] | undefined> => {
+      const files: [string, string][] = [];
+      for (const path of await this.files(folder)) {
+        const text = await this.read(path);
+        if (text === undefined) return undefined;
+        files.push([path, text]);
+      }
+      return files;
+    };
+    const now = await held();
+    if (now !== undefined && now.length > 0) return now;
+    let reached = false;
+    await this.run(async () => {
+      await this.mirror.pull({ folder: (path) => folder === path || folder.startsWith(`${path}/`), file: (path) => path.startsWith(`${folder}/`) });
+      reached = true;
+    });
+    return reached ? await held() : undefined;
+  }
+
   /** What the device holds about each set file read so far, in path order. */
   async sets(): Promise<StoredSet[]> {
     return (await this.device.entries<StoredSet>('sets')).map(([, set]) => set);

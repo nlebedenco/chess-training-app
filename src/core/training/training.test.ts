@@ -12,6 +12,7 @@ import { MemoryDevice } from '../store/device.ts';
 import { MemoryProvider } from '../store/memoryProvider.ts';
 import { sampleFiles, seeded } from '../testSupport.ts';
 import { CalcNew, calcLevel, calcReturning, endingQueue, endingsProgress, matesNewPerDay, matesQueue, tacticsPlan, tacticsQueue, targetSecondsOf } from './queues.ts';
+import { recordedPosition } from './practice.ts';
 import { Training } from './training.ts';
 import type { AttemptFields } from './training.ts';
 
@@ -440,6 +441,29 @@ describe('training against a data store', () => {
     expect(plan.items.some((item) => item.id === failed)).toBe(false);
     expect(plan.extras).toBe(2);
     expect(tomorrow.state.items.get(failed)).toMatchObject({ streak: 1, seen: 2 });
+  });
+
+  it('finds a position of the record again, in the form it was shown in', async () => {
+    const { training } = await open();
+    const [mate] = await matesQueue(training, { max: 30 });
+    const plain = await recordedPosition(training, { item: mate!.id, set: mate!.set, form: '' });
+    expect(plain).toMatchObject({ type: 'position', item: { id: mate!.id, set: mate!.set, form: '' } });
+    const swapped = await recordedPosition(training, { item: mate!.id, set: mate!.set, form: 'swapped' });
+    if (plain?.type !== 'position' || swapped?.type !== 'position') throw new Error('not a set position');
+    expect(swapped.item.position.fen).not.toBe(plain.item.position.fen);
+    expect(swapped.item.position.fen!.split(' ')[1]).not.toBe(plain.item.position.fen!.split(' ')[1]);
+
+    // An ending's own position by its Id, a random one by its FEN.
+    const fixed = (await endingQueue(training)).items[0]!;
+    expect(await recordedPosition(training, { item: fixed.id, set: fixed.set, form: '' })).toMatchObject({ type: 'ending', item: { id: fixed.id, fen: fixed.fen, number: 1 } });
+    const random = '8/8/8/3k4/8/8/8/KQ6 w - - 0 1';
+    expect(await recordedPosition(training, { item: random, set: fixed.set, form: '' })).toMatchObject({ type: 'ending', item: { id: random, fen: random } });
+    const turned = await recordedPosition(training, { item: random, set: fixed.set, form: 'swapped' });
+    expect(turned).toMatchObject({ type: 'ending', item: { id: random, form: 'swapped' } });
+    expect(turned!.type === 'ending' && turned!.item.fen.split(' ')[1]).toBe('b');
+
+    // A position that is in no set file any more.
+    expect(await recordedPosition(training, { item: 'gone', set: mate!.set, form: '' })).toBeUndefined();
   });
 
   it('records the answers of a Vision run in the day file of the Vision record', async () => {

@@ -17,6 +17,7 @@ const PATHS: Record<Destination, ReactNode> = {
     </>
   ),
   progress: <path d="M4 20h16M7 16v-4M12 16V7M17 16v-7" />,
+  log: <path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01" />,
   sets: (
     <>
       <path d="M12 4 4 8l8 4 8-4-8-4Z" />

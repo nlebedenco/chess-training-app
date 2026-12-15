@@ -18,10 +18,9 @@ import type { Tablebase } from '../../core/drills/tablebase.ts';
 import { itemWeights, reachPieces, runKey, targetSeconds } from '../../core/drills/vision.ts';
 import type { VisionRun } from '../../core/drills/vision.ts';
 import { askedStep, hasPassed, median } from '../../core/state/state.ts';
-import { PracticeQueue, practiceTiles } from '../../core/training/practice.ts';
-import type { PracticeSource, PracticeTile, TileGroup } from '../../core/training/practice.ts';
+import { PracticeQueue, practiceTiles, recordedPosition } from '../../core/training/practice.ts';
+import type { PracticeItem, PracticeSource, PracticeTile, TileGroup } from '../../core/training/practice.ts';
 import { calcMoves, isMaterial } from '../../core/training/queues.ts';
-import type { EndingItem, PositionItem } from '../../core/training/queues.ts';
 import type { Training, VisionFields } from '../../core/training/training.ts';
 import { BlockClock } from '../blocks/clock.ts';
 import type { EndedBy } from '../blocks/clock.ts';
@@ -46,7 +45,7 @@ import { useTraining } from '../TrainingContext.tsx';
 /** What a practice run is limited by. */
 type Limit = { by: 'minutes'; value: number } | { by: 'count'; value: number } | { by: 'none' };
 
-interface Choice {
+export interface Choice {
   tile: PracticeTile;
   /** For a Vision drill: the drill from the side chosen. */
   run?: VisionRun;
@@ -55,10 +54,12 @@ interface Choice {
   positionSeconds?: number;
   /** The sources to draw from: all of the tile's, or the one chosen. */
   sources: PracticeSource[];
+  /** One position of the record, in place of the sources: the run is that position and no other. */
+  only?: { item: string; set: string; form: string };
 }
 
 /** What is shown when a practice run is over. It lives on this screen only. */
-interface Summary {
+export interface Summary {
   choice: Choice;
   by: EndedBy;
   seconds: number;
@@ -367,7 +368,7 @@ class Tally {
 }
 
 /** A practice run: the drill's own component, with the answers counted here instead of recorded. */
-function PracticeRun({ training, tablebase, choice, onEnd }: RunProps) {
+export function PracticeRun({ training, tablebase, choice, onEnd }: RunProps) {
   // While a drill runs, the navigation gives way on a phone, the screen stays on, and the app does not update itself.
   useEffect(() => {
     setSessionOpen(true);
@@ -503,7 +504,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   );
 }
 
-type Shown = { type: 'position'; item: PositionItem } | { type: 'ending'; item: EndingItem };
+type Shown = PracticeItem;
 
 const OUTCOMES: Record<string, string[]> = {
   mates1: ['Right', 'Wrong'],
@@ -535,13 +536,34 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const queue = useRef<PracticeQueue | undefined>(undefined);
   const note = useRef<string | undefined>(undefined);
   // An ending the device has no table for is played against the Lichess tablebase, which needs a connection.
-  const [offline, setOffline] = useState(() => tile.kind === 'endings' && !navigator.onLine && !(tile.ending && tableMaterial(exampleOf(tile.ending.letters, 'white')) !== undefined));
+  const isEnding = tile.kind === 'endings';
+  const [offline, setOffline] = useState(() => tile.ending !== undefined && !navigator.onLine && tableMaterial(exampleOf(tile.ending.letters, 'white')) === undefined);
+  const given = useRef(false);
   const end = (by: EndedBy) =>
     onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times, ...(note.current === undefined ? {} : { note: note.current }) });
 
   const next = async (): Promise<Next<Shown>> => {
     if (clock.expired()) return { end: 'time' };
     if (limit.by === 'count' && tally.current.answers >= limit.value) return { end: 'count' };
+    if (choice.only) {
+      // The one position asked for, as the record has it.
+      if (given.current) return { end: 'count' };
+      given.current = true;
+      const item = await recordedPosition(training, choice.only);
+      if (!item) {
+        note.current = 'This position is no longer in the data store, or its set file could not be fetched.';
+        return { end: 'empty' };
+      }
+      if (item.type === 'position' && isMaterial(item.item.set)) {
+        try {
+          await engine().start();
+        } catch (error) {
+          note.current = `This position needs the engine: ${error instanceof Error ? error.message : 'it could not be started'}.`;
+          return { end: 'empty' };
+        }
+      }
+      return { item };
+    }
     if (tile.ending) {
       // A fresh position each time, made as the routine makes its extras: there is no end to them.
       const { name, letters } = tile.ending;
@@ -590,7 +612,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         <h2>{tile.name}</h2>
         <p className="muted small digits">Not recorded · {time}</p>
       </div>
-      {controls && <div className="block-controls">{controls}</div>}
+      {/* A position practiced alone has no next one: the arrow is the way back. */}
+      {controls && !choice.only && <div className="block-controls">{controls}</div>}
     </section>
   );
   // Once the last position has its answer, Next would only end the run, which the back arrow does: it is left out.
@@ -600,12 +623,12 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
     <BlockHead
       title={tile.name}
       clock={clock}
-      count={`Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`}
+      count={choice.only ? 'Not recorded' : `Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`}
       back={<StopArrow onStop={() => end('stopped')} />}
       next={over ? undefined : next}
     />
   );
-  const head = tile.ending ? positionHead(clockText(choice.positionSeconds ?? 0)) : blockHead();
+  const head = isEnding ? positionHead(clockText(choice.positionSeconds ?? 0)) : blockHead();
 
   if (offline) {
     return (

@@ -8,7 +8,7 @@ The app holds logic and looks only. Positions, the routine's numbers and the tra
 
 Stages 1 to 6 of the plan, which is all of release 1:
 
-- the app shell: five destinations, a layout for phone, tablet and PC, and the board with the Merida pieces;
+- the app shell: six destinations, a layout for phone, tablet and PC, and the board with the Merida pieces;
 - the `training` command with `check`, `add`, `fix`, `import` and `rebuild`, for looking after the data repo;
 - the format of the data repo's config files and position sets, with a made-up example in [sample-data/](sample-data);
 - the data store: the connect screen, reading with a copy kept on the device, the queue of changes waiting to be pushed, and the Sets screen;
@@ -18,6 +18,7 @@ Stages 1 to 6 of the plan, which is all of release 1:
 - the later levels: Vision levels 2 to 4 (Lines, Reach, Hidden knight routes) with checks of passed drills and the retirement of the Knight routes block; tactics themes with Learn, Mix and Maintain, probes, fading, and puzzle ratings by the Glicko-2 method; Calculation at mate in 3, and win-material blocks judged by the Stockfish engine, which runs in the browser;
 - Progress: a card per line of the routine's “What to watch” table, among them training time per session and cycle, recall on reviews, positions mastered by collection, the Calculation split, the endings' grades, a board-shaped heat map per square drill, the review load of the coming days, and the guards;
 - Practice: a tile per drill and per level or ending already opened, for a time or a number of positions, drawing only on positions the routine has shown, and recording nothing;
+- Log: the misses of the position drills in one list, narrowed by drill and by days and put in any column's order, each opening its position in Practice;
 - an installable app that works offline and updates itself at its next start.
 
 ## Setting up

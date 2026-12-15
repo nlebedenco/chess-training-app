@@ -482,11 +482,11 @@ Assuming a session every day and new positions arriving as fast as the routine c
 - **A readout instead of a guess.** GitHub reports each repo's size; the Sets screen shows it with the growth per year so far.
 - **The way out, if ever needed.** The size is almost all history, not content: the files themselves grow by about 13 MB a year. Collapsing the history into a single commit keeps every record and returns the repo to that size; only the commit-by-commit diary is lost.
 
-The first start on a new device does not grow with the years either: it fetches the config, the position sets, the checkpoint and the last 30 days of records (section 2). Only a rebuild reads the whole record, at two files per training day. After ten years that is about 6,000 files, more than the 5,000 requests GitHub allows in an hour, so a rebuild that old is better run with `training rebuild` on the PC from your local clone, where no requests are needed.
+The first start on a new device does not grow with the years either: it fetches the config, the position sets, the checkpoint and the last 30 days of records (section 2). Only a rebuild reads the whole record, at two files per training day; the Log fetches an older month of attempts when it is asked for one, and the device keeps it. After ten years that is about 6,000 files, more than the 5,000 requests GitHub allows in an hour, so a rebuild that old is better run with `training rebuild` on the PC from your local clone, where no requests are needed.
 
 ## 5. Screens and layout
 
-Five destinations: **Routine** (the session), **Practice**, **Progress** (the dashboard), **Sets** (the data sets), **Settings**.
+Six destinations: **Routine** (the session), **Practice**, **Progress** (the dashboard), **Log** (the misses), **Sets** (the data sets), **Settings**.
 
 **Reading order.** A screen is read from the top left to the bottom right, so what is read comes first and the board after it: text to the left of the board on a wide screen, above it on a phone. Buttons sit on the left or at the bottom. **Next** is the exception: where a screen has one, it is at the top right, the last button of the line above the drill, so it is in the same place in every drill. In Practice it is left out where it would only end the run (the time is up, or the last position of the count has its answer): the back arrow, at the top left, leads to the same screen. The position viewer of Sets keeps its pair, Previous and Next, together. Every screen with a board follows this: the drills, Practice and the position viewer of Sets.
 
@@ -505,11 +505,11 @@ Phone, portrait: a short reading area on top (the block's line and what is asked
 | 4.2 s                          |  answer area
 | [ I don't know ]               |  (keys for Name square, line editor for Calculation)
 +--------------------------------+
-| Routine Practice Progress Sets |  hidden while a drill runs
+| Routine Practice Progress Log  |  hidden while a drill runs
 +--------------------------------+
 ```
 
-The navigation shows only on the five screens it leads to: Routine, Practice, Progress, Sets and Settings. A screen opened from one of them (a Practice drill's own screen, Game rating, a set file being browsed) has a back arrow at the top left instead and no navigation under it.
+The navigation shows only on the six screens it leads to: Routine, Practice, Progress, Log, Sets and Settings. A screen opened from one of them (a Practice drill's own screen, Game rating, a set file being browsed) has a back arrow at the top left instead and no navigation under it.
 
 Tablet in landscape and PC: a narrow navigation rail on the left, then the reading column, then the board on the right, as large as the window height allows. The reading column holds what is asked at the top, the answer area and buttons under it, and what the phone has to hide: the day's blocks with planned and used minutes, and the Calculation line editor at full size.
 
@@ -720,6 +720,15 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - Mixed test (rolling over the last 4 cycles), the benchmark score, game rating, with a screen to add, change and remove its entries (a date and a rating each), kept in `ratings.csv`
 - Guards: whether a backlog or recall guard is active and what today's new-item limits are
 
+**Log** lists the misses of the routine's position drills, one line for each: Mate in 1, Tactics (own-game positions included), Calculation and Endings, with their positions of the mixed test. A miss is a graded attempt that was answered wrong, given up or failed. A slow answer is none, nor is a Calculation line found on the board, a skipped ending or the second try of a day. A line shows the date and time, the drill, the collection, what the record noted (the move played, the line that failed, how the ending was lost) and the time taken.
+
+- **Narrowing.** By drill, and by a first and a last day.
+- **Order.** The latest miss first. A click on a column's heading puts the list in that column's order, a second click turns it around.
+- **Scrolling.** The list grows as its end is reached. The device keeps the record of the last 30 days; older months are fetched one at a time as the list reaches them, and all at once where the order or the first day asks for them. A month fetched is kept on the device.
+- **Practicing.** A click on a line opens that position alone, in the form it was missed in: a set position by its Id, a random ending position by its FEN. It runs as in Practice and nothing is recorded; the arrow at the top left leads back to the list, which stands where it was left. The line is the only way in: it has no button of its own.
+
+Practice draws nothing from the misses by itself: a missed position is practiced again when you pick it here.
+
 **Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and the findings of `training check`. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask.
 
 **Practice** is a selection screen with one tile per drill, under four headings. Vision: Find square, Name square, Square colors, each later Vision drill already opened, and Knight routes (a block of its own in the routine; here it stands with the other board-vision drills). Patterns: Mate in 1 and Tactics. Calculation: each level already opened. Endings: every elementary mate of the routine's order, open from the first day whatever the routine has reached. A heading with nothing opened yet shows one grayed-out tile, so that every drill of the routine can be seen from the first day.
@@ -923,3 +932,4 @@ About the levels that open later:
 56. **Waiting for the tablebase is not timed,** at your request: the clocks of the Endings block, the mixed test and the session stand still meanwhile.
 57. **A mastered position leaves the schedule,** at your request, in every drill, own-game positions included: sets can always be added to, so a schedule that only grows would in the end leave no room for new material. The routine's own "mastered" is the rule, with the two numbers the config already has.
 58. **A failed random ending position comes back,** at your request: it is scheduled like any reviewed position and, when due, takes one of the day's 3 extras. It leaves by the same rule as everything else.
+59. **The misses are browsed on a Log screen,** at your request, in place of a list of misses on each Practice screen: one list over all position drills, narrowed by drill and by days, in any column's order, the latest first. A line opens its position in Practice. Practice itself draws nothing from the misses.
