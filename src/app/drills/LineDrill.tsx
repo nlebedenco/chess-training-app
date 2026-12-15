@@ -9,9 +9,8 @@ import type { ReactNode } from 'react';
 import type { Answer } from '../../core/drills/grading.ts';
 import { acceptsMove, mainLine, solutionText, startOf } from '../../core/sets/solution.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
-import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
-import { PlayBoard, Stage, keysOf, keysOfText, seconds, sideName, useKeys, useTick } from './shared.tsx';
+import { PlayBoard, Stage, seconds, sideName, useKeys, useTick } from './shared.tsx';
 
 export interface LineAnswer {
   answer: Answer;
@@ -47,7 +46,6 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
   const [phase, setPhase] = useState<'solve' | 'right' | 'missed' | 'replay' | 'replayed'>('solve');
   const [step, setStep] = useState(0);
   const [pos, setPos] = useState(start);
-  const [lastMove, setLastMove] = useState<[Key, Key] | undefined>(() => keysOfText(position.lastMove));
   const [waiting, setWaiting] = useState(false);
   const [outcome, setOutcome] = useState<{ answer: Answer; ms: number; shown: string | undefined }>();
   const started = useRef(performance.now());
@@ -81,7 +79,6 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
         setPhase('replay');
         setStep(0);
         setPos(start);
-        setLastMove(keysOfText(position.lastMove));
       }, result === 'wrong' ? 600 : 0);
     }
   };
@@ -91,7 +88,6 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
     const after = pos.clone();
     after.play(move);
     setPos(after);
-    setLastMove(keysOf(move));
     const reply = line[at + 1];
     // The line ends with your move: a reply written after it is not waited for.
     if (after.isEnd() || !reply || at + 2 >= line.length) return true;
@@ -100,7 +96,6 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
       const next = after.clone();
       next.play(reply.move);
       setPos(next);
-      setLastMove(keysOf(reply.move));
       setStep(at + 2);
       setWaiting(false);
     }, REPLY_MS);
@@ -116,8 +111,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
         const after = pos.clone();
         after.play(move);
         setPos(after);
-        setLastMove(keysOf(move));
-        answer('wrong', san);
+            answer('wrong', san);
       } else if (advance(move, step)) answer('right');
     } else if (phase === 'replay') {
       // Only the solution's own move is taken; anything else goes back.
@@ -142,7 +136,7 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
 
   return (
     <Stage
-      board={<PlayBoard pos={pos} orientation={turn} lastMove={lastMove} canMove={(phase === 'solve' || phase === 'replay') && !waiting} onPlay={play} />}
+      board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} onPlay={play} />}
       head={head?.(nextButton)}
       prompt={
         phase === 'solve' ? (

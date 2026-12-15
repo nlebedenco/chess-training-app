@@ -21,7 +21,7 @@ import { Board } from '../Board.tsx';
 import type { DrawShape, Key } from '../Board.tsx';
 import { useReplay } from './replay.ts';
 import { useMoveText } from '../moveText.ts';
-import { PlayBoard, Stage, clockText, keysOf, sideName, useKeys, useTick } from './shared.tsx';
+import { PlayBoard, Stage, clockText, sideName, useKeys, useTick } from './shared.tsx';
 
 export interface CalcAnswer {
   result: CalcResult;
@@ -134,7 +134,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const [result, setResult] = useState<CalcResult>();
   // Mates left to find on the board, and where the one in hand stands.
   const [finds, setFinds] = useState<FindTask[]>([]);
-  const [found, setFound] = useState<{ pos: Position; moves: number; lastMove?: [Key, Key] }>();
+  const [found, setFound] = useState<{ pos: Position; moves: number }>();
   const started = useRef(performance.now());
   const replay = useReplay(position);
   useTick(1000, phase === 'write');
@@ -271,7 +271,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       return setFound({ pos: rest[0]!.pos, moves: rest[0]!.moves });
     }
     after.play(step.reply);
-    setFound({ pos: after, moves: found.moves - 1, lastMove: keysOf(step.reply) });
+    setFound({ pos: after, moves: found.moves - 1 });
   };
 
   // What is drawn on the locked board: your first move, and the line being written.
@@ -360,11 +360,11 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
         )}
       </div>
     ) : phase === 'find' && found ? (
-      <PlayBoard pos={found.pos} orientation={turn} lastMove={found.lastMove} canMove={!judging} onPlay={playFind} />
+      <PlayBoard pos={found.pos} orientation={turn} canMove={!judging} onPlay={playFind} />
     ) : phase === 'checking' || phase === 'failed' ? (
       <Board fen={makeFen(start.toSetup())} orientation={turn} turn={turn} check={start.isCheck()} />
     ) : (
-      <PlayBoard pos={replay.pos} orientation={turn} lastMove={replay.lastMove} canMove={!replay.waiting && !replay.done} onPlay={replay.play} />
+      <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} onPlay={replay.play} />
     );
 
   // Next stands at the right end of the line above: once the position has its result it waits for the solution to be played.

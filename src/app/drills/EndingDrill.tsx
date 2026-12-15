@@ -17,10 +17,9 @@ import type { EndingResult } from '../../core/drills/grading.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
-import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
-import { Navigator, PlayBoard, Stage, keysOf, sideName, useKeys, useLasting } from './shared.tsx';
+import { Navigator, PlayBoard, Stage, sideName, useKeys, useLasting } from './shared.tsx';
 
 export interface EndingAnswer {
   result: EndingResult;
@@ -53,7 +52,6 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
   const winner = start.turn;
   const written = useMoveText();
   const [pos, setPos] = useState<Position>(start);
-  const [lastMove, setLastMove] = useState<[Key, Key]>();
   const [par, setPar] = useState<number>();
   const [busy, setBusy] = useState(true);
   const [problem, setProblem] = useState<string>();
@@ -123,7 +121,6 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
     const after = pos.clone();
     after.play(move);
     setPos(after);
-    setLastMove(keysOf(move));
     setMoves(count);
     if (after.isCheckmate()) return finish(gradeEnding({ solved: true, moves: count, par, ms: thinking.current.ms }, rules), count, '');
     if (after.isEnd()) return finish('failed', count, after.isStalemate() ? 'stalemate' : 'draw');
@@ -139,7 +136,6 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
         const next = after.clone();
         next.play(replyMove);
         setPos(next);
-        setLastMove(keysOf(replyMove));
         if (lost) return finish('failed', count, 'lost a piece');
         thinking.current.since = performance.now();
       },
@@ -183,7 +179,7 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
 
   return (
     <Stage
-      board={<PlayBoard pos={shown} orientation={winner} lastMove={line ? undefined : lastMove} canMove={!outcome && !busy && par !== undefined && !problem} onPlay={play} />}
+      board={<PlayBoard pos={shown} orientation={winner} canMove={!outcome && !busy && par !== undefined && !problem} onPlay={play} />}
       under={
         outcome && line ? (
           <Navigator atStart={line.at === 0} atEnd={line.at === line.positions.length - 1} onStart={() => step(-Infinity)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={() => step(Infinity)} />

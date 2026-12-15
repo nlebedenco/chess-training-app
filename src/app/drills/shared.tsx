@@ -5,7 +5,7 @@ import type { Position } from 'chessops/chess';
 import { chessgroundDests } from 'chessops/compat';
 import { makeFen } from 'chessops/fen';
 import type { NormalMove, Role } from 'chessops/types';
-import { makeSquare, parseSquare } from 'chessops/util';
+import { parseSquare } from 'chessops/util';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { moveFromSquares } from '../../core/chess/position.ts';
@@ -13,12 +13,6 @@ import { Board } from '../Board.tsx';
 import { DayPanel } from '../session/DayPanel.tsx';
 import type { DrawShape, Key } from '../Board.tsx';
 
-/** The two squares of a move, for the board's highlight. */
-export const keysOf = (move: { from: number; to: number }): [Key, Key] => [makeSquare(move.from), makeSquare(move.to)];
-
-/** The two squares of a move written as four characters, such as e8d7. */
-export const keysOfText = (text: string | undefined): [Key, Key] | undefined =>
-  text === undefined ? undefined : [text.slice(0, 2) as Key, text.slice(2, 4) as Key];
 
 /** Seconds with one decimal: 6.4 s. */
 export const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
@@ -154,7 +148,6 @@ export interface PlayBoardProps {
   pos: Position;
   /** The side at the bottom. */
   orientation: 'white' | 'black';
-  lastMove?: [Key, Key] | undefined;
   /** Whether the side to move may be moved. */
   canMove: boolean;
   shapes?: DrawShape[];
@@ -164,7 +157,7 @@ export interface PlayBoardProps {
 }
 
 /** A board on which the side to move plays by the rules; a pawn reaching the last rank asks what it becomes. */
-export function PlayBoard({ pos, orientation, lastMove, canMove, shapes, marks, onPlay }: PlayBoardProps) {
+export function PlayBoard({ pos, orientation, canMove, shapes, marks, onPlay }: PlayBoardProps) {
   const [promoting, setPromoting] = useState<{ from: number; to: number }>();
   // Drawing again puts the pieces back where the position has them, after a move that was not taken.
   const [, redraw] = useReducer((count: number) => count + 1, 0);
@@ -193,7 +186,6 @@ export function PlayBoard({ pos, orientation, lastMove, canMove, shapes, marks, 
         orientation={orientation}
         turn={pos.turn}
         dests={canMove && !promoting ? chessgroundDests(pos) : undefined}
-        lastMove={lastMove}
         check={pos.isCheck()}
         shapes={shapes}
         marks={marks}

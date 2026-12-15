@@ -1,5 +1,4 @@
 import { makeFen } from 'chessops/fen';
-import type { Key } from '@lichess-org/chessground/types';
 import { useEffect, useMemo, useState } from 'react';
 import { formatFinding } from '../../core/finding.ts';
 import type { Finding } from '../../core/finding.ts';
@@ -202,8 +201,7 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
   const view = useMemo(() => {
     if (!position) return undefined;
     const start = startOf(position);
-    const lastMove = position.lastMove ? ([position.lastMove.slice(0, 2), position.lastMove.slice(2)] as [Key, Key]) : undefined;
-    return { start, fen: makeFen(start.toSetup()), lastMove };
+    return { start, fen: makeFen(start.toSetup()) };
   }, [position]);
 
   const go = (to: number) => {
@@ -228,7 +226,7 @@ function Browser({ file, onClose }: { file: string; onClose: () => void }) {
   return (
     <Stage
       // The side to move is at the bottom, as in the drills. Nothing can be moved here.
-      board={<Board fen={view.fen} orientation={view.start.turn} turn={view.start.turn} lastMove={view.lastMove} check={view.start.isCheck()} />}
+      board={<Board fen={view.fen} orientation={view.start.turn} turn={view.start.turn} check={view.start.isCheck()} />}
       head={
         <section className="panel block-head">
           <BackArrow label="Back to Sets" onBack={onClose} />

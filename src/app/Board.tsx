@@ -35,8 +35,6 @@ export interface BoardProps {
   turn?: 'white' | 'black';
   /** Where each piece of the side to move may go. Left out, nothing can be moved. */
   dests?: Map<Key, Key[]>;
-  /** The two squares of the last move, shown as a highlight. */
-  lastMove?: [Key, Key];
   /** Whether the side to move is in check. */
   check?: boolean;
   /** Whether file letters and rank numbers are shown. */
@@ -56,7 +54,6 @@ export function Board({
   orientation = 'white',
   turn = 'white',
   dests,
-  lastMove,
   check = false,
   coordinates = true,
   shapes,
@@ -79,10 +76,10 @@ export function Board({
     fen,
     orientation,
     turnColor: turn,
-    lastMove,
     check,
     coordinates,
-    highlight: { lastMove: true, check: true, custom: marks ?? new Map() },
+    // The squares of a move made are not colored: the pieces show where it went.
+    highlight: { lastMove: false, check: true, custom: marks ?? new Map() },
     movable: { free: false, color: dests ? turn : undefined, dests: dests ?? new Map(), showDests: settings.showLegalMoves },
     draggable: { enabled: settings.dragPieces },
     drawable: { enabled: false, visible: true, autoShapes: shapes ?? [] },

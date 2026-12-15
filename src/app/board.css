@@ -30,10 +30,6 @@
 
 /* Chessground's own marks, in one color each whether the square is light or dark: its translucent ones
    come out as two shades. */
-.cg-wrap cg-board square.last-move {
-  background-color: #c9cf6a;
-}
-
 .cg-wrap cg-board square.selected {
   background-color: #7d9461;
 }
