@@ -18,6 +18,7 @@ import type { VisionFields } from '../../core/training/training.ts';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
+import { drillDone } from '../feedback.ts';
 import { Stage, clockText, useKeys, useTick } from './shared.tsx';
 import type { RunHead } from './shared.tsx';
 
@@ -42,10 +43,10 @@ export interface ItemRunProps {
   head?: (parts: RunHead) => ReactNode;
   /** Told each answer as it is given; Practice keeps its own count this way. */
   onAnswer?: (answer: VisionFields) => void;
-  /** Called with the run's answers the moment its time is up. The screen stays, says so, and waits. */
+  /** Called with the run's answers the moment its time is up. */
   onDone: (answers: VisionFields[]) => void;
-  /** Called when Next is pressed on the run that is over. */
-  onNext: () => void;
+  /** The run is not running yet: it is drawn as it will be, with Start, and asks nothing. */
+  preview?: { onStart: () => void } | undefined;
 }
 
 type Item = { type: 'line'; line: BoardLine } | { type: 'reach'; question: ReachQuestion } | { type: 'route'; route: Route };
@@ -58,7 +59,8 @@ const SHOWN_MS = 900;
 const askedOf = (item: Item): string =>
   item.type === 'line' ? lineKey(item.line) : item.type === 'reach' ? item.question.asked : `${makeSquare(item.route.from)}-${makeSquare(item.route.to)}`;
 
-export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, pieces, minJumps, random, head, onAnswer, onDone, onNext }: ItemRunProps) {
+export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, pieces, minJumps, random, head, onAnswer, onDone, preview }: ItemRunProps) {
+  const ready = preview !== undefined;
   const lines = useRef<BoardLine[] | undefined>(undefined);
   const written = useMoveText();
   const make = (previous?: string): Item => {
@@ -84,23 +86,34 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   const asked = useRef(performance.now());
   const answers = useRef<VisionFields[]>([]);
   const over = useRef(false);
-  /** The run is over: nothing more is asked, and the screen waits for Next. */
+  /** The run is over: nothing more is asked. */
   const [ended, setEnded] = useState(false);
+  /** Whether an item is being asked now. */
+  const live = !ready && !ended;
   const timer = useRef<number>(undefined);
-  useTick(200, seconds !== undefined && !ended);
+  useTick(200, seconds !== undefined && live);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const left = seconds === undefined ? Infinity : seconds - (performance.now() - started.current) / 1000;
-  const timeIsUp = () => seconds !== undefined && performance.now() - started.current >= seconds * 1000;
+
+  // The time cuts the run off, whatever is on screen.
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (seconds === undefined || ready) return;
+    const end = window.setTimeout(() => {
+      if (over.current) return;
+      over.current = true;
+      window.clearTimeout(timer.current);
+      setEnded(true);
+      drillDone();
+      done.current(answers.current);
+    }, Math.max(0, seconds * 1000 - (performance.now() - started.current)));
+    return () => window.clearTimeout(end);
+  }, [seconds, ready]);
 
   const next = () => {
-    // The run ends between two items: after the answer to the one that was open when the time ran out.
-    if (timeIsUp()) {
-      over.current = true;
-      setEnded(true);
-      onDone(answers.current);
-      return;
-    }
+    if (over.current) return;
     const now = current.current!;
     current.current = make(askedOf(now));
     entered.current = [];
@@ -112,7 +125,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   };
 
   const answer = (given: string, ok: boolean, text: string, marks?: Map<Key, string>) => {
-    if (over.current) return;
+    if (over.current || ready) return;
     const now = current.current!;
     const fields: VisionFields = {
       time: new Date().toISOString(),
@@ -139,7 +152,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   // Lines: each tap has to be the next square of the line.
   const tapLine = (key: Key) => {
     const now = current.current!;
-    if (now.type !== 'line' || shown || over.current) return;
+    if (now.type !== 'line' || shown || over.current || ready) return;
     const square = parseSquare(key);
     if (square === undefined) return;
     const taken = [...entered.current, square];
@@ -157,7 +170,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   // Hidden knight routes: each square keyed in has to be a jump, and the route the shortest.
   const enterSquare = (name: string) => {
     const now = current.current!;
-    if (now.type !== 'route') return;
+    if (now.type !== 'route' || over.current || ready) return;
     const square = parseSquare(name);
     if (square === undefined) return;
     setFile(undefined);
@@ -186,10 +199,11 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   };
 
   useKeys((pressed) => {
-    if (over.current) {
-      if (pressed === 'Enter' || pressed === ' ') onNext();
+    if (ready) {
+      if (pressed === 'Enter') preview.onStart();
       return;
     }
+    if (over.current) return;
     const letter = pressed.toLowerCase();
     if (item.type === 'reach') {
       if (letter === 'y') yesNo(true);
@@ -203,14 +217,14 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
 
   const top = head?.({
     title: runTitle(run),
-    time: seconds === undefined ? undefined : left > 0 && !ended ? clockText(left) : 'time is up',
-    next: ended ? (
-      <button type="button" onClick={onNext}>
-        Next
+    time: seconds === undefined ? undefined : clockText(ready ? seconds : live ? Math.max(0, left) : 0),
+    next: ready ? (
+      <button type="button" onClick={preview.onStart} autoFocus>
+        Start
       </button>
     ) : undefined,
   });
-  const status = note && (
+  const status = live && note && (
     <section className="panel">
       <p className="verdict-wrong">{note}</p>
     </section>
@@ -224,28 +238,14 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
         board={<Board fen={EMPTY_BOARD} orientation={run.side === 'black' ? 'black' : 'white'} coordinates={false} marks={marks} onSelect={tapLine} />}
         head={top}
         prompt={
-          ended ? undefined : (
-            <>
-              <p className="asked">
-                {makeSquare(line.squares[0]!)} to {makeSquare(line.squares.at(-1)!)}
-              </p>
-              <p className="muted">Tap its squares in order.</p>
-            </>
-          )
+          <>
+            <p className="asked">{live ? `${makeSquare(line.squares[0]!)} to ${makeSquare(line.squares.at(-1)!)}` : '–'}</p>
+            <p className="muted">Tap its squares in order.</p>
+          </>
         }
       >
         {status}
       </Stage>
-    );
-  }
-
-  // The run is over: what was asked last is taken away, and the screen waits.
-  if (ended) {
-    return (
-      <div className="page drill-page">
-        {top}
-        {status}
-      </div>
     );
   }
 
@@ -256,18 +256,18 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
         {top}
         <section className="panel piece-list">
           <p>
-            <span className="line-lead">White</span> <span className="moves">{written(question.white)}</span>
+            <span className="line-lead">White</span> <span className="moves">{live ? written(question.white) : '–'}</span>
           </p>
           <p>
-            <span className="line-lead">Black</span> <span className="moves">{written(question.black)}</span>
+            <span className="line-lead">Black</span> <span className="moves">{live ? written(question.black) : '–'}</span>
           </p>
-          <p className="prompt">{question.question}</p>
+          <p className="prompt">{live ? question.question : '–'}</p>
         </section>
         <div className="answers two">
-          <button type="button" onClick={() => yesNo(true)}>
+          <button type="button" onClick={() => yesNo(true)} disabled={!live}>
             Yes <kbd>Y</kbd>
           </button>
-          <button type="button" onClick={() => yesNo(false)}>
+          <button type="button" onClick={() => yesNo(false)} disabled={!live}>
             No <kbd>N</kbd>
           </button>
         </div>
@@ -280,24 +280,20 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   return (
     <div className="page drill-page">
       {top}
-      <p className="asked">
-        {makeSquare(route.from)} → {makeSquare(route.to)}
-      </p>
+      <p className="asked">{live ? `${makeSquare(route.from)} → ${makeSquare(route.to)}` : '–'}</p>
       <section className="panel">
-        <p className="moves">
-          {makeSquare(route.from)} {names(squares)} {file ?? '·'}
-        </p>
+        <p className="moves">{live ? `${makeSquare(route.from)} ${names(squares)} ${file ?? '·'}` : '·'}</p>
         <p className="muted small">Key in each square the knight jumps to, by its file and its rank.</p>
         <div className="answers eight">
           {FILES.map((letter) => (
-            <button type="button" key={letter} className={file === letter ? 'chosen' : undefined} onClick={() => setFile(letter)}>
+            <button type="button" key={letter} className={file === letter ? 'chosen' : undefined} onClick={() => setFile(letter)} disabled={!live}>
               {letter}
             </button>
           ))}
         </div>
         <div className="answers eight">
           {RANKS.map((digit) => (
-            <button type="button" key={digit} onClick={() => file && enterSquare(file + digit)} disabled={!file}>
+            <button type="button" key={digit} onClick={() => file && enterSquare(file + digit)} disabled={!live || !file}>
               {digit}
             </button>
           ))}

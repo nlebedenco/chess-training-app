@@ -2,6 +2,10 @@
 // written to the session file when it starts and when it ends, with the
 // session clock, pause, the break, and the hand-over to another device.
 //
+// Between two blocks the next one waits for Start, off the clock. The break is
+// no block to start or to skip: it is a wait on the wall clock, counted from
+// the end of the block before it, during which the next block cannot start.
+//
 // A repeat of the day's session runs here too, on a training that records
 // nothing: the screens say so, and that is all the difference there is.
 
@@ -15,6 +19,7 @@ import { closeLine, holding, openLine } from '../../core/session/session.ts';
 import type { BlockProgress, SessionView } from '../../core/session/session.ts';
 import { matesNewPerDay } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
+import { BackArrow } from '../BackArrow.tsx';
 import { CalcBlock } from '../blocks/CalcBlock.tsx';
 import { BlockClock } from '../blocks/clock.ts';
 import type { EndedBy } from '../blocks/clock.ts';
@@ -25,8 +30,10 @@ import { BLOCK_NAMES } from '../blocks/names.ts';
 import { PatternBlock } from '../blocks/PatternBlock.tsx';
 import type { BlockProps } from '../blocks/runner.tsx';
 import { VisionBlock } from '../blocks/VisionBlock.tsx';
-import { clockText, useKeys, useTick } from '../drills/shared.tsx';
+import { clockText, useTick } from '../drills/shared.tsx';
+import { drillDone } from '../feedback.ts';
 import { useStore } from '../store/StoreContext.tsx';
+import { Throbber } from '../Throbber.tsx';
 import { DayContext } from './DayPanel.tsx';
 import { forgetSitting, keepScreenOn, saveSitting, setSessionOpen } from './sitting.ts';
 
@@ -54,7 +61,6 @@ const ENDED: Record<string, string> = {
 };
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
-const things = (block: string, count: number): string => `${block === 'knight' ? 'route' : 'position'}${count === 1 ? '' : 's'}`;
 
 /** How often the open sitting's clock is saved on the device. */
 const SAVE_EVERY_MS = 5000;
@@ -76,9 +82,9 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   const config = training.config!;
   const { routine } = config;
   const [sitting, setSitting] = useState<Sitting>();
-  const [stage, setStage] = useState<'claiming' | 'between' | 'block' | 'break'>(claim ? 'claiming' : 'between');
-  const [last, setLast] = useState<{ block: BlockName; by: string }>();
-  const [breakEnds, setBreakEnds] = useState(0);
+  const [stage, setStage] = useState<'claiming' | 'between' | 'block'>(claim ? 'claiming' : 'between');
+  /** When this screen came up: the break counts from here when the record does not say when the block before it ended. */
+  const arrived = useRef(Date.now());
   const live = useRef<Sitting | undefined>(undefined);
   const latest = useRef({ view, onLeave });
   latest.current = { view, onLeave };
@@ -127,11 +133,6 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   };
 
   const startBlock = (block: BlockProgress) => {
-    if (block.block === 'break') {
-      setBreakEnds(performance.now() + block.seconds * 1000);
-      setStage('break');
-      return;
-    }
     const next = open(block, new BlockClock(block.seconds, block.usedSeconds), block.usedSeconds);
     set(next);
     setStage('block');
@@ -162,23 +163,22 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   const blockEnded = (by: EndedBy) => {
     const now = live.current;
     if (!now) return;
+    // The end of a block is heard and felt. A Vision run has said so itself, when its time ran out.
+    if (now.block !== 'vision') drillDone();
     void close(by).then(() => {
-      setLast({ block: now.block, by });
       set(undefined);
       setStage('between');
     });
   };
 
-  const endBreak = (by: 'time' | 'skipped') => {
+  /** The break is over: it is written down as taken, and the block after it starts. */
+  const startAfterBreak = (rest: BlockProgress, then: BlockProgress) => {
     const now = latest.current.view;
-    const block = now.blocks.find((entry) => entry.block === 'break');
-    if (!block) return;
     const at = new Date().toISOString();
-    const line = closeLine(openLine(now, block, { started: at, device: training.label, app: __APP_VERSION__ }), { ended: at, activeSeconds: 0, items: 0, endedBy: by });
-    void training.sessionLine(line, `#${line.session} Break ${by === 'time' ? 'taken' : 'skipped'}`).then(() => {
-      setLast({ block: 'break', by });
-      setStage('between');
+    const line = closeLine(openLine(now, rest, { started: at, device: training.label, app: __APP_VERSION__ }), { ended: at, activeSeconds: 0, items: 0, endedBy: 'time' });
+    void training.sessionLine(line, `#${line.session} Break taken`).then(() => {
       void store.push();
+      startBlock(then);
     });
   };
 
@@ -193,7 +193,9 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
       entered.current = true;
       const first = latest.current.view.current;
       if (!first) leave({ finished: true });
-      else if (!claim || first.block === 'break') startBlock(first);
+      // A session that stands at its break waits out what is left of it; any other goes on at once, since Start was just tapped.
+      else if (first.block === 'break') setStage('between');
+      else if (!claim) startBlock(first);
       else {
         const next = open(first, new BlockClock(first.seconds, first.usedSeconds), first.usedSeconds);
         live.current = next;
@@ -276,14 +278,10 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     return (
       <div className="page">
         <section className="panel">
-          <p className="muted">Taking the session over…</p>
+          <Throbber label="Taking the session over" />
         </section>
       </div>
     );
-  }
-
-  if (stage === 'break') {
-    return <Break left={(breakEnds - performance.now()) / 1000} onEnd={endBreak} />;
   }
 
   if (stage === 'block' && sitting) {
@@ -309,7 +307,12 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
         )}
       </>
     );
-    const props: BlockProps = { limits: sitting.limits, reviewsOnly: sitting.reviewsOnly, clock: sitting.clock, paused: sitting.paused, controls, onEnd: blockEnded };
+    /** Leaves the session as it stands: the open sitting is closed as a pause. */
+    const leaveBlock = () => {
+      void close('pause');
+      leave({});
+    };
+    const props: BlockProps = { limits: sitting.limits, reviewsOnly: sitting.reviewsOnly, clock: sitting.clock, paused: sitting.paused, controls, onLeave: leaveBlock, onEnd: blockEnded };
     let block: ReactNode = null;
     switch (sitting.block) {
       case 'vision':
@@ -346,42 +349,34 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     );
   }
 
-  // Between two blocks: what just ended, and what comes next, off the clock.
-  const next = view.current;
+  // Between two blocks: the next one, off the clock. Nothing is said about the one that ended: the day's list has it.
+  const current = view.current;
+  const rest = current?.block === 'break' ? current : undefined;
+  const next = rest ? view.blocks[view.blocks.indexOf(rest) + 1] : current;
+  // The break counts on the wall clock from the end of the block before it, so time away from the app is part of it.
+  const restFrom = Date.parse(view.latest?.ended ?? '') || arrived.current;
+  const restLeft = rest ? Math.max(0, (restFrom + rest.seconds * 1000 - Date.now()) / 1000) : 0;
   const calc = view.blocks.find((block) => block.block === 'calc');
   const standUp = next?.block === 'endings' && calc?.ended !== undefined;
   const standUpRequired = standUp && calc.usedSeconds > routine.session.standup_required_after_calc_minutes * 60;
-  const ended = last ? view.blocks.find((block) => block.block === last.block) : undefined;
   return (
     <div className="page">
       <header className="page-head">
+        {/* The way out between two blocks, as on every screen opened from another: the session stays where it is. */}
+        <BackArrow label="Back to Routine" onBack={() => leave({})} />
         <h1>
           Session {view.number}
           {view.type === 'consolidation' ? ' · consolidation' : ''}
         </h1>
         {unrecorded ? <span className="chip">Repeat · not recorded</span> : <span className="digits muted">{clockText(view.activeSeconds)} active</span>}
       </header>
-      {last && (
-        <section className="panel">
-          <p className="prompt">
-            {BLOCK_NAMES[last.block]} is over: {ENDED[last.by]}.
-          </p>
-          {ended && last.block !== 'break' && (
-            <p className="digits muted">
-              {clockText(ended.usedSeconds)} of {clockText(ended.seconds)}
-              {last.block === 'vision' ? ` · ${ended.items} ${ended.items === 1 ? 'run' : 'runs'}` : ` · ${ended.items}${ended.positions === undefined ? '' : ` of ${ended.positions}`} ${things(last.block, ended.positions ?? ended.items)}`}
-            </p>
-          )}
-        </section>
-      )}
       {next ? (
         <section className="panel">
-          <p className="prompt">Next: {BLOCK_NAMES[next.block]}</p>
+          <p className="prompt">{BLOCK_NAMES[next.block]}</p>
           <p className="digits muted">
-            {next.block === 'break'
-              ? `${plural(Math.round(next.seconds / 60), 'minute')} away from the board and screens. It can be skipped and is not training time.`
-              : `${clockText(Math.max(0, next.seconds - next.usedSeconds))}${next.positions === undefined ? '' : ` or ${plural(Math.max(0, next.positions - next.items), next.block === 'knight' ? 'route' : 'position')}`}${next.reviewsOnly ? ' · reviews only' : ''}`}
+            {`${clockText(Math.max(0, next.seconds - next.usedSeconds))}${next.positions === undefined ? '' : ` or ${plural(Math.max(0, next.positions - next.items), next.block === 'knight' ? 'route' : 'position')}`}`}
           </p>
+          {rest && restLeft > 0 && <p className="digits">Break · {clockText(restLeft)}</p>}
           {standUp && (
             <p className={standUpRequired ? 'verdict-found' : 'muted'}>
               {standUpRequired
@@ -390,16 +385,8 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
             </p>
           )}
           <div className="actions">
-            <button type="button" onClick={() => startBlock(next)} autoFocus>
-              {next.block === 'break' ? 'Start the break' : `Start ${BLOCK_NAMES[next.block]}`}
-            </button>
-            {next.block === 'break' && (
-              <button type="button" className="quiet" onClick={() => endBreak('skipped')}>
-                Skip the break
-              </button>
-            )}
-            <button type="button" className="quiet" onClick={() => leave({})}>
-              Stop for now
+            <button type="button" onClick={() => (rest ? startAfterBreak(rest, next) : startBlock(next))} disabled={restLeft > 0} autoFocus>
+              Start
             </button>
           </div>
         </section>
@@ -422,39 +409,5 @@ function Finish({ onDone }: { onDone: () => void }) {
     <section className="panel">
       <p className="prompt">That was the last block.</p>
     </section>
-  );
-}
-
-/** The break: a countdown away from the board, skippable, off the clock. */
-function Break({ left, onEnd }: { left: number; onEnd: (by: 'time' | 'skipped') => void }) {
-  const over = left <= 0;
-  const ended = useRef(false);
-  const end = (by: 'time' | 'skipped') => {
-    if (ended.current) return;
-    ended.current = true;
-    onEnd(by);
-  };
-  useKeys((key) => {
-    if (key === 'Enter' && over) end('time');
-  });
-  return (
-    <div className="page drill-page">
-      <section className="panel">
-        <h2>Break</h2>
-        <p className="asked digits">{clockText(left)}</p>
-        <p className="muted">{over ? 'The break is over.' : 'Stand up and leave the board and screens. This is not training time.'}</p>
-        <div className="actions">
-          {over ? (
-            <button type="button" onClick={() => end('time')} autoFocus>
-              Go on
-            </button>
-          ) : (
-            <button type="button" className="quiet" onClick={() => end('skipped')}>
-              Skip the break
-            </button>
-          )}
-        </div>
-      </section>
-    </div>
   );
 }

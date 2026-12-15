@@ -1,8 +1,10 @@
 // Knight routes: a white knight stands on the start square and the target
 // square has a ring. Tap each square the knight jumps to, in order: the
 // knight stays where it is, and each square tapped gets the number of its
-// jump. Every jump has to be legal and the route the shortest there is. After
-// a miss one shortest route is shown, all its numbers at once. Next, at the
+// jump. The route has to be the shortest there is. A tap on a square that is
+// no knight jump away is taken for a slip of the finger: the square shows red
+// for a few seconds and the route goes on. A jump made cannot be taken back.
+// After a miss one shortest route is shown, all its numbers at once. Next, at the
 // top right, goes on; on a route not solved yet it first gives the route up,
 // which is a miss.
 
@@ -43,14 +45,17 @@ function knightFen(square: number): string {
 }
 
 const RIGHT_SHOWN_MS = 700;
+/** How long a square tapped by a slip of the finger stays red. */
+const STRAYED_MS = 3000;
 
 export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightDrillProps) {
   /** The squares jumped to so far. */
   const [tapped, setTapped] = useState<number[]>([]);
   // The same, where the next tap finds them at once.
   const taps = useRef<number[]>([]);
-  /** A square tapped that is no knight jump away. */
+  /** A square tapped that is no knight jump away: shown red for a while, and no part of the answer. */
   const [strayed, setStrayed] = useState<number>();
+  const strayTimer = useRef<number>(undefined);
   const closed = useRef(false);
   const [outcome, setOutcome] = useState<{ ok: boolean; ms: number; why: string; gaveUp: boolean }>();
   const started = useRef(performance.now());
@@ -58,7 +63,13 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
   const gone = useRef(false);
   /** The time was up when the answer came: the screen waits for Next. */
   const [held, setHeld] = useState(false);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      window.clearTimeout(strayTimer.current);
+    },
+    [],
+  );
 
   const next = () => {
     if (gone.current) return;
@@ -95,10 +106,14 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
     const squares = [...taps.current, square];
     const jumps = squares.length;
     if (!isKnightJump(from, square)) {
-      // No knight jump leads there, so the square is no part of the route.
+      // No knight jump leads there: a finger that slipped on a small board, not an answer.
       setStrayed(square);
-      return finish(false, squares, `${makeSquare(from)} to ${makeSquare(square)} is not a knight jump`);
+      window.clearTimeout(strayTimer.current);
+      strayTimer.current = window.setTimeout(() => setStrayed(undefined), STRAYED_MS);
+      return;
     }
+    window.clearTimeout(strayTimer.current);
+    setStrayed(undefined);
     taps.current = squares;
     setTapped(squares);
     if (square === route.to) return finish(jumps === route.jumps, squares, jumps === route.jumps ? '' : `${jumps} jumps, and ${route.jumps} are enough`);
@@ -112,12 +127,13 @@ export function KnightDrill({ route, head, onAnswer, onNext, timeIsUp }: KnightD
   const marks = new Map<Key, string>();
   marks.set(makeSquare(route.to), 'target');
   if (answer) {
-    // The square tapped or jumped to by mistake stays marked beside the route. A route given up has no mistake in it.
-    const wrong = outcome?.gaveUp ? undefined : (strayed ?? tapped.at(-1));
+    // The square jumped to by mistake stays marked beside the route. A route given up has no mistake in it.
+    const wrong = outcome?.gaveUp ? undefined : tapped.at(-1);
     if (wrong !== undefined && wrong !== route.from && !answer.includes(wrong)) marks.set(makeSquare(wrong), 'stray');
     answer.forEach((square, index) => marks.set(makeSquare(square), `jump step-${index + 1}${square === route.to ? ' target' : ''}`));
   } else {
     tapped.forEach((square, index) => marks.set(makeSquare(square), `jump step-${index + 1}${square === route.to ? ' target' : ''}`));
+    if (strayed !== undefined && !outcome) marks.set(makeSquare(strayed), 'wrong');
   }
 
   return (

@@ -8,6 +8,7 @@ import type { Route } from '../../core/drills/knight.ts';
 import { hasPassed } from '../../core/state/state.ts';
 import type { Training } from '../../core/training/training.ts';
 import { KnightDrill } from '../drills/KnightDrill.tsx';
+import { Throbber } from '../Throbber.tsx';
 import type { KnightAnswer } from '../drills/KnightDrill.tsx';
 import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
 import type { BlockProps, Next } from './runner.tsx';
@@ -42,7 +43,7 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
   const head = (next?: ReactNode) => (
     <BlockHead title={BLOCK_NAMES.knight!} clock={clock} bare controls={controls} next={next} />
   );
-  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The route on screen was set aside.</p> : <p className="muted">One moment…</p>}</BlockWait>;
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The route on screen was set aside.</p> : <Throbber label="Getting the next route" />}</BlockWait>;
   const route = runner.current.item;
   return <KnightDrill key={runner.current.key} route={route} head={head} onAnswer={(given) => answer(route, given)} onNext={runner.advance} timeIsUp={() => clock.expired()} />;
 }

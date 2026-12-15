@@ -21,24 +21,24 @@ export interface LineAnswer {
 
 export interface LineDrillProps {
   item: PositionItem;
-  /** What stands above the position, such as the block's name and clock, given the Next button for its right end. */
+  /** What stands above the position, such as the block's name and clock. The drill has no Next button to give it: the next position comes by itself. */
   head?: (next: ReactNode) => ReactNode;
   /** Whether this is the ungraded second try of a position missed earlier. */
   retry?: boolean;
   /** Called once, the moment the answer is known. Returns what to show for it, such as the grade. */
   onAnswer: (answer: LineAnswer) => string | undefined;
-  /** Called when the position is done with and the next one may come. */
+  /** Called when the position is done with and the next one may come: a moment after a right answer, or after the solution was played through. */
   onNext: () => void;
-  /** Whether the time of the block or run is up: then a right answer does not move on by itself, and the screen says so and waits for Next. */
-  timeIsUp?: () => boolean;
 }
 
 /** How long a right answer stays on screen before the next position comes by itself. */
 const RIGHT_SHOWN_MS = 900;
+/** The same for a solution that was played through after a miss. */
+const PLAYED_SHOWN_MS = 1200;
 /** How long the opponent's reply takes to come. */
 const REPLY_MS = 350;
 
-export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsUp }: LineDrillProps) {
+export function LineDrill({ item, head, retry = false, onAnswer, onNext }: LineDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const line = useMemo(() => mainLine(position), [position]);
@@ -55,10 +55,8 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
 
   const later = (task: () => void, ms: number) => timers.current.push(window.setTimeout(task, ms));
 
-  // The next position is asked for once, whether by the button, a key or by itself.
+  // The next position is asked for once, whether by a key or by itself.
   const gone = useRef(false);
-  /** The time was up when the answer came: the screen waits for Next. */
-  const [held, setHeld] = useState(false);
   const next = () => {
     if (gone.current) return;
     gone.current = true;
@@ -68,10 +66,9 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
   const answer = (result: Answer, note = '') => {
     const ms = Math.round(performance.now() - started.current);
     setOutcome({ answer: result, ms, shown: onAnswer({ answer: result, ms, note }) });
-    if (timeIsUp?.()) setHeld(true);
     if (result === 'right') {
       setPhase('right');
-      if (!timeIsUp?.()) later(() => (timeIsUp?.() ? setHeld(true) : next()), RIGHT_SHOWN_MS);
+      later(next, RIGHT_SHOWN_MS);
     } else {
       setPhase('missed');
       // The solution is played once on the board, from the start.
@@ -115,7 +112,10 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
       } else if (advance(move, step)) answer('right');
     } else if (phase === 'replay') {
       // Only the solution's own move is taken; anything else goes back.
-      if (acceptsMove(pos, expected.move, move) && advance(expected.move, step)) setPhase('replayed');
+      if (acceptsMove(pos, expected.move, move) && advance(expected.move, step)) {
+        setPhase('replayed');
+        later(next, PLAYED_SHOWN_MS);
+      }
     }
   };
 
@@ -127,17 +127,10 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
   const elapsed = performance.now() - started.current;
   const missed = outcome !== undefined && outcome.answer !== 'right';
 
-  // Next stands at the right end of the line above, from the answer on; after a miss it waits for the solution to be played.
-  const nextButton = outcome && (
-    <button type="button" onClick={next} disabled={phase !== 'right' && phase !== 'replayed'}>
-      Next
-    </button>
-  );
-
   return (
     <Stage
       board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} onPlay={play} />}
-      head={head?.(nextButton)}
+      head={head?.(undefined)}
       prompt={
         phase === 'solve' ? (
           <>
@@ -163,10 +156,9 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
           </div>
         </section>
       )}
-      {phase === 'right' && outcome && (outcome.shown || held) && (
+      {phase === 'right' && outcome?.shown && (
         <section className="panel">
-          {outcome.shown && <p className="muted">{outcome.shown}</p>}
-          {held && <p className="prompt">Time is up</p>}
+          <p className="muted">{outcome.shown}</p>
         </section>
       )}
       {missed && phase !== 'right' && (outcome.shown || phase === 'replay' || phase === 'replayed') && (
@@ -178,7 +170,6 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, timeIsU
               <p className="muted">{phase === 'replay' ? 'Play the solution once on the board.' : 'Played through.'}</p>
             </>
           )}
-          {held && phase === 'replayed' && <p className="prompt">Time is up</p>}
         </section>
       )}
     </Stage>

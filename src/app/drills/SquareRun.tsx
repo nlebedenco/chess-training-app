@@ -1,10 +1,14 @@
 // Vision level 1: one timed run of Find square, Name square or Square colors.
 // The answers are handed over together when the run is over, so a run that
-// was broken off leaves nothing behind. The time never cuts a square off: the
-// one on screen when it runs out is still answered, and the run ends with it.
-// The screen then stays as it is, says that the time is up, and waits for Next.
-// The line above the run holds its name with the side, its time and Next, so
-// nothing stands under the board but the last wrong answer, in words.
+// was broken off leaves nothing behind. The time cuts the run off: the square
+// on screen when it runs out is dropped unanswered, and a sound and a
+// vibration say that the run is over.
+//
+// A run that waits to be started is drawn by the same component, with every
+// part in its place and a dash where the square's name will be, so that
+// nothing on the screen moves when one run ends and the next waits. The line
+// above the run holds its name with the side, its time and Start, so nothing
+// stands under the board but the last wrong answer, in words.
 
 import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useRef, useState } from 'react';
@@ -15,6 +19,7 @@ import { runTitle } from '../../core/drills/vision.ts';
 import type { VisionFields } from '../../core/training/training.ts';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import type { Key } from '../Board.tsx';
+import { drillDone } from '../feedback.ts';
 import { Stage, clockText, useKeys, useTick } from './shared.tsx';
 import type { RunHead } from './shared.tsx';
 import { useStore } from '../store/StoreContext.tsx';
@@ -35,10 +40,10 @@ export interface SquareRunProps {
   head?: (parts: RunHead) => ReactNode;
   /** Told each answer as it is given; Practice keeps its own count this way. */
   onAnswer?: (answer: VisionFields) => void;
-  /** Called with the run's answers the moment its time is up. The screen stays, says so, and waits. */
+  /** Called with the run's answers the moment its time is up. */
   onDone: (answers: VisionFields[]) => void;
-  /** Called when Next is pressed on the run that is over. */
-  onNext: () => void;
+  /** The run is not running yet: it is drawn as it will be, with Start, and asks nothing. */
+  preview?: { onStart: () => void } | undefined;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -48,7 +53,8 @@ const TAPPED_MS = 500;
 /** How long a square that was tapped or named by mistake stays marked. */
 const MISSED_MS = 3000;
 
-export function SquareRun({ run, seconds, number, gate, weights, random, head, onAnswer, onDone, onNext }: SquareRunProps) {
+export function SquareRun({ run, seconds, number, gate, weights, random, head, onAnswer, onDone, preview }: SquareRunProps) {
+  const ready = preview !== undefined;
   // What is asked is kept where a tap finds it at once, whether or not the screen was drawn again since the last one.
   const question = useRef<number | undefined>(undefined);
   question.current ??= pickSquare(random, undefined, gate ? undefined : weights);
@@ -66,12 +72,28 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const shown = useRef(performance.now());
   const answers = useRef<VisionFields[]>([]);
   const over = useRef(false);
-  /** The run is over: nothing more is asked, and the screen waits for Next. */
+  /** The run is over: nothing more is asked. */
   const [ended, setEnded] = useState(false);
-  useTick(200, seconds !== undefined && !ended);
+  /** Whether a square is being asked now. */
+  const live = !ready && !ended;
+  useTick(200, seconds !== undefined && live);
 
   const left = seconds === undefined ? Infinity : seconds - (performance.now() - started.current) / 1000;
-  const timeIsUp = () => seconds !== undefined && performance.now() - started.current >= seconds * 1000;
+
+  // The time cuts the run off, whatever is on screen.
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (seconds === undefined || ready) return;
+    const timer = window.setTimeout(() => {
+      if (over.current) return;
+      over.current = true;
+      setEnded(true);
+      drillDone();
+      done.current(answers.current);
+    }, Math.max(0, seconds * 1000 - (performance.now() - started.current)));
+    return () => window.clearTimeout(timer);
+  }, [seconds, ready]);
 
   // A mark fades by itself.
   useEffect(() => {
@@ -81,30 +103,24 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   }, [flash]);
 
   // Find square can say the name as well as show it.
-  const speaks = run.drill === 'find' && voice;
+  const speaks = run.drill === 'find' && voice && !ready;
   useEffect(() => {
     if (speaks) speakSquare(makeSquare(asked));
     else stopSpeaking();
   }, [speaks, asked]);
   useEffect(() => stopSpeaking, []);
 
-  /** Goes on to the next square, or ends the run if its time ran out while this one was open. */
+  /** Goes on to the next square. */
   const advance = (square: number) => {
     correcting.current = false;
     setFile(undefined);
-    if (timeIsUp()) {
-      over.current = true;
-      setEnded(true);
-      onDone(answers.current);
-      return;
-    }
     question.current = pickSquare(random, square, gate ? undefined : weights);
     setAsked(question.current);
     shown.current = performance.now();
   };
 
   const answer = (given: string) => {
-    if (over.current) return;
+    if (over.current || ready) return;
     const square = question.current!;
     const name = makeSquare(square);
     /** Marks a wrong answer and says what it was; the square asked stays. */
@@ -152,10 +168,11 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   };
 
   const key = (pressed: string) => {
-    if (over.current) {
-      if (pressed === 'Enter' || pressed === ' ') onNext();
+    if (ready) {
+      if (pressed === 'Enter') preview.onStart();
       return;
     }
+    if (over.current) return;
     const letter = pressed.toLowerCase();
     // Only Name square is answered with keys.
     if (run.drill === 'name') {
@@ -169,18 +186,20 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const side = run.side === '' ? 'white' : run.side;
   const name = makeSquare(asked);
   const marks = new Map(flash?.marks ?? []);
-  if (run.drill === 'name' && !ended) marks.set(name, 'asked');
+  if (run.drill === 'name' && live) marks.set(name, 'asked');
+  /** The square's name, or a dash while none is asked: the place keeps its size either way. */
+  const shownName = live ? name : '–';
 
   const top = head?.({
     title: runTitle(run),
-    time: seconds === undefined ? undefined : left > 0 && !ended ? clockText(left) : 'time is up',
-    next: ended ? (
-      <button type="button" onClick={onNext}>
-        Next
+    time: seconds === undefined ? undefined : clockText(ready ? seconds : live ? Math.max(0, left) : 0),
+    next: ready ? (
+      <button type="button" onClick={preview.onStart} autoFocus>
+        Start
       </button>
     ) : undefined,
   });
-  const status = note && (
+  const status = live && note && (
     <section className="panel">
       <p className="verdict-wrong">{note}</p>
     </section>
@@ -190,19 +209,15 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
     return (
       <div className="page drill-page">
         {top}
-        {!ended && (
-          <>
-            <p className="asked">{name}</p>
-            <div className="answers two">
-              <button type="button" className="answer-light" onClick={() => answer('light')}>
-                Light
-              </button>
-              <button type="button" className="answer-dark" onClick={() => answer('dark')}>
-                Dark
-              </button>
-            </div>
-          </>
-        )}
+        <p className="asked">{shownName}</p>
+        <div className="answers two">
+          <button type="button" className="answer-light" onClick={() => answer('light')} disabled={!live}>
+            Light
+          </button>
+          <button type="button" className="answer-dark" onClick={() => answer('dark')} disabled={!live}>
+            Dark
+          </button>
+        </div>
         {status}
       </div>
     );
@@ -216,33 +231,33 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
           orientation={side}
           coordinates={false}
           marks={marks}
-          onSelect={run.drill === 'find' && !ended ? (square) => parseSquare(square) !== undefined && answer(square) : undefined}
+          onSelect={run.drill === 'find' && live ? (square) => parseSquare(square) !== undefined && answer(square) : undefined}
         />
       }
       head={top}
-      prompt={run.drill === 'find' && !ended ? <p className="asked">{name}</p> : undefined}
+      prompt={run.drill === 'find' ? <p className="asked">{shownName}</p> : undefined}
     >
-      {run.drill === 'name' && !ended && (
+      {run.drill === 'name' && (
         <section className="panel keys">
           {/* The line above the keys: the file typed so far, or what the last wrong answer was. Under the keys it would be out of view on a small phone. */}
-          <p className={`typed${!file && note ? ' verdict-wrong' : ''}`}>{file ?? note ?? '·'}</p>
+          <p className={`typed${live && !file && note ? ' verdict-wrong' : ''}`}>{live ? (file ?? note ?? '·') : '·'}</p>
           <div className="answers eight">
             {FILES.map((letter) => (
-              <button type="button" key={letter} className={file === letter ? 'chosen' : undefined} onClick={() => setFile(letter)}>
+              <button type="button" key={letter} className={file === letter ? 'chosen' : undefined} onClick={() => setFile(letter)} disabled={!live}>
                 {letter}
               </button>
             ))}
           </div>
           <div className="answers eight">
             {RANKS.map((digit) => (
-              <button type="button" key={digit} onClick={() => file && answer(file + digit)} disabled={!file}>
+              <button type="button" key={digit} onClick={() => file && answer(file + digit)} disabled={!live || !file}>
                 {digit}
               </button>
             ))}
           </div>
         </section>
       )}
-      {(run.drill !== 'name' || ended) && status}
+      {run.drill !== 'name' && status}
     </Stage>
   );
 }

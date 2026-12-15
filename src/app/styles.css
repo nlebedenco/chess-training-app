@@ -1657,3 +1657,12 @@ button.tiny {
 .repeat p {
   text-align: right;
 }
+
+/* The keys for a square's file and rank have a contour, so that each key is told from the next at a glance. */
+.answers.eight button {
+  border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.answers.eight button:disabled {
+  border-color: color-mix(in srgb, var(--muted) 25%, transparent);
+}

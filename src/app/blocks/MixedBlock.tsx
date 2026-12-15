@@ -14,6 +14,7 @@ import type { EndingAnswer } from '../drills/EndingDrill.tsx';
 import { LineDrill } from '../drills/LineDrill.tsx';
 import type { LineAnswer } from '../drills/LineDrill.tsx';
 import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import { Throbber } from '../Throbber.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
 export function MixedBlock({ training, tablebase, limits, clock, paused, controls, onEnd }: BlockProps & { training: Training; tablebase: Tablebase }) {
@@ -63,7 +64,7 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
   };
 
   const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={`${Math.min(run.current?.done ?? 0, total)}/${total}`} controls={controls} next={next} />;
-  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Drawing the test…</p>}</BlockWait>;
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <Throbber label="Getting the next position" />}</BlockWait>;
 
   const shown = runner.current.item;
   if (shown.type === 'ending') {
@@ -77,5 +78,5 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
     record(shown, { result: given.answer, grade, ms: given.ms, note: given.note });
     return undefined;
   };
-  return <LineDrill key={runner.current.key} item={shown.item} head={head} onAnswer={answer} onNext={runner.advance} timeIsUp={() => clock.expired()} />;
+  return <LineDrill key={runner.current.key} item={shown.item} head={head} onAnswer={answer} onNext={runner.advance} />;
 }

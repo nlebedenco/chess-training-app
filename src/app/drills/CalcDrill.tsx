@@ -22,6 +22,7 @@ import type { DrawShape, Key } from '../Board.tsx';
 import { useReplay } from './replay.ts';
 import { useMoveText } from '../moveText.ts';
 import { PlayBoard, Stage, clockText, sideName, useKeys, useTick } from './shared.tsx';
+import { Throbber } from '../Throbber.tsx';
 
 export interface CalcAnswer {
   result: CalcResult;
@@ -423,7 +424,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       )}
       {phase === 'checking' && (
         <section className="panel">
-          <p className="digits muted">{progress ? `${progress.done} of ${progress.of} replies` : 'One moment…'}</p>
+          {progress ? <p className="digits muted">{`${progress.done} of ${progress.of} replies`}</p> : <Throbber label="Starting the check" />}
         </section>
       )}
       {phase === 'failed' && (

@@ -104,6 +104,10 @@ export function Settings() {
             <span>Use voice</span>
           </label>
         )}
+        <label className="check">
+          <input type="checkbox" checked={settings.signals} onChange={(event) => changeSettings({ ...settings, signals: event.target.checked })} />
+          <span>Sound and vibration when a drill ends</span>
+        </label>
       </section>
 
       <BlockLimits />

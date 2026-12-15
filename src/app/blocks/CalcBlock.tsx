@@ -12,6 +12,7 @@ import { CalcDrill } from '../drills/CalcDrill.tsx';
 import type { CalcAnswer } from '../drills/CalcDrill.tsx';
 import { engine } from '../engine/stockfish.ts';
 import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import { Throbber } from '../Throbber.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
 interface Run {
@@ -116,7 +117,7 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
     </>
   );
 
-  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. Lines not yet committed are lost; the position comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. Lines not yet committed are lost; the position comes back.</p> : <Throbber label="Getting the next position" />}</BlockWait>;
   const item = runner.current.item;
   // A position that returns from another level keeps its own depth and its own kind.
   const moves = calcMoves(item.set);

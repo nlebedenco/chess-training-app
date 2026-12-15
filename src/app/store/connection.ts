@@ -27,11 +27,13 @@ export interface DeviceSettings {
   showLegalMoves: boolean;
   /** Whether moves are written with the pieces' symbols instead of their English initials. */
   figurines: boolean;
+  /** Whether the end of a drill is signaled with a sound and a vibration. */
+  signals: boolean;
 }
 
 const CONNECTION = 'chess-training.connection';
 const SETTINGS = 'chess-training.settings';
-const DEFAULTS: DeviceSettings = { backgroundSets: true, voice: false, dragPieces: false, showLegalMoves: false, figurines: false };
+const DEFAULTS: DeviceSettings = { backgroundSets: true, voice: false, dragPieces: false, showLegalMoves: false, figurines: false, signals: true };
 
 /** The name of the device's database. */
 export const DEVICE_DATABASE = 'chess-training';

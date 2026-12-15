@@ -19,6 +19,7 @@ import type { Training } from '../../core/training/training.ts';
 import { EndingDrill } from '../drills/EndingDrill.tsx';
 import type { EndingAnswer } from '../drills/EndingDrill.tsx';
 import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import { Throbber } from '../Throbber.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
 export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, paused, controls, onEnd }: BlockProps & { training: Training; tablebase: Tablebase }) {
@@ -109,7 +110,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
       </BlockWait>
     );
   }
-  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. An ending in play starts again, with no grade.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. An ending in play starts again, with no grade.</p> : <Throbber label="Getting the next position" />}</BlockWait>;
   const item = runner.current.item;
   return (
     <EndingDrill

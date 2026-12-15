@@ -432,7 +432,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   const targetMs = targetSeconds(run.drill, routine, askedStep(training.state, runKey(run), routine)) * 1000;
   // The weak items come more often, as in the routine's later runs of a day.
   if (isSquares(run)) {
-    return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={runHead} onAnswer={count} onDone={() => clock.stop()} onNext={() => end('time')} />;
+    return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={runHead} onAnswer={count} onDone={() => end('time')} />;
   }
   return (
     <ItemRun
@@ -447,7 +447,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       random={training.random}
       head={runHead}
       onAnswer={count}
-      onDone={() => clock.stop()} onNext={() => end('time')}
+      onDone={() => end('time')}
     />
   );
 }
@@ -493,7 +493,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       {next && !over() && <div className="block-controls">{next}</div>}
     </section>
   );
-  if (!runner.current) return <BlockWait head={head()}><p className="muted">One moment…</p></BlockWait>;
+  if (!runner.current) return <BlockWait head={head()}><Throbber label="Getting the next position" /></BlockWait>;
   const { key } = runner.current;
   return (
     <KnightDrill
@@ -505,8 +505,8 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
         runner.answered();
         tally.current.add(given.ok ? 'Shortest' : 'Missed', given.ms);
       }}
-      onNext={runner.advance}
-      timeIsUp={() => clock.expired()}
+      // A position opened alone stays on screen with its answer: the arrow is the way back.
+      onNext={choice.only ? () => undefined : runner.advance}
     />
   );
 }
@@ -649,7 +649,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       </BlockWait>
     );
   }
-  if (!runner.current) return <BlockWait head={head}><p className="muted">Getting the positions…</p></BlockWait>;
+  if (!runner.current) return <BlockWait head={head}><Throbber label="Getting the positions" /></BlockWait>;
   const shown = runner.current.item;
   if (shown.type === 'ending') {
     return <EndingPractice key={runner.current.key} fen={shown.item.fen} tablebase={tablebase} rules={routine.endings} limitSeconds={choice.positionSeconds} head={positionHead} onResult={count} onNext={runner.advance} />;
@@ -681,8 +681,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         count(given.answer, given.ms);
         return undefined;
       }}
-      onNext={runner.advance}
-      timeIsUp={() => clock.expired()}
+      // A position opened alone stays on screen with its answer: the arrow is the way back.
+      onNext={choice.only ? () => undefined : runner.advance}
     />
   );
 }

@@ -143,5 +143,7 @@ export interface BlockProps {
   paused: boolean;
   /** Buttons for the line above the drill, such as Pause. */
   controls?: ReactNode;
+  /** Leaves the block as it stands, where the block offers that itself: Vision does, between two runs. */
+  onLeave?: (() => void) | undefined;
   onEnd: (by: EndedBy) => void;
 }

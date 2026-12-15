@@ -119,7 +119,7 @@ Until tactics start, this block is left out of the session, own-game positions i
 
 ### 5. Break (5 min)
 
-Stand up and leave the board and screens. The break may be skipped and is not training time.
+Stand up and leave the board and screens. The break is not skipped and is not training time: the next block does not start until it is over.
 
 ### 6. Calculation (30 min or 10 positions)
 

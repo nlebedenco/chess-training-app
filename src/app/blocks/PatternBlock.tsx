@@ -10,6 +10,7 @@ import type { Training } from '../../core/training/training.ts';
 import { LineDrill } from '../drills/LineDrill.tsx';
 import type { LineAnswer } from '../drills/LineDrill.tsx';
 import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import { Throbber } from '../Throbber.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
 interface Shown {
@@ -118,7 +119,7 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
     </>
   );
 
-  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <p className="muted">Getting the positions…</p>}</BlockWait>;
+  if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <Throbber label="Getting the positions" />}</BlockWait>;
   const shown = runner.current.item;
-  return <LineDrill key={runner.current.key} item={shown.item} retry={shown.retry} head={head} onAnswer={(given) => answer(shown, given)} onNext={runner.advance} timeIsUp={() => clock.expired()} />;
+  return <LineDrill key={runner.current.key} item={shown.item} retry={shown.retry} head={head} onAnswer={(given) => answer(shown, given)} onNext={runner.advance} />;
 }
