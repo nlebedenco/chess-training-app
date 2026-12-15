@@ -39,6 +39,7 @@ import { Stage, clockText, seconds as secondsText, useTick } from '../drills/sha
 import { engine } from '../engine/stockfish.ts';
 import { keepScreenOn, setSessionOpen } from '../session/sitting.ts';
 import { useStore } from '../store/StoreContext.tsx';
+import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 
@@ -92,7 +93,10 @@ export function Practice() {
   if (!state.config || !training) {
     return (
       <div className="page">
-        <h1>Practice</h1>
+        <header className="page-head">
+          <h1>Practice</h1>
+          <SyncStatus />
+        </header>
         {state.config ? <Throbber label="Reading the record" /> : <p className="muted">The data store has not been read yet, or its config has errors: see the Sets screen.</p>}
       </div>
     );
@@ -133,7 +137,10 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   if (!tile) {
     return (
       <div className="page">
-        <h1>Practice</h1>
+        <header className="page-head">
+          <h1>Practice</h1>
+          <SyncStatus />
+        </header>
         <p className="muted">Choose a drill for free practice. Results will not affect the training routine.</p>
         {GROUPS.map((group) => {
           const mine = tiles.filter((item) => item.group === group);

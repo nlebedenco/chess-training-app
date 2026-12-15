@@ -28,7 +28,10 @@ export function Settings() {
 
   return (
     <div className="page">
-      <h1>Settings</h1>
+      <header className="page-head">
+        <h1>Settings</h1>
+        <SyncStatus />
+      </header>
 
       {connection && state && (
         <section className="panel">
@@ -40,10 +43,6 @@ export function Settings() {
             <dd>{connection.repository}</dd>
             <dt>This device</dt>
             <dd>{connection.label}</dd>
-            <dt>Status</dt>
-            <dd>
-              <SyncStatus />
-            </dd>
             <dt>Last synced</dt>
             <dd className="digits">{when(state.synced)}</dd>
           </dl>

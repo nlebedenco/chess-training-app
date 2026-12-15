@@ -1632,12 +1632,11 @@ button.tiny {
   opacity: 0.6;
 }
 
-/* The session's number with the tag of where it stands at the end of its line. */
+/* The session's number with the tag of where it stands right after it. */
 .session-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 6px;
 }
 
