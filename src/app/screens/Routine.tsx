@@ -318,7 +318,7 @@ function Repeat({ training, tablebase, length, onLeave }: { training: Training; 
     if (midnight) onLeave('Midnight ended the repeat.');
   }, [midnight]);
   if (midnight) return null;
-  return <Session training={training} tablebase={tablebase} view={view} claim={false} onLeave={(why) => onLeave(why.finished ? 'The repeat is over. Nothing of it was recorded.' : why.message)} />;
+  return <Session training={training} tablebase={tablebase} view={view} claim={false} onLeave={(why) => onLeave(why.finished ? undefined : why.message)} />;
 }
 
 function Head() {

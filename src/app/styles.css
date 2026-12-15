@@ -891,8 +891,19 @@ input[type='checkbox'] {
   }
 
   /* The keys of Name square reach nearly from edge to edge, so that each is as wide as a finger needs. */
+  /* They stand close under the board, so that the keys and Start under them are in view on a small phone without scrolling. */
   .stage .keys {
     margin-inline: -6px;
+    padding-block: 4px;
+  }
+
+  .stage .keys .typed {
+    margin-bottom: 4px;
+  }
+
+  .stage-tail:has(.keys) {
+    padding-block: 6px;
+    gap: 8px;
   }
 
   .stage .keys .answers.eight {
@@ -1639,11 +1650,6 @@ button.tiny {
   margin: 0;
 }
 
-/* The tag of a repeat among a drill's controls keeps its own height beside the buttons. */
-.block-controls .chip {
-  align-self: center;
-}
-
 /* Repeat stands at the right, away from where Start was: it is not the day's training. */
 .repeat .actions {
   justify-content: flex-end;
@@ -1662,18 +1668,36 @@ button.tiny {
   border-color: color-mix(in srgb, var(--muted) 25%, transparent);
 }
 
-/* The keys for a file and a rank have the size of the keys of the iPhone's own keyboard: 32 by 42 points, 6
-   apart, on a screen 375 wide. They keep that proportion to the width of the screen, as the phone's keyboard
-   does on a larger phone, up to 40 wide; where the column they stand in is too narrow for that, they share it. */
+/* The keys for a file and a rank have the size of the keys of the iPhone's own keyboard: 32 by 42 points on
+   a screen 375 wide, with 12 between its rows. The keys stand 12 apart in both directions. They keep that
+   proportion to the width of the screen, as the phone's keyboard does on a larger phone, up to 40 wide; where
+   the column they stand in is too narrow for that, they share it. */
 .answers.eight,
 .stage .keys .answers.eight {
   grid-template-columns: repeat(8, minmax(0, clamp(28px, 8.53vw, 40px)));
-  gap: clamp(4px, 1.6vw, 7px);
+  gap: clamp(8px, 3.2vw, 14px);
   justify-content: center;
-  margin-bottom: 10px;
+}
+
+.answers.eight {
+  margin-bottom: clamp(8px, 3.2vw, 14px);
+}
+
+/* Beside the board on a wide screen the column is too narrow for keys that far apart: there they stand closer,
+   so that they keep their size. */
+@media (min-width: 900px) and (orientation: landscape) {
+  .answers.eight,
+  .stage .keys .answers.eight {
+    column-gap: 7px;
+  }
 }
 
 .answers.eight button {
   aspect-ratio: 32 / 42;
   padding: 0;
+}
+
+/* Start under a drill that waits: the space above it is the one between any two parts of the drill. */
+.actions.drill-start {
+  margin-top: 0;
 }

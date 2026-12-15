@@ -11,8 +11,8 @@
 // the Routine page.
 //
 // A repeat of the day's session runs here too, on a training that records
-// nothing. Its screens say so, its back arrow drops it, and it alone has Skip
-// at the top right, which passes over the drill on screen.
+// nothing. Its back arrow drops it, and it alone has Skip at the top right,
+// which passes over the drill on screen.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -301,7 +301,6 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   if (stage === 'block' && sitting) {
     const controls = (
       <>
-        {unrecorded && <span className="chip">Repeat</span>}
         {sitting.paused ? (
           <button type="button" onClick={resume} autoFocus>
             Resume
@@ -385,15 +384,11 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
           Session {view.number}
           {view.type === 'consolidation' ? ' · consolidation' : ''}
         </h1>
-        {unrecorded && (
-          <div className="block-controls">
-            <span className="chip">Repeat · not recorded</span>
-            {current && (
-              <button type="button" className="quiet" onClick={() => skip(current)}>
-                Skip
-              </button>
-            )}
-          </div>
+        {/* Skip is all that tells a repeat from the day's session: a tag saying so only took room. */}
+        {unrecorded && current && (
+          <button type="button" className="quiet" onClick={() => skip(current)}>
+            Skip
+          </button>
         )}
       </header>
       {next ? (
