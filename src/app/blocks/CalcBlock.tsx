@@ -125,8 +125,6 @@ export function CalcBlock({ training, limits, total, clock, paused, controls, on
   const item = runner.current.item;
   // A position that returns from another level keeps its own depth and its own kind.
   const moves = calcMoves(item.set);
-  const level = calcLevel(training.standing, routine);
-  const own = routine.calc.levels.find((entry) => entry.moves === moves) ?? level;
   const { engine: budget } = routine.calc.win_material;
   return (
     <CalcDrill
@@ -134,7 +132,6 @@ export function CalcBlock({ training, limits, total, clock, paused, controls, on
       item={item}
       moves={moves}
       material={isMaterial(item.set) ? { engine: engine(), seconds: budget.seconds_per_reply, minPawns: budget.min_advantage_pawns } : undefined}
-      softLimitSeconds={own.soft_limit_minutes * 60}
       head={head}
       onAnswer={(given) => answer(item, given)}
       onNext={runner.advance}

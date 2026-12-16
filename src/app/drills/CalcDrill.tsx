@@ -31,7 +31,7 @@ import { CALC_RESULTS } from './calcText.ts';
 import { useReplay } from './replay.ts';
 import { positionSolved } from '../feedback.ts';
 import { useMoveText } from '../moveText.ts';
-import { AskedLine, PlayBoard, Stage, hintDrawing, sideName, useKeys, useTick } from './shared.tsx';
+import { AskedLine, PlayBoard, Stage, hintDrawing, sideName, useKeys } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
 import { Throbber } from '../Throbber.tsx';
 
@@ -47,8 +47,6 @@ export interface CalcDrillProps {
   moves: number;
   /** Win material: the line wins material instead of mating, and the engine judges the answers. */
   material?: (MaterialRules & { engine: Engine }) | undefined;
-  /** After this long a nudge to commit appears. */
-  softLimitSeconds: number;
   /** What stands above the position, given the Next button for its right end. */
   head?: (next: ReactNode, note?: HeadNote) => ReactNode;
   onAnswer: (answer: CalcAnswer) => void;
@@ -135,7 +133,7 @@ const PIECES: [Role, string][] = [
   ['bishop', 'Bishop'],
 ];
 
-export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAnswer, onNext, onSolved, onDone }: CalcDrillProps) {
+export function CalcDrill({ item, moves, material, head, onAnswer, onNext, onSolved, onDone }: CalcDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const start = useMemo(() => startOf(position), [position]);
@@ -188,7 +186,6 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     if (done) onDone?.();
     // Once, as it comes to that.
   }, [done]);
-  useTick(1000, phase === 'write');
   useKeys((key) => {
     if ((key === 'Enter' || key === ' ') && phase === 'solution' && (!mustReplay || replay.done)) goOn();
   });
@@ -516,7 +513,6 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   };
 
   const turn = start.turn;
-  const elapsed = (performance.now() - started.current) / 1000;
   const task = finds[0];
 
   /** The move a hint was given for, as long as it is the one to play: each new position starts without one. */
@@ -601,8 +597,8 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             <button type="button" onClick={commit} disabled={!plan.move}>
               Commit
             </button>
-            <p className={`row-note ${hint ? 'verdict-wrong' : 'nudge'}`} role="status">
-              {hint ?? (elapsed > softLimitSeconds ? 'Time to commit' : '')}
+            <p className="row-note verdict-wrong" role="status">
+              {hint}
             </p>
             {/* The way on without a first move: the solution is found on the board, with the piece to move marked. */}
             <button

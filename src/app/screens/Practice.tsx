@@ -686,7 +686,6 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const { item } = shown;
   if (tile.kind === 'calc') {
     const moves = calcMoves(item.set);
-    const level = routine.calc.levels.find((entry) => entry.moves === moves) ?? routine.calc.levels[0]!;
     const { engine: budget } = routine.calc.win_material;
     return (
       <CalcDrill
@@ -694,7 +693,6 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         item={item}
         moves={moves}
         material={isMaterial(item.set) ? { engine: engine(), seconds: budget.seconds_per_reply, minPawns: budget.min_advantage_pawns } : undefined}
-        softLimitSeconds={level.soft_limit_minutes * 60}
         head={blockHead}
         onAnswer={(given) => count(given.result, given.ms)}
         onNext={runner.advance}

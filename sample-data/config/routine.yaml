@@ -77,10 +77,10 @@ calc:
   band: { low: 0.60, high: 0.70, last: 40 }       # below `low`: positions whose first move is a check come first
   climb: { calculated: 0.80, last: 40, days: 5 }  # the gate to the next level
   levels:
-    - { name: mate2, set: sets/mates-in-2, moves: 2, soft_limit_minutes: 5 }
-    - { name: mate3, set: sets/mates-in-3, moves: 3, soft_limit_minutes: 10 }
-    - { name: mate2-blindfold, set: sets/mates-in-2, moves: 2, soft_limit_minutes: 5, hide_board_after_seconds: 10 }
-    - { name: mate3-blindfold, set: sets/mates-in-3, moves: 3, soft_limit_minutes: 10, hide_board_after_seconds: 15 }
+    - { name: mate2, set: sets/mates-in-2, moves: 2 }
+    - { name: mate3, set: sets/mates-in-3, moves: 3 }
+    - { name: mate2-blindfold, set: sets/mates-in-2, moves: 2, hide_board_after_seconds: 10 }
+    - { name: mate3-blindfold, set: sets/mates-in-3, moves: 3, hide_board_after_seconds: 15 }
   win_material:
     set: sets/win-material
     every_nth_block: 3                  # after the mate-in-2 gate

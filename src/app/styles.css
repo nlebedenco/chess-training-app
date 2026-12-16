@@ -740,10 +740,6 @@ input[type='checkbox'] {
   background: rgb(0 0 0 / 55%);
 }
 
-.nudge {
-  color: var(--found-text);
-}
-
 .verdict-right {
   color: var(--right-text);
 }

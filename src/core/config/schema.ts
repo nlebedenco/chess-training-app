@@ -49,7 +49,6 @@ const calcLevel = z.strictObject({
   name,
   set: z.union([setFolder('mate2'), setFolder('mate3')]),
   moves: z.union([z.literal(2), z.literal(3)]),
-  soft_limit_minutes: positive,
   hide_board_after_seconds: positive.optional(),
 });
 

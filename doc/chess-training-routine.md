@@ -124,7 +124,7 @@ Stand up and leave the board and screens. The break is not skipped and is not tr
 
 1. Set up a mate-in-2 position and do not touch the pieces.
 2. Decide your first move, then write an answer to every legal reply; one answer may cover several replies. If your first move is quiet and threatens mate, you may write the threat and answer only the replies that stop it.
-3. Before committing, check: checks, captures, threats and quiet moves. After about 5 minutes, commit even if unsure. If you have no first move at all, do not write a guess: find the solution on the board, with hints if you need them.
+3. Before committing, check: checks, captures, threats and quiet moves. If you have no first move at all, do not write a guess: find the solution on the board, with hints if you need them.
 4. Check every reply against the solution or an engine, playing each one out:
    - **Calculated:** the first move is right and your written lines mate against every reply.
    - **Found:** the first move is right, but at least one reply needed an answer you found only after seeing it, or you had no first move and found the solution on the board.
@@ -283,12 +283,12 @@ It keeps the board in view while Vision works through the earlier levels. When t
 
 Every level keeps the same steps: set up, write the full line with the replies, commit, compare against the best defense, and record calculated, found or missed. Only the depth and what you may see change.
 
-| Level | Depth | Board while you calculate | Soft limit |
-| --- | --- | --- | --- |
-| Mate in 2 | One cycle | In view | About 5 min |
-| Mate in 3 | Two cycles | In view | About 10 min |
-| Mate in 2, blindfold | One cycle | Hidden after 10 s | About 5 min |
-| Mate in 3, blindfold | Two cycles | Hidden after 15 s | About 10 min |
+| Level | Depth | Board while you calculate |
+| --- | --- | --- |
+| Mate in 2 | One cycle | In view |
+| Mate in 3 | Two cycles | In view |
+| Mate in 2, blindfold | One cycle | Hidden after 10 s |
+| Mate in 3, blindfold | Two cycles | Hidden after 15 s |
 
 - In the blindfold levels the line is written without seeing the board; the board comes back for the comparison.
 - **Climbing.** Move up when at least 80% of the last 40 new positions at the level were fully calculated, over at least 5 training days. 80% sits above the 60–70% success band, so a level is left once it has become easy. The blindfold levels also wait for Vision's Flash level.
