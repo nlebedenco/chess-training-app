@@ -718,7 +718,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 **Progress** opens with where the routine stands, and then shows one card per line of the routine's "What to watch" table:
 
 - Levels: the Vision level of the routine's seven, the tactics themes opened of all in the waves, the Calculation level of its four, and the ending in hand of the routine's order
-- Training time: active minutes per session against the daily figure, the current cycle against 11.5 hours, sessions done in the cycle, the aim for a session
+- Training time: active minutes per session against the daily figure, the current cycle's time and the sessions done in it, the aim for a session
 - Recall on reviews over 30 days against 90%, with its trend, and the number of misses
 - Positions mastered, by collection, with the change since the last cycle
 - Vision: each drill's progress toward passing (days passed out of 3) and what a day counts at, knight routes likewise, then a board-shaped heat map of slow and missed squares for each drill and side. Above each map, one figure to a line: the drill as its screen names it ("Find square: White"), the answers, the success rate, the average answer time (an answer counting as the cap at most, as in the gate) and the target answer time asked for now. For the later levels: each drill's step (pieces or moves)

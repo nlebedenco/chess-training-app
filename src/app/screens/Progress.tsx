@@ -173,14 +173,12 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
       </Card>
 
       <Card title="Training time">
-        <p className="figure digits">
-          {toTheMinute(cycle.activeMinutes)} <span className="muted">of about {toTheMinute(cycle.targetMinutes)} this cycle</span>
-        </p>
+        <p className="figure digits">{toTheMinute(cycle.activeMinutes)}</p>
         <p>
           {cycle.sessions.length} of {cycle.of} sessions done this cycle
         </p>
         <p className="muted small">
-          The last session of a cycle is the consolidation session. The goal is about {toTheMinute(time.sessionTarget)} of training a session.
+          The last session of a cycle is the consolidation session. The goal is about {toTheMinute(time.sessionTarget)} per training session.
         </p>
         {time.sessions.length > 0 && (
           <div className="bars" role="img" aria-label={`Active minutes of the last ${plural(time.sessions.length, 'session')}: ${time.sessions.map((session) => Math.round(session.minutes)).join(', ')}`}>
