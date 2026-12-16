@@ -187,19 +187,33 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       const move = resolveHop(where, hop);
       if (!move) return setHint('That is not a legal move there.');
       if (move.promotion !== undefined && hop.promotion === undefined) return setPromoting(hop);
+    } else if (slot.kind === 'move' && slot.path.at(-1) === 'g') {
+      // An answer to any other reply: the reply is open, so the position is not known. But it is a move of
+      // yours, and the other side's reply moves none of your pieces: the piece has to be one of yours as they
+      // stand after your move before it.
+      const parentPath = slot.path.slice(0, -1);
+      const parent = before(start, plan, parentPath);
+      const node = nodeAt(plan, parentPath);
+      const after = parent && node ? afterMove(parent, node) : undefined;
+      if (after && after.board.get(hop.from)?.color !== start.turn) {
+        return setHint("That is not a move of yours. For the other side's reply, tap \"+ a line for one reply\" first.");
+      }
     }
 
     const depth = moves - slot.path.length;
     if (slot.kind === 'move') {
       // A changed move takes the answers written beneath it away: they answered another move.
       setPlan(update(plan, slot.path, () => ({ move: hop, specific: [] })));
-      setSlot(depth > 1 ? { kind: 'move', path: [...slot.path, 'g'] } : { kind: 'reply', path: slot.path.slice(0, -1) });
+      // What comes next is a line for one reply: the other side's move, then your answer. The answer to any
+      // other reply is written by tapping its place.
+      setSlot(depth > 1 ? { kind: 'reply', path: slot.path } : { kind: 'reply', path: slot.path.slice(0, -1) });
     } else if (reply) {
       const same = (other: Hop) => other.from === reply.from && other.to === reply.to;
       const kept = (nodeAt(plan, slot.path)?.specific ?? []).filter((entry) => !same(entry.reply));
       setPlan(update(plan, slot.path, (node) => ({ ...node, specific: [...kept, { reply, node: { move: hop, specific: [] } }] })));
       setReply(undefined);
-      if (depth - 1 > 1) setSlot({ kind: 'move', path: [...slot.path, kept.length, 'g'] });
+      // One move deeper, the same: the next reply and your answer to it.
+      if (depth - 1 > 1) setSlot({ kind: 'reply', path: [...slot.path, kept.length] });
     }
   };
 
@@ -327,7 +341,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             ))}
             <li>
               <button type="button" className={`slot${sameSlot(slot, replySlot) ? ' active' : ''}`} onClick={() => choose(replySlot)}>
-                {sameSlot(slot, replySlot) && reply ? `…${written(moveText(after, reply))}: now your answer` : '+ a line for one reply'}
+                {sameSlot(slot, replySlot) && reply ? `…${written(moveText(after, reply))}: now your answer` : sameSlot(slot, replySlot) ? "the other side's reply: tap two squares" : '+ a line for one reply'}
               </button>
             </li>
           </ul>

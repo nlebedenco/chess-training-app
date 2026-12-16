@@ -623,8 +623,8 @@ Each drill is one component used by both the session and Practice; Practice simp
 
 **Calculation.** The board is locked: nothing moves until you commit.
 1. Enter your first move by tapping its two squares; it appears as an arrow and in notation.
-2. Enter one general answer (the threat, or the mate that follows most replies) the same way.
-3. Add specific lines where needed: tap the opponent's reply, then your answer.
+2. Add a line for a reply: tap the opponent's reply, then your answer. After your first move the editor waits for this, and after each line for the next one.
+3. Enter one general answer where it saves lines (the threat, or the mate that follows most replies): tap "any other reply", then your move. Its position is not known, since the reply is open, but the piece has to be one of yours: the other side's move is refused there.
 4. Commit, or press "I don't know" if you have no first move: that is Missed, and you go straight to the solution. A nudge appears at the soft limit (about 5 minutes).
 5. The app goes through every legal reply on the board:
    - a specific answer that mates: covered;
