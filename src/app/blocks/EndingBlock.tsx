@@ -126,14 +126,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
       item={item}
       tablebase={tablebase}
       rules={routine.endings}
-      head={(next) => (
-        <>
-          {head(next)}
-          <p className="muted small drill-note">
-            {endingOfSet(item.set).replaceAll('-', ' ')} · {item.kind === 'extra' ? 'a fresh extra position' : item.number === undefined ? 'a returning extra position' : item.kind === 'review' ? `review of no. ${item.number}` : `no. ${item.number}`}
-          </p>
-        </>
-      )}
+      head={head}
       onWaiting={(waiting) => (waiting ? clock.stop() : clock.start())}
       onAnswer={(given) => answer(item, given)}
       onSkip={runner.advance}

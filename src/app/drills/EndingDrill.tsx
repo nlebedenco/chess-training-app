@@ -19,7 +19,7 @@ import type { Tablebase } from '../../core/drills/tablebase.ts';
 import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
-import { PlayBoard, Stage, sideName, useKeys, useLasting } from './shared.tsx';
+import { AskedLine, PlayBoard, Stage, sideName, useKeys, useLasting } from './shared.tsx';
 
 export interface EndingAnswer {
   result: EndingResult;
@@ -159,9 +159,9 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
       )}
       prompt={
         outcome ? (
-          <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
+          <AskedLine text={RESULT_NAMES[outcome.result]} tone={outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'} />
         ) : (
-          <p className="prompt">{sideName(winner)} to move</p>
+          <AskedLine text={`${sideName(winner)} to move`} />
         )
       }
     >

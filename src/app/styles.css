@@ -1745,8 +1745,9 @@ button.tiny {
   margin-top: 0;
 }
 
-/* The name of a square above the board, in Find square and Name square: a little smaller than other things
-   asked, and in a place of one height whatever stands in it, so that the board under it does not move. */
+/* The line above the board, in every drill: a square's name, a route, whose move it is, how it went. It is
+   centered, in one size, and in a place of one height whatever stands in it, so that the board under it does
+   not move from one drill to the next. */
 .asked.square-name {
   display: grid;
   place-items: center;
@@ -1755,11 +1756,18 @@ button.tiny {
   font-size: clamp(1.9rem, 8vmin, 3.4rem);
 }
 
+/* Beside the board the column is narrow: the line is no larger than on a phone, so that a short sentence fits. */
+@media (min-width: 900px) and (orientation: landscape) {
+  .asked.square-name {
+    font-size: 1.75rem;
+  }
+}
+
 .stage-prompt:has(.square-name) {
   padding-block: 0;
 }
 
-/* What the last wrong answer was, in that place: words, in the size of text. */
+/* A longer sentence in that place, such as what the last wrong answer was: in the size of text, on one line. */
 .square-note {
   font-size: 1.05rem;
   font-weight: 600;

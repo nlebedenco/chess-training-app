@@ -21,7 +21,7 @@ import { Board } from '../Board.tsx';
 import type { DrawShape, Key } from '../Board.tsx';
 import { useReplay } from './replay.ts';
 import { useMoveText } from '../moveText.ts';
-import { PlayBoard, Stage, clockText, sideName, useKeys, useTick } from './shared.tsx';
+import { AskedLine, PlayBoard, Stage, clockText, sideName, useKeys, useTick } from './shared.tsx';
 import { Throbber } from '../Throbber.tsx';
 
 export interface CalcAnswer {
@@ -386,17 +386,18 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       head={head?.(nextButton)}
       prompt={
         phase === 'write' ? (
-          <p className="prompt">{material ? `${sideName(turn)} wins material in ${moves} moves` : `${sideName(turn)} mates in ${moves}`}</p>
+          <AskedLine text={material ? `${sideName(turn)} wins material in ${moves} moves` : `${sideName(turn)} mates in ${moves}`} />
         ) : phase === 'checking' ? (
-          <p className="prompt">The engine is checking your lines…</p>
+          <AskedLine text="The engine is checking your lines…" />
         ) : phase === 'failed' ? (
-          <p className="prompt">No result</p>
+          <AskedLine text="No result" />
         ) : phase === 'solution' && result ? (
-          <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
-            {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
-          </p>
+          <AskedLine
+            text={{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
+            tone={result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}
+          />
         ) : (
-          <p className="prompt">{material ? 'Find the move now' : 'Find the mate now'}</p>
+          <AskedLine text={material ? 'Find the move now' : 'Find the mate now'} />
         )
       }
     >

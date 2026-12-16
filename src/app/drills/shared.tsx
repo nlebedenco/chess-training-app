@@ -118,6 +118,19 @@ export function Stage({
   );
 }
 
+/** The most letters a line above the board has when it is set large: a longer one is set in the size of text, so that it stays on one line. */
+const LARGE_AT_MOST = 17;
+
+/**
+ * The line above the board that says what is asked, or how it went: in one place, centered, in one size and
+ * of one height in every drill, so that the board is where it was whatever drill came before. A square's
+ * name and a short line are set large; a longer sentence is set in the size of text. `tone` is the class
+ * that colors a verdict.
+ */
+export function AskedLine({ text, tone }: { text: string; tone?: string | undefined }) {
+  return <p className={`asked square-name${tone ? ` ${tone}` : ''}`}>{text.length > LARGE_AT_MOST ? <span className="square-note">{text}</span> : text}</p>;
+}
+
 /** The four buttons that step through a line of moves: to its start, a move back, a move forward, to its end. They go right below the board. */
 export function Navigator({ atStart, atEnd, disabled = false, onStart, onBack, onForward, onEnd }: { atStart: boolean; atEnd: boolean; disabled?: boolean; onStart: () => void; onBack: () => void; onForward: () => void; onEnd: () => void }) {
   return (

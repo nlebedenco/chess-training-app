@@ -27,7 +27,7 @@ import { Line } from '../../core/drills/line.ts';
 import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
 import { useMoveText } from '../moveText.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
-import { Navigator, PlayBoard, Stage, clockText, sideName, useKeys, useLasting, useTick } from './shared.tsx';
+import { AskedLine, Navigator, PlayBoard, Stage, clockText, sideName, useKeys, useLasting, useTick } from './shared.tsx';
 
 export interface EndingPracticeProps {
   /** The position, with the winner to move. */
@@ -325,9 +325,9 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       )}
       prompt={
         outcome ? (
-          <p className={`prompt ${RESULT_TONES[outcome.result]}`}>{RESULT_NAMES[outcome.result]}</p>
+          <AskedLine text={RESULT_NAMES[outcome.result]} tone={RESULT_TONES[outcome.result]} />
         ) : (
-          <p className="prompt">{sideName(winner)} to move</p>
+          <AskedLine text={`${sideName(winner)} to move`} />
         )
       }
     >

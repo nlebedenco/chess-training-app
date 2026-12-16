@@ -17,7 +17,7 @@ import { acceptsMove, mainLine, solutionText, startOf } from '../../core/sets/so
 import type { PositionItem } from '../../core/training/queues.ts';
 import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
-import { PlayBoard, Stage, seconds, sideName, useKeys } from './shared.tsx';
+import { AskedLine, PlayBoard, Stage, seconds, sideName, useKeys } from './shared.tsx';
 
 export interface LineAnswer {
   answer: Answer;
@@ -30,7 +30,7 @@ export interface LineDrillProps {
   item: PositionItem;
   /** What stands above the position, such as the block's name and clock. The drill has no Next button to give it: the next position comes by itself. */
   head?: (next: ReactNode) => ReactNode;
-  /** Whether this is the ungraded second try of a position missed earlier. */
+  /** Whether this is the ungraded second try of a position missed earlier. The screen does not say so. */
   retry?: boolean;
   /** Called once, the moment the answer is known. Returns what to show for it, such as the grade. */
   onAnswer: (answer: LineAnswer) => string | undefined;
@@ -47,7 +47,7 @@ const PLAYED_SHOWN_MS = 1200;
 /** How long the opponent's reply takes to come. */
 const REPLY_MS = 350;
 
-export function LineDrill({ item, head, retry = false, onAnswer, onNext, onAuto }: LineDrillProps) {
+export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const line = useMemo(() => mainLine(position), [position]);
@@ -161,17 +161,13 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, onAuto 
       board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} marks={marks} onPlay={play} />}
       head={head?.(undefined)}
       prompt={
+        // Only whose move it is: neither the theme nor a second try is named.
         phase === 'solve' ? (
-          <>
-            <p className="prompt">
-              {sideName(turn)} to move{retry ? ' · second try, not graded' : ''}
-            </p>
-            {item.label && <p className="muted">Theme: {item.label}</p>}
-          </>
+          <AskedLine text={`${sideName(turn)} to move`} />
         ) : phase === 'right' && outcome ? (
-          <p className="prompt verdict-right">Right · {seconds(outcome.ms)}</p>
+          <AskedLine text={`Right · ${seconds(outcome.ms)}`} tone="verdict-right" />
         ) : (
-          <p className="prompt verdict-wrong">A miss</p>
+          <AskedLine text="A miss" tone="verdict-wrong" />
         )
       }
     >
