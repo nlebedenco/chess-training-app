@@ -24,6 +24,7 @@ import type { EndingResult } from '../../core/drills/grading.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
+import { positionSolved } from '../feedback.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
 import { AskedLine, PlayBoard, Stage, hintDrawing, sideName, useKeys, useLasting } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
@@ -124,6 +125,7 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
     if (outcome) return setEnded(true);
     const answer: EndingAnswer = { result, grade: ENDING_GRADES[result], moves: count, par: par ?? 0, ms: Math.round(thinking.current.ms), note };
     setOutcome(answer);
+    if (result !== 'failed' && result !== 'unknown') positionSolved();
     onAnswer(answer);
   };
 

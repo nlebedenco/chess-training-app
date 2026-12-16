@@ -125,3 +125,42 @@ export function findStep(pos: Position, move: NormalMove, moves: number): { ok: 
   const reply = legalMoves(after)[0];
   return { ok: true, mate: false, ...(reply ? { reply } : {}) };
 }
+
+/**
+ * The line to show for a position that was calculated in full, ending with your move: the set's main line when
+ * it begins with your first move, and otherwise the line you wrote, with a reply you answered by name first and
+ * any other reply where there is none.
+ */
+export function lineToShow(pos: Position, plan: PlanNode, main: readonly NormalMove[], moves: number): NormalMove[] {
+  const first = plan.move && resolveHop(pos, plan.move);
+  if (!first) return [];
+  const set = main[0];
+  if (set && set.from === first.from && set.to === first.to && set.promotion === first.promotion) {
+    const plies = Math.min(main.length, moves * 2 - 1);
+    return main.slice(0, plies % 2 === 0 ? plies - 1 : plies);
+  }
+  const line: NormalMove[] = [];
+  const at = pos.clone();
+  let node: PlanNode | undefined = plan;
+  for (let move: NormalMove | undefined = first; move; ) {
+    line.push(move);
+    at.play(move);
+    const answered: PlanNode | undefined = node;
+    const replies = legalMoves(at);
+    move = undefined;
+    for (const reply of [...(answered?.specific.map((item) => resolveHop(at, item.reply)) ?? []), ...replies]) {
+      if (!reply || !answered) continue;
+      const next: PlanNode | undefined = answered.specific.find((item) => sameSquares(at, item.reply, reply))?.node ?? answered.general;
+      const after = at.clone();
+      after.play(reply);
+      const answer = next?.move && resolveHop(after, next.move);
+      if (!answer) continue;
+      line.push(reply);
+      at.play(reply);
+      node = next;
+      move = answer;
+      break;
+    }
+  }
+  return line;
+}

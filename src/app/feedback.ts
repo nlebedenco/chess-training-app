@@ -1,7 +1,10 @@
-// The signal that a drill is over: a short sound and a vibration. Both are a
-// setting of the device. A drill that ends because its time ran out ends
-// while the eyes are on the board, so the end has to be heard or felt.
+// The signals: a beep and a vibration when a position is solved, two when a
+// drill is complete, three when the routine is. Both are a setting of the
+// device. A drill that ends because its time ran out ends while the eyes are
+// on the board, so the end has to be heard or felt.
 
+import { addBeeps } from './beeps.ts';
+import type { Signal } from './beeps.ts';
 import { deviceSettings } from './store/connection.ts';
 
 type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
@@ -25,35 +28,32 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', wake);
 }
 
-/** Two rising tones, a quarter of a second in all. */
-function chime(): void {
+/** One short tone, so many milliseconds from now. */
+function beep(wait: number): void {
   const audio = context;
   if (!audio || audio.state !== 'running') return;
-  const tone = (frequency: number, at: number) => {
-    const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(0.25, at + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.12);
-    oscillator.connect(gain).connect(audio.destination);
-    oscillator.start(at);
-    oscillator.stop(at + 0.13);
-  };
-  tone(880, audio.currentTime);
-  tone(1320, audio.currentTime + 0.13);
+  const at = audio.currentTime + wait / 1000;
+  const oscillator = audio.createOscillator();
+  const gain = audio.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.value = 988;
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(0.25, at + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.12);
+  oscillator.connect(gain).connect(audio.destination);
+  oscillator.start(at);
+  oscillator.stop(at + 0.13);
 }
 
 /**
- * A vibration. Browsers on Android have one to ask for. Safari on the iPhone has none: there the one thing a
+ * One vibration. Browsers on Android have one to ask for. Safari on the iPhone has none: there the one thing a
  * page can do is toggle a switch control, which the phone answers with a tap of its own. The switch is made,
  * pressed and removed here, out of view.
  */
 function buzz(): void {
   try {
     if (typeof navigator.vibrate === 'function') {
-      navigator.vibrate([60, 50, 60]);
+      navigator.vibrate(60);
       return;
     }
     const label = document.createElement('label');
@@ -71,9 +71,24 @@ function buzz(): void {
   }
 }
 
-/** Says that a drill is over, if the device's settings ask for it. */
-export function drillDone(): void {
+let heard: Signal | undefined;
+
+/** So many beeps, each with a vibration, if the device's settings ask for them. */
+function signal(count: number): void {
   if (!deviceSettings().signals) return;
-  chime();
-  buzz();
+  const { signal: now, waits } = addBeeps(heard, count, performance.now());
+  heard = now;
+  for (const wait of waits) {
+    beep(wait);
+    // The first one at once: a phone may refuse a vibration that does not follow a tap directly.
+    if (wait <= 0) buzz();
+    else window.setTimeout(buzz, wait);
+  }
 }
+
+/** Says that a position is solved. */
+export const positionSolved = (): void => signal(1);
+/** Says that a drill is complete. */
+export const drillDone = (): void => signal(2);
+/** Says that the whole routine is complete. */
+export const routineDone = (): void => signal(3);

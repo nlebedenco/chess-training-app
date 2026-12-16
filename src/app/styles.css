@@ -1055,14 +1055,15 @@ button.tiny {
   box-sizing: border-box;
 }
 
-/* The square that is asked about, or aimed at: a green contour. */
+/* The square that is asked about, or aimed at: a green contour. It and the red one are dark, to stand out
+   on the light and on the dark squares alike. */
 .cg-wrap square.asked {
-  box-shadow: inset 0 0 0 max(4px, 0.7vmin) #3fae4a;
+  box-shadow: inset 0 0 0 max(4px, 0.7vmin) #0f5a1b;
 }
 
 /* A square that was named or tapped by mistake and is not the answer: a red contour. */
 .cg-wrap square.missed {
-  box-shadow: inset 0 0 0 max(4px, 0.7vmin) #e0483c;
+  box-shadow: inset 0 0 0 max(4px, 0.7vmin) #990f0f;
 }
 
 /* A square filled with a color has that one color whether it is a light or a dark square: nothing of the

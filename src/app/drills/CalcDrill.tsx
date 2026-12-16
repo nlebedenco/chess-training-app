@@ -2,15 +2,19 @@
 // write your first move, one general answer and specific answers to single
 // replies, each by tapping two squares; then every legal reply is checked:
 // by the mate solver for a mate, by the engine for a win of material.
+//
+// A position calculated in full has nothing left to play: its line is shown on
+// the board and stays there until Next is tapped. A solved position is off the
+// clock from then on.
 
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
 import type { NormalMove, Role } from 'chessops/types';
 import { makeSquare, parseSquare } from 'chessops/util';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { checkPlan, emptyPlan, findStep, resolveHop } from '../../core/drills/calc.ts';
+import { checkPlan, emptyPlan, findStep, lineToShow, resolveHop } from '../../core/drills/calc.ts';
 import type { FindTask, Hop, PlanCheck, PlanNode } from '../../core/drills/calc.ts';
 import type { CalcResult } from '../../core/drills/grading.ts';
 import { answerHolds, checkMaterial } from '../../core/drills/material.ts';
@@ -19,7 +23,9 @@ import { mainLine, solutionText, startOf } from '../../core/sets/solution.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
 import { Board } from '../Board.tsx';
 import type { DrawShape, Key } from '../Board.tsx';
+import { CALC_RESULTS } from './calcText.ts';
 import { useReplay } from './replay.ts';
+import { positionSolved } from '../feedback.ts';
 import { useMoveText } from '../moveText.ts';
 import { AskedLine, PlayBoard, Stage, hintDrawing, sideName, useKeys, useTick } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
@@ -43,7 +49,12 @@ export interface CalcDrillProps {
   head?: (next: ReactNode, note?: HeadNote) => ReactNode;
   onAnswer: (answer: CalcAnswer) => void;
   onNext: () => void;
+  /** The position is solved: the time it stays on screen from now on is not the drill's. */
+  onSolved?: () => void;
 }
+
+/** How long each move of a line that is shown stands before the next one is made. */
+const SHOW_MOVE_MS = 700;
 
 /** The way to a place in the written line: the general answer, or the specific answer with this number. */
 type Step = 'g' | number;
@@ -116,7 +127,7 @@ const PIECES: [Role, string][] = [
   ['bishop', 'Bishop'],
 ];
 
-export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAnswer, onNext }: CalcDrillProps) {
+export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAnswer, onNext, onSolved }: CalcDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const start = useMemo(() => startOf(position), [position]);
@@ -147,13 +158,24 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const [hinted, setHinted] = useState<{ step: number; whole: boolean }>();
   /** After a miss in a line: what was wrong or left out is being put right on the board, and no longer counts. */
   const [repairing, setRepairing] = useState(false);
+  /** Calculated in full: how far its line is shown on the board. */
+  const [showing, setShowing] = useState<Position>();
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
+  const gone = useRef(false);
+  /** The next position is asked for once. */
+  const goOn = () => {
+    if (gone.current) return;
+    gone.current = true;
+    onNext();
+  };
   const started = useRef(performance.now());
   const replay = useReplay(position);
   /** Only a wrong first move, or none, is answered by playing the solution through. */
   const mustReplay = (result === 'missed' || result === 'unknown') && !repairing;
   useTick(1000, phase === 'write');
   useKeys((key) => {
-    if ((key === 'Enter' || key === ' ') && phase === 'solution' && (!mustReplay || replay.done)) onNext();
+    if ((key === 'Enter' || key === ' ') && phase === 'solution' && (!mustReplay || replay.done)) goOn();
   });
 
   /** The result is known: it is recorded now, whatever is still played on the board after it. */
@@ -169,11 +191,27 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const finish = (outcome: CalcResult, note: string, repair?: FindTask) => {
     record(outcome, note);
     setHint(undefined);
+    if (outcome === 'calculated' || outcome === 'found') {
+      positionSolved();
+      onSolved?.();
+    }
     if (!repair) return setPhase('solution');
     setRepairing(true);
     setFinds([repair]);
     setFound({ pos: repair.pos, moves: repair.moves });
     setPhase('find');
+  };
+
+  /** Shows the line of a position calculated in full, move by move. Its end stays on the board. */
+  const show = () => {
+    const line = lineToShow(start, plan, mainLine(position).map((entry) => entry.move), moves);
+    setShowing(start);
+    const at = start.clone();
+    line.forEach((move, index) => {
+      at.play(move);
+      const after = at.clone();
+      timers.current.push(window.setTimeout(() => setShowing(after), (index + 1) * SHOW_MOVE_MS));
+    });
   };
 
   // Writing the line
@@ -276,7 +314,10 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const settle = (checked: PlanCheck) => {
     setCheck(checked);
     if (checked.missed) return finish('missed', `${checked.path.join(' ')}${checked.refutation ? `; refuted by ${checked.refutation}` : ''}`, checked.repair);
-    if (checked.finds.length === 0) return finish('calculated', '');
+    if (checked.finds.length === 0) {
+      finish('calculated', '');
+      return show();
+    }
     setFinds(checked.finds);
     setFound({ pos: checked.finds[0]!.pos, moves: checked.finds[0]!.moves });
     setPhase('find');
@@ -422,24 +463,27 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           </div>
         )}
       </div>
+    ) : showing ? (
+      <PlayBoard pos={showing} orientation={turn} canMove={false} onPlay={() => undefined} />
     ) : found && (phase === 'find' || (phase === 'solution' && !mustReplay)) ? (
       // Once the last line was found the board stays as it stands, with nothing more to play.
       <PlayBoard pos={found.pos} orientation={turn} canMove={phase === 'find' && !judging} onPlay={playFind} />
     ) : phase === 'checking' || phase === 'failed' || !mustReplay ? (
-      // Nothing to play: while the engine checks, and once the written lines held.
+      // Nothing to play: while the engine checks, and when it could not.
       <Board fen={makeFen(start.toSetup())} orientation={turn} turn={turn} check={start.isCheck()} />
     ) : (
       <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} {...hintDrawing(hintMove, hinted?.whole === true)} onPlay={replay.play} />
     );
 
-  // Next stands at the right end of the line above once the position has its result. It waits only where the solution has to be played.
+  // Next stands at the right end of the line above once the position has its result. It waits only where the solution
+  // has to be played.
   const nextButton =
     phase === 'failed' ? (
       <button type="button" onClick={onNext}>
         Next
       </button>
     ) : phase === 'solution' && result ? (
-      <button type="button" onClick={onNext} disabled={mustReplay && !replay.done}>
+      <button type="button" onClick={goOn} disabled={mustReplay && !replay.done}>
         Next
       </button>
     ) : undefined;
@@ -506,7 +550,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       {phase === 'find' && task && found && (
         <section className="panel">
           {/* After a miss: why, and the line is put right on the board. */}
-          {result && <p className="prompt verdict-wrong">Missed</p>}
+          {result && <p className="prompt verdict-wrong">{CALC_RESULTS[result]}</p>}
           {result && check?.missed && <p>{written(explain(result, check, moves, material !== undefined))}</p>}
           <p>
             After <span className="moves">{written(task.path.join(' '))}</span>: {material ? `${sideName(turn)} to move.` : `${sideName(turn)} to move and mate in ${found.moves}.`}
@@ -525,7 +569,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           {/* How it went, under the board. */}
           <div className="verdict-row">
             <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
-              {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
+              {CALC_RESULTS[result]}
             </p>
             {/* After a hint: more of it, move by move to the end of the solution. */}
             {hinted && !replay.done && (

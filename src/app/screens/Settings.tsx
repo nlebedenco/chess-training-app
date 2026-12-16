@@ -106,7 +106,7 @@ export function Settings() {
         )}
         <label className="check">
           <input type="checkbox" checked={settings.signals} onChange={(event) => changeSettings({ ...settings, signals: event.target.checked })} />
-          <span>Sound and vibration when a drill ends</span>
+          <span>Use sound and vibration</span>
         </label>
       </section>
 

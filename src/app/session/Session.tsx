@@ -41,7 +41,7 @@ import type { BlockProps } from '../blocks/runner.tsx';
 import { VisionBlock } from '../blocks/VisionBlock.tsx';
 import { WaitingBlock } from '../blocks/WaitingBlock.tsx';
 import { useTick } from '../drills/shared.tsx';
-import { drillDone } from '../feedback.ts';
+import { drillDone, routineDone } from '../feedback.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { DayContext } from './DayPanel.tsx';
@@ -377,7 +377,12 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   if (!current) {
     return (
       <div className="page">
-        <Finish onDone={() => leave({ finished: true })} />
+        <Finish
+          onDone={() => {
+            routineDone();
+            leave({ finished: true });
+          }}
+        />
       </div>
     );
   }

@@ -83,5 +83,6 @@ export function MixedBlock({ training, tablebase, limits, total, clock, paused, 
     record(shown, { result: given.answer, grade, ms: given.ms, note: given.note });
     return undefined;
   };
-  return <LineDrill key={runner.current.key} item={shown.item} head={head} onAnswer={answer} onNext={runner.advance} onAuto={runner.advanceUnasked} />;
+  // The clock stands still while a solved position is on screen; the next one starts it again.
+  return <LineDrill key={runner.current.key} item={shown.item} head={head} onAnswer={answer} onSolved={() => clock.stop()} onNext={runner.advance} />;
 }

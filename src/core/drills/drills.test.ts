@@ -1,4 +1,7 @@
+import type { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
+import { makeSan } from 'chessops/san';
+import type { NormalMove } from 'chessops/types';
 import { parseSquare } from 'chessops/util';
 import { describe, expect, it } from 'vitest';
 import { positionFromFen } from '../chess/position.ts';
@@ -7,7 +10,7 @@ import type { MoveNode } from '../pgn/movetext.ts';
 import type { StoredPosition } from '../sets/readSet.ts';
 import { acceptsMove, firstMoveChecks, mainLine, solutionText } from '../sets/solution.ts';
 import { sampleFiles, seeded } from '../testSupport.ts';
-import { checkPlan, findStep } from './calc.ts';
+import { checkPlan, findStep, lineToShow } from './calc.ts';
 import type { Hop, PlanNode } from './calc.ts';
 import { bestAttack, bestDefense, exampleOf, freshExtra, shortestMate, lettersOfName, materialOf, outlookOf, parOf, randomPlacement, verdictOf } from './ending.ts';
 import { formsFor, inForm, transformFen } from './forms.ts';
@@ -178,6 +181,32 @@ describe('a written line for a mate in 2', () => {
     // A wrong first move has no such place: the solution answers it.
     const first = checkPlan(quiet, { move: hop('g1g7'), specific: [] }, 2);
     expect(first.missed && first.repair).toBeUndefined();
+  });
+});
+
+describe('the line shown for a position calculated in full', () => {
+  const quiet = positionFromFen('7k/8/5K2/8/8/8/8/6R1 w - - 0 1').pos!;
+  const main = ['f6f7', 'h8h7', 'g1h1', 'h7g5'].map(hop) as NormalMove[];
+  const sans = (pos: Chess, line: readonly NormalMove[]) => {
+    const at = pos.clone();
+    return line.map((move) => {
+      const san = makeSan(at, move);
+      at.play(move);
+      return san;
+    });
+  };
+
+  it('is the set\'s main line up to your last move when it begins with your first move', () => {
+    const plan: PlanNode = { move: hop('f6f7'), general: { move: hop('g1h1'), specific: [] }, specific: [] };
+    expect(sans(quiet, lineToShow(quiet, plan, main, 2))).toEqual(['Kf7', 'Kh7', 'Rh1#']);
+  });
+
+  it('is the line you wrote when you began with another move', () => {
+    // The same mate with the set's line taken away: first with the reply answered by name, then with a general answer.
+    const named: PlanNode = { move: hop('f6f7'), specific: [{ reply: hop('h8h7'), node: { move: hop('g1h1'), specific: [] } }] };
+    expect(sans(quiet, lineToShow(quiet, named, [hop('g1g7') as NormalMove], 2))).toEqual(['Kf7', 'Kh7', 'Rh1#']);
+    const general: PlanNode = { move: hop('f6f7'), general: { move: hop('g1h1'), specific: [] }, specific: [] };
+    expect(sans(quiet, lineToShow(quiet, general, [], 2))).toEqual(['Kf7', 'Kh7', 'Rh1#']);
   });
 });
 

@@ -138,6 +138,8 @@ export function CalcBlock({ training, limits, total, clock, paused, controls, on
       head={head}
       onAnswer={(given) => answer(item, given)}
       onNext={runner.advance}
+      // The clock stands still while a solved position is on screen; the next one starts it again.
+      onSolved={() => clock.stop()}
     />
   );
 }

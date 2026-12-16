@@ -6,6 +6,8 @@
 // each move of the line the first press marks the piece that moves, the second
 // shows the move as an arrow, and the third makes it. The solution is not
 // written out until it was played.
+//
+// A position that is done with stays on the board until Next is tapped.
 
 import { makeSan } from 'chessops/san';
 import type { NormalMove } from 'chessops/types';
@@ -14,6 +16,7 @@ import type { ReactNode } from 'react';
 import type { Answer } from '../../core/drills/grading.ts';
 import { acceptsMove, mainLine, solutionText, startOf } from '../../core/sets/solution.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
+import { positionSolved } from '../feedback.ts';
 import { useMoveText } from '../moveText.ts';
 import { AskedLine, PlayBoard, Stage, hintDrawing, seconds, sideName, useKeys } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
@@ -27,26 +30,22 @@ export interface LineAnswer {
 
 export interface LineDrillProps {
   item: PositionItem;
-  /** What stands above the position, such as the block's name and clock. The drill has no Next button to give it: the next position comes by itself. */
+  /** What stands above the position, such as the block's name and clock, with the Next button the drill gives it. */
   head?: (next: ReactNode, note?: HeadNote) => ReactNode;
   /** Whether this is the ungraded second try of a position missed earlier. The screen does not say so. */
   retry?: boolean;
   /** Called once, the moment the answer is known. Returns what to show for it, such as the grade. */
   onAnswer: (answer: LineAnswer) => string | undefined;
-  /** Called when the position is done with and the next one may come: a moment after a right answer, or after the solution was played through. */
+  /** The position is solved: the time it stays on screen from now on is not the drill's. */
+  onSolved?: () => void;
+  /** Next was tapped. */
   onNext: () => void;
-  /** The same when the drill goes on by itself, after showing the answer; left out, that is `onNext`. */
-  onAuto?: () => void;
 }
 
-/** How long a right answer stays on screen before the next position comes by itself. */
-const RIGHT_SHOWN_MS = 900;
-/** The same for a solution that was played through after a miss. */
-const PLAYED_SHOWN_MS = 1200;
 /** How long the opponent's reply takes to come. */
 const REPLY_MS = 350;
 
-export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillProps) {
+export function LineDrill({ item, head, onAnswer, onSolved, onNext }: LineDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const line = useMemo(() => mainLine(position), [position]);
@@ -64,13 +63,12 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
 
   const later = (task: () => void, ms: number) => timers.current.push(window.setTimeout(task, ms));
 
-  // The next position is asked for once, whether by a key or by itself.
+  // The next position is asked for once.
   const gone = useRef(false);
-  const next = (unasked = false) => {
+  const next = () => {
     if (gone.current) return;
     gone.current = true;
-    if (unasked && onAuto) onAuto();
-    else onNext();
+    onNext();
   };
 
   const answer = (result: Answer, note = '') => {
@@ -78,7 +76,8 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
     setOutcome({ answer: result, ms, shown: onAnswer({ answer: result, ms, note }) });
     if (result === 'right') {
       setPhase('right');
-      later(() => next(true), RIGHT_SHOWN_MS);
+      positionSolved();
+      onSolved?.();
     } else {
       setPhase('missed');
       // The solution is played once on the board, from the start.
@@ -122,15 +121,14 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
       } else if (advance(move, step)) answer('right');
     } else if (phase === 'replay') {
       // Only the solution's own move is taken; anything else goes back.
-      if (acceptsMove(pos, expected.move, move) && advance(expected.move, step)) {
-        setPhase('replayed');
-        later(() => next(true), PLAYED_SHOWN_MS);
-      }
+      if (acceptsMove(pos, expected.move, move) && advance(expected.move, step)) setPhase('replayed');
     }
   };
 
+  /** Solved, or its solution played through: only Next is left. */
+  const done = phase === 'right' || phase === 'replayed';
   useKeys((key) => {
-    if ((key === 'Enter' || key === ' ') && (phase === 'replayed' || phase === 'right')) next();
+    if ((key === 'Enter' || key === ' ') && done) next();
   });
 
   /** Hint: the first one makes the position a miss. At each move: the piece, then the move as an arrow, then the move is made. */
@@ -158,7 +156,8 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
       board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} {...hintDrawing(hintMove, hint?.whole === true)} onPlay={play} />}
       // Whose move it is stands in the line above the drill, beside its count or time. Neither the theme nor a
       // second try is named.
-      head={head?.(undefined, { text: `${sideName(turn)} to move` })}
+      // Next stands at the right end of that line once there is nothing left to play.
+      head={head?.(done ? <button type="button" onClick={next}>Next</button> : undefined, { text: `${sideName(turn)} to move` })}
       // Nothing stands above the board: its room is kept, so that the board is where it is in the other drills.
       prompt={<AskedLine text="" />}
     >

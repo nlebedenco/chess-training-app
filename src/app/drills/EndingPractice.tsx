@@ -24,6 +24,7 @@ import { endingLimits, gradeEnding } from '../../core/drills/grading.ts';
 import type { EndingResult } from '../../core/drills/grading.ts';
 import { Line } from '../../core/drills/line.ts';
 import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
+import { positionSolved } from '../feedback.ts';
 import { useMoveText } from '../moveText.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
 import { AskedLine, Navigator, PlayBoard, Stage, clockText, hintDrawing, sideName, useKeys, useLasting, useTick } from './shared.tsx';
@@ -162,6 +163,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
     if (!now.trying) return;
     now.trying = false;
     now.outcome = { result, moves, ms: Math.round(now.thinking.ms), note, end: line.node(now.at).fen };
+    if (result !== 'failed' && result !== 'unknown') positionSolved();
     onResult(result, now.outcome.ms);
   };
 

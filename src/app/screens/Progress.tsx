@@ -484,13 +484,13 @@ const ENDING_GRADES = [
   ['again', ENDING_NAMES.failed],
 ] as const;
 
-/** The latest new Calculation positions as one bar: calculated, found on the board, missed. */
+/** The latest new Calculation positions as one bar, by their results as the drill names them. */
 function Split({ split }: { split: CalcSplit }) {
   if (split.results === 0) return null;
   const parts: [string, number, string][] = [
-    ['calculated', split.calculated, 'split-right'],
+    ['calculated correctly', split.calculated, 'split-right'],
     ['found on the board', split.found, 'split-found'],
-    ['missed', split.missed, 'split-wrong'],
+    [split.missed === 1 ? 'wrong answer' : 'wrong answers', split.missed, 'split-wrong'],
   ];
   return (
     <>

@@ -27,7 +27,9 @@ import type { EndedBy } from '../blocks/clock.ts';
 import { BackArrow } from '../BackArrow.tsx';
 import { BlockHead, BlockWait, useRunner } from '../blocks/runner.tsx';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
+import { drillDone } from '../feedback.ts';
 import type { Next } from '../blocks/runner.tsx';
+import { CALC_RESULTS } from '../drills/calcText.ts';
 import { CalcDrill } from '../drills/CalcDrill.tsx';
 import { EndingPractice } from '../drills/EndingPractice.tsx';
 import { ItemRun } from '../drills/ItemRun.tsx';
@@ -460,6 +462,12 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
 /** The tag that tells a Practice drill from the routine's: nothing of it is recorded. */
 const NotRecorded = () => <span className="chip">not recorded</span>;
 
+/** Does something when it comes on screen, and draws nothing. */
+function Once({ then }: { then: () => void }) {
+  useEffect(then, []);
+  return null;
+}
+
 /** The time a run has left, counting down by itself. */
 function Countdown({ clock }: { clock: BlockClock }) {
   useTick(500);
@@ -472,7 +480,10 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   const { limit } = choice;
   const clock = useMemo(() => new BlockClock(limitSeconds(limit)), [limit]);
   const tally = useRef(new Tally(['Shortest', 'Missed']));
-  const end = (by: EndedBy) => onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times });
+  const end = (by: EndedBy) => {
+    if (by !== 'stopped') drillDone();
+    onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times });
+  };
 
   const next = async (): Promise<Next<Route>> => {
     if (clock.expired()) return { end: 'time' };
@@ -515,7 +526,7 @@ type Shown = PracticeItem;
 const OUTCOMES: Record<string, string[]> = {
   mates1: ['Right', 'Wrong'],
   tactics: ['Right', 'Wrong'],
-  calc: ['Calculated', 'Found on the board', 'Missed'],
+  calc: [CALC_RESULTS.calculated, CALC_RESULTS.found, CALC_RESULTS.missed],
   endings: ['Good', 'Fair', 'Slow', 'Failed'],
 };
 /** The color of each result of an ending, as a class: green, yellow, orange, red. */
@@ -523,9 +534,9 @@ const ENDING_TONES: Record<string, string> = { Good: 'result-good', Fair: 'resul
 const NAMES: Record<string, string> = {
   right: 'Right',
   wrong: 'Wrong',
-  calculated: 'Calculated',
-  found: 'Found on the board',
-  missed: 'Missed',
+  calculated: CALC_RESULTS.calculated,
+  found: CALC_RESULTS.found,
+  missed: CALC_RESULTS.missed,
   // An ending's results.
   easy: 'Good',
   good: 'Fair',
@@ -545,8 +556,16 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const isEnding = tile.kind === 'endings';
   const [offline, setOffline] = useState(() => tile.ending !== undefined && !navigator.onLine && tableMaterial(exampleOf(tile.ending.letters, 'white')) === undefined);
   const given = useRef(false);
-  const end = (by: EndedBy) =>
+  // The end of a run is signaled once: where its last position is done with, or else as it ends. A position opened alone is no run.
+  const signaled = useRef(choice.only !== undefined);
+  const complete = () => {
+    if (!signaled.current) drillDone();
+    signaled.current = true;
+  };
+  const end = (by: EndedBy) => {
+    if (by !== 'stopped') complete();
     onEnd({ choice, by, seconds: clock.usedSeconds(), results: tally.current.results(), times: tally.current.times, ...(note.current === undefined ? {} : { note: note.current }) });
+  };
 
   const next = async (): Promise<Next<Shown>> => {
     if (clock.expired()) return { end: 'time' };
@@ -604,8 +623,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
 
   const count = (result: string, ms: number) => {
     runner.answered();
-    // A position given up is a failure like any other: Missed in Calculation, Wrong in the other drills.
-    tally.current.add(result === 'unknown' ? (tile.kind === 'calc' ? 'Missed' : 'Wrong') : (NAMES[result] ?? result), ms);
+    // A position given up is a failure like any other.
+    tally.current.add(result === 'unknown' ? (tile.kind === 'calc' ? CALC_RESULTS.unknown : 'Wrong') : (NAMES[result] ?? result), ms);
     // The count in the head is drawn here, so an answer has to draw it again.
     counted((n) => n + 1);
   };
@@ -635,15 +654,18 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const over = clock.expired() || (limit.by === 'count' && done >= limit.value);
   /** The line above a set position, with Next at its right end once the position has its answer. */
   const blockHead = (next?: ReactNode, note?: HeadNote) => (
-    <BlockHead
-      title={tile.name}
-      clock={clock}
-      note={note}
-      tag={<NotRecorded />}
-      count={choice.only ? undefined : limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}
-      back={<StopArrow onStop={() => end('stopped')} />}
-      next={over ? undefined : next}
-    />
+    <>
+      <BlockHead
+        title={tile.name}
+        clock={clock}
+        note={note}
+        tag={<NotRecorded />}
+        count={choice.only ? undefined : limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}
+        back={<StopArrow onStop={() => end('stopped')} />}
+        next={over ? undefined : next}
+      />
+      {over && next && <Once then={complete} />}
+    </>
   );
   const head = isEnding ? positionHead(clockText(choice.positionSeconds ?? 0)) : blockHead();
 
@@ -679,6 +701,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         head={blockHead}
         onAnswer={(given) => count(given.result, given.ms)}
         onNext={runner.advance}
+        onSolved={() => clock.stop()}
       />
     );
   }
@@ -691,6 +714,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         count(given.answer, given.ms);
         return undefined;
       }}
+      onSolved={() => clock.stop()}
       // A position opened alone stays on screen with its answer: the arrow is the way back.
       onNext={choice.only ? () => undefined : runner.advance}
     />
