@@ -26,8 +26,8 @@ import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 import { duration, measured, toTheMinute } from '../units.ts';
+import { EraseRecord } from './EraseRecord.tsx';
 import { Ratings } from './Ratings.tsx';
-import { ResetRecord } from './ResetRecord.tsx';
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
 /** A share in words where it has a plain name, as "two thirds"; a percentage otherwise. */
@@ -473,7 +473,10 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
         </p>
       </Card>
 
-      <ResetRecord training={training} />
+      {/* Operations on the record that cannot be undone, each in a section of its own. */}
+      <Card title="Danger Zone">
+        <EraseRecord training={training} />
+      </Card>
     </div>
   );
 }

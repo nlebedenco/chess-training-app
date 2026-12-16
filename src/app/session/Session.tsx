@@ -287,7 +287,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   const reset = (storeState?.resets ?? resets) !== resets;
   useEffect(() => {
     if (reset) {
-      closeAndLeave('pause', { message: 'The record was reset, so the session stopped here.' });
+      closeAndLeave('pause', { message: 'The record was erased, so the session stopped here.' });
     } else if (midnight) {
       closeAndLeave('midnight', { message: 'Midnight closed the session as it stood. The next one starts from its first block.' });
     } else if (takenBy !== undefined) {

@@ -451,6 +451,33 @@ button.back-arrow {
   overflow-wrap: anywhere;
 }
 
+/* The Danger Zone's sections: the title and what it does, with its button at the right, or under them where
+   there is no room. */
+.danger-section h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.danger-section h3 ~ p,
+.danger-section form > p:first-child {
+  margin: 4px 0 0;
+}
+
+.danger-section .option {
+  margin-top: 12px;
+}
+
+.danger-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.danger-item > div {
+  flex: 1 1 320px;
+}
+
 button.danger:not(:disabled) {
   color: #fff;
   background: var(--wrong);
