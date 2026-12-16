@@ -25,7 +25,7 @@ import type { Training, VisionFields } from '../../core/training/training.ts';
 import { BlockClock } from '../blocks/clock.ts';
 import type { EndedBy } from '../blocks/clock.ts';
 import { BackArrow } from '../BackArrow.tsx';
-import { BlockHead, BlockWait, useRunner } from '../blocks/runner.tsx';
+import { BlockHead, BlockWait, countText, useRunner } from '../blocks/runner.tsx';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import { drillDone } from '../feedback.ts';
 import type { Next } from '../blocks/runner.tsx';
@@ -557,6 +557,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const isEnding = tile.kind === 'endings';
   const [offline, setOffline] = useState(() => tile.ending !== undefined && !navigator.onLine && tableMaterial(exampleOf(tile.ending.letters, 'white')) === undefined);
   const given = useRef(false);
+  /** The number of the position on screen: the line above counts from 1, as in the routine, and changes with the position. */
+  const at = useRef<number | undefined>(undefined);
   // The end of a run is signaled once: where its last position is done with, or else as it ends. A position opened alone is no run.
   const signaled = useRef(choice.only !== undefined);
   const complete = () => {
@@ -617,6 +619,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
           continue;
         }
       }
+      at.current = tally.current.answers + 1;
       return { item: { type: 'position', item } };
     }
   };
@@ -664,7 +667,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       title={tile.name}
       clock={clock}
       note={note}
-      count={choice.only ? undefined : limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}
+      count={choice.only ? undefined : limit.by === 'count' ? countText(at.current ?? done + 1, limit.value) : `${done} done`}
       back={<StopArrow onStop={() => end('stopped')} />}
       next={over ? undefined : next}
     />
