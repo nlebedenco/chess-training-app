@@ -3,12 +3,17 @@
 
 import { loadConfig } from '../core/config/load.ts';
 import { formatFinding } from '../core/finding.ts';
+import { REMOVED_PATH, readRemoved, recordFile } from '../core/record/files.ts';
 import { SCHEDULE_FOLDER, STATUS_PATH } from '../core/state/checkpoint.ts';
 import { checkpointFiles, recordLines } from '../core/state/rebuild.ts';
 import type { DataRepo } from './dataRepo.ts';
 
 /** The record files of a data repo, each with its text. */
-export const recordTexts = (repo: DataRepo): [string, string][] => repo.files('log').map((path) => [path, repo.read(path) ?? '']);
+export const recordTexts = (repo: DataRepo): [string, string][] =>
+  repo
+    .files('log')
+    .filter((path) => recordFile(path) !== undefined)
+    .map((path) => [path, repo.read(path) ?? '']);
 
 const unix = (text: string | undefined): string | undefined => text?.replace(/\r\n/g, '\n');
 /** A status file without the line that says when it was written. */
@@ -22,7 +27,8 @@ export function runRebuild(repo: DataRepo, out: (line: string) => void, now: () 
     return 1;
   }
   const texts = recordTexts(repo);
-  const files = checkpointFiles(recordLines(texts), loaded.config, now().toISOString());
+  // A position deleted from the sets is on no schedule.
+  const files = checkpointFiles(recordLines(texts), loaded.config, now().toISOString(), readRemoved(repo.read(REMOVED_PATH)));
 
   let changed = 0;
   for (const [path, text] of files) {

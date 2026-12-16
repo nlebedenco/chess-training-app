@@ -6,6 +6,7 @@ import { loadConfig, setRules } from '../core/config/load.ts';
 import { formatFinding } from '../core/finding.ts';
 import type { Finding } from '../core/finding.ts';
 import { RATINGS_PATH, readRatings } from '../core/progress/progress.ts';
+import { REMOVED_PATH, readRemoved } from '../core/record/files.ts';
 import { SetsChecker } from '../core/sets/checkStore.ts';
 import { checkpointDrift, recordLines } from '../core/state/rebuild.ts';
 import type { DataRepo } from './dataRepo.ts';
@@ -26,14 +27,17 @@ export function runCheck(repo: DataRepo, options: CheckOptions, out: (line: stri
   for (const path of sets.other) checker.addOtherFile(path);
   for (const path of sets.pgn) checker.addSetFile(path, repo.read(`sets/${path}`) ?? '');
 
+  const removed = readRemoved(repo.read(REMOVED_PATH));
   const earlier = earlierIds(repo.root, options.base);
   if (earlier.ids) checker.compareWithEarlier(earlier.ids, earlier.name);
+  // A record deleted from a set is noted as deleted, so that it leaves the schedule on every device.
+  checker.compareDeleted(earlier.paths ?? new Map(), removed, earlier.name ?? 'an earlier commit', REMOVED_PATH);
   findings.push(...checker.findings);
 
   // The checkpoint against the record: after a record line was corrected by hand, the checkpoint has to be rebuilt.
   if (loaded.config) {
     const stored = new Map(repo.files('state').map((path) => [path, repo.read(path) ?? '']));
-    for (const path of checkpointDrift(recordLines(recordTexts(repo)), loaded.config, stored)) {
+    for (const path of checkpointDrift(recordLines(recordTexts(repo)), loaded.config, stored, removed)) {
       findings.push({ level: 'note', path, message: 'does not say what the record gives (run: training rebuild)' });
     }
   }

@@ -70,6 +70,12 @@ export function stateOn(state: TrainingState, today: string, rules: Rules): Trai
 const GRADED_KINDS = new Set(['new', 'review', 'test', 'probe']);
 
 export function applyAttempt(state: TrainingState, line: AttemptLine, rules: Rules): void {
+  applyLine(state, line, rules);
+  // A position deleted from its set counts as tried, and is on no schedule.
+  if (rules.removed.has(line.item)) state.items.delete(line.item);
+}
+
+function applyLine(state: TrainingState, line: AttemptLine, rules: Rules): void {
   seenBy(state, line.device, line.time);
   turnDay(state, line.day, rules);
   noteDayOfAttempt(state, line);
@@ -191,6 +197,8 @@ export function replay(
   from: TrainingState = emptyState(),
 ): TrainingState {
   const state = from;
+  // A state read from a checkpoint may still hold a position that was deleted from its set since.
+  for (const id of rules.removed) state.items.delete(id);
   const all: { time: string; day: string; apply: () => void }[] = [
     ...lines.attempts.map((line) => ({ time: line.time, day: line.day, apply: () => applyAttempt(state, line, rules) })),
     ...lines.vision.map((line) => ({ time: line.time, day: line.day, apply: () => applyVision(state, line, rules) })),

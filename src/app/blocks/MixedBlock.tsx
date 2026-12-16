@@ -33,9 +33,12 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
     if (clock.expired()) return { end: 'time' };
     if (now.done >= total) return { end: 'count' };
     const item = now.queue.shift();
+    if (item) at.current = now.done + 1;
     return item ? { item } : { end: 'empty' };
   };
 
+  /** The number of the position on screen among the block's positions: the line above counts from 1. */
+  const at = useRef<number | undefined>(undefined);
   const runner = useRunner<MixedItem>({ clock, paused, next, onEnd });
 
   const record = (shown: MixedItem, fields: { result: string; grade: string; ms: number; moves?: number; par?: number; note: string }) => {
@@ -63,7 +66,7 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
     );
   };
 
-  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={limits.positions === undefined ? undefined : `${Math.min(run.current?.done ?? 0, total)}/${total}`} controls={controls} next={next} />;
+  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={limits.positions === undefined ? undefined : `${Math.min(at.current ?? (run.current?.done ?? 0) + 1, total)}/${total}`} controls={controls} next={next} />;
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <Throbber label="Getting the next position" />}</BlockWait>;
 
   const shown = runner.current.item;

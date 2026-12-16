@@ -15,7 +15,8 @@ import { BLOCK_NAMES, BlockHead } from './runner.tsx';
 export function WaitingBlock({ block, controls, onStart }: { block: BlockProgress; controls?: ReactNode; onStart: () => void }) {
   // A clock that stands still: the line above shows what the block has left.
   const clock = useMemo(() => new BlockClock(block.seconds, block.usedSeconds), [block.seconds, block.usedSeconds]);
-  const count = block.positions === undefined ? undefined : `${Math.min(block.items, block.positions)}/${block.positions}`;
+  // The count is the number of the position that comes on Start, so that it does not change when Start is tapped.
+  const count = block.positions === undefined ? undefined : `${Math.min(block.items + 1, block.positions)}/${block.positions}`;
   return (
     <Stage
       board={<Board fen={EMPTY_BOARD} orientation="white" coordinates={block.block !== 'knight'} />}

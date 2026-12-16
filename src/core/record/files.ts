@@ -2,7 +2,7 @@
 // two devices wrote. The app never asks git to merge: it applies its own
 // changes on top of the file as the store has it, by a fixed rule per kind.
 
-import { formatRow, formatTable, linesOf, parseRow } from './csv.ts';
+import { formatRow, formatTable, linesOf, parseRow, rowsByName } from './csv.ts';
 
 /**
  * One line per attempt on a position. A line says everything a replay needs,
@@ -95,6 +95,25 @@ export const visionPath = (day: string): string => `log/vision/${day.slice(0, 7)
 export const sessionsPath = (day: string): string => `log/sessions/${day.slice(0, 7)}.csv`;
 /** Your game rating, entered every few months on the Progress screen, or by hand. */
 export const RATINGS_PATH = 'log/ratings.csv';
+
+/**
+ * The positions deleted from the sets, one line each: the day it was noted, the position's Id and the set
+ * file it was in. A position named here is on no schedule, whatever the record says of it: its attempts stay
+ * in the record, and it never comes back for review. `training fix` writes the file when a record is gone
+ * from a set file.
+ */
+export const REMOVED_PATH = 'log/removed.csv';
+export const REMOVED_COLUMNS = ['day', 'item', 'set'] as const;
+export type RemovedLine = Record<(typeof REMOVED_COLUMNS)[number], string>;
+
+/** The lines of the file of deleted positions; none when there is no file. */
+export const removedLines = (text: string | undefined): RemovedLine[] => (text === undefined ? [] : rowsByName(text, REMOVED_COLUMNS).filter((line) => line.item !== ''));
+
+/** The Ids of the deleted positions. */
+export const readRemoved = (text: string | undefined): Set<string> => new Set(removedLines(text).map((line) => line.item));
+
+/** The file's text for these lines. */
+export const removedText = (lines: readonly RemovedLine[]): string => formatTable(REMOVED_COLUMNS, lines.map((line) => formatLine(REMOVED_COLUMNS, line)));
 
 const DAY_FILE = /^log\/(attempts|vision)\/(\d{4}-\d{2})\/(\d{2})\.csv$/;
 const MONTH_FILE = /^log\/sessions\/(\d{4}-\d{2})\.csv$/;

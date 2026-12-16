@@ -60,13 +60,18 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
     if (clock.expired()) return { end: 'time' };
     const full = limits.positions !== undefined && now.done >= limits.positions;
     const item = full ? undefined : now.queue.shift();
-    if (item) return { item: { item, retry: false } };
+    if (item) {
+      at.current = now.done + 1;
+      return { item: { item, retry: false } };
+    }
     // The second tries come after the maximum is reached and do not count toward it.
     const retry = now.retries.shift();
     if (retry) return { item: { item: retry, retry: true } };
     return { end: full ? 'count' : 'empty' };
   };
 
+  /** The number of the position on screen among the block's positions: the line above counts from 1. */
+  const at = useRef<number | undefined>(undefined);
   const runner = useRunner<Shown>({ clock, paused, next, onEnd });
 
   const answer = (shown: Shown, given: LineAnswer): string | undefined => {
@@ -106,7 +111,7 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? undefined : `${Math.min(done, limits.positions)}/${limits.positions}`;
+  const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
   const short = run.current?.short ?? [];
   const head = (next?: ReactNode) => (
     <>

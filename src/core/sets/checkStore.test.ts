@@ -70,6 +70,25 @@ test('a record in the wrong rating range is an error', () => {
   expect(lines(checker)).toEqual(["sets/benchmark/1100-1199.pgn no. 1 (line 2): error: the Rating 1250 is outside its file's range 1100-1199 (run: training fix)"]);
 });
 
+test('a record that is gone has to be noted as deleted, and a noted one may not be in a set', () => {
+  const GONE = '01a24d7c-6d02-70cf-b3a4-e81d27c5f690';
+  const earlier = new Map([[A, 'sets/mates-in-1/a.pgn'], [GONE, 'sets/mates-in-1/a.pgn']]);
+  const checker = new SetsChecker(rules);
+  checker.addSetFile('mates-in-1/a.pgn', mate1(A));
+  checker.compareDeleted(earlier, new Set(), 'the last push', 'log/removed.csv');
+  expect(lines(checker)).toEqual([`sets/mates-in-1/a.pgn: error: the record with the Id ${GONE} is gone since the last push and is not noted in log/removed.csv, so it would stay on the schedule (run: training fix)`]);
+
+  const noted = new SetsChecker(rules);
+  noted.addSetFile('mates-in-1/a.pgn', mate1(A));
+  noted.compareDeleted(earlier, new Set([GONE]), 'the last push', 'log/removed.csv');
+  expect(lines(noted)).toEqual([]);
+
+  const back = new SetsChecker(rules);
+  back.addSetFile('mates-in-1/a.pgn', mate1(A));
+  back.compareDeleted(new Map(), new Set([A]), 'the last push', 'log/removed.csv');
+  expect(lines(back)[0]).toMatch(/^sets\/mates-in-1\/a\.pgn no\. 1 \[#1\] \(line 1\): error: this Id is noted as deleted in log\/removed\.csv/);
+});
+
 test('an Id whose FEN changed since an earlier commit is an error; a deleted or untouched one is not', () => {
   const earlier = new Map<string, string>();
   idsAndFens(`${mate1(A, '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1')}\n${mate1(B)}`, earlier);

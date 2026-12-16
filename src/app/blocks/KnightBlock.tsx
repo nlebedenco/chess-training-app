@@ -24,9 +24,12 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
     if (limits.positions !== undefined && done.current >= limits.positions) return { end: 'count' };
     // Once the gate is met, only the longer routes are set.
     const minJumps = hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1;
+    at.current = done.current + 1;
     return { item: randomRoute(training.random, minJumps) };
   };
 
+  /** The number of the route on screen among the block's routes: the line above counts from 1. */
+  const at = useRef<number | undefined>(undefined);
   const runner = useRunner<Route>({ clock, paused, next, onEnd });
 
   const answer = (route: Route, given: KnightAnswer) => {
@@ -39,8 +42,8 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
     );
   };
 
-  // The line above says how far the block is, by its one limit: the time left, or the routes done of all.
-  const count = limits.positions === undefined ? undefined : `${Math.min(done.current ?? 0, limits.positions)}/${limits.positions}`;
+  // The line above says how far the block is, by its one limit: the time left, or the number of the route on screen of all.
+  const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? (done.current ?? 0) + 1, limits.positions)}/${limits.positions}`;
   const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.knight!} clock={clock} count={count} controls={controls} next={next} />;
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The route on screen was set aside.</p> : <Throbber label="Getting the next route" />}</BlockWait>;
   const route = runner.current.item;

@@ -79,9 +79,12 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
     if (clock.expired()) return { end: 'time' };
     if (limits.positions !== undefined && now.done >= limits.positions) return { end: 'count' };
     const item = now.returning.shift() ?? (await now.fresh.next());
+    if (item) at.current = now.done + 1;
     return item ? { item } : { end: 'empty' };
   };
 
+  /** The number of the position on screen among the block's positions: the line above counts from 1. */
+  const at = useRef<number | undefined>(undefined);
   const runner = useRunner<PositionItem>({ clock, paused, next, onEnd });
 
   const answer = (item: PositionItem, given: CalcAnswer) => {
@@ -109,7 +112,7 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? undefined : `${Math.min(done, limits.positions)}/${limits.positions}`;
+  const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
   const head = (next?: ReactNode) => (
     <>
       <BlockHead title={run.current?.material ? `${BLOCK_NAMES.calc} · win material` : BLOCK_NAMES.calc!} clock={clock} count={count} controls={controls} next={next} />

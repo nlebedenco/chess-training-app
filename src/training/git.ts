@@ -13,11 +13,12 @@ function git(root: string, args: string[]): string | undefined {
 }
 
 export type Earlier =
-  | { ids: Map<string, string>; name: string; skipped?: undefined }
-  | { skipped: string; ids?: undefined; name?: undefined };
+  | { ids: Map<string, string>; paths: Map<string, string>; name: string; skipped?: undefined }
+  | { skipped: string; ids?: undefined; paths?: undefined; name?: undefined };
 
 /**
- * The Id and FEN of every record in the set files that differ from `base`.
+ * The Id and FEN of every record in the set files that differ from `base`,
+ * and the set file each Id was in.
  * Without `base`, the comparison is with what was last pushed, or failing that
  * with the last commit.
  */
@@ -47,11 +48,18 @@ export function earlierIds(root: string, base: string | undefined): Earlier {
   if (changed === undefined) return { skipped: `git could not compare with ${name}` };
 
   const ids = new Map<string, string>();
+  const paths = new Map<string, string>();
   for (const line of changed.split('\n')) {
     const [status, path] = line.split('\t');
     if (!path || !path.endsWith('.pgn') || (status !== 'M' && status !== 'D')) continue;
     const text = git(root, ['show', `${commit}:./${path}`]);
-    if (text !== undefined) idsAndFens(text, ids);
+    if (text === undefined) continue;
+    const here = new Map<string, string>();
+    idsAndFens(text, here);
+    for (const [id, fen] of here) {
+      ids.set(id, fen);
+      paths.set(id, path);
+    }
   }
-  return { ids, name };
+  return { ids, paths, name };
 }

@@ -53,7 +53,7 @@ Every push to `master` is tested, built and published to GitHub Pages by [.githu
 | --- | --- |
 | `training check` | Reports every problem in the config and the position sets, says when the checkpoint and the record disagree, and names the lines of `log/ratings.csv` that cannot be read. Changes nothing |
 | `training add <set> <file.pgn>` | Checks the records of a PGN file and, if all pass, stamps their Ids and writes them into a set file |
-| `training fix` | Tidies set files edited by hand: missing Ids, tag order, `SetUp "1"`, records in the wrong rating range |
+| `training fix` | Tidies set files edited by hand: missing Ids, tag order, `SetUp "1"`, records in the wrong rating range. Notes a record that was deleted in `log/removed.csv`, so that its position leaves the schedule |
 | `training import <set> --rating <low>-<high> --count <n>` | Takes puzzles from the Lichess puzzle database, by theme and rating, and adds them to a rated set: `tactics/<theme>`, `win-material` or `benchmark`. The database is downloaded once, about 310 MB, into `.cache/` |
 | `training rebuild` | Replays the whole record under `log/` and rewrites the checkpoint under `state/` |
 

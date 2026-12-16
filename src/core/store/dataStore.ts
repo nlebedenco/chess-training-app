@@ -12,7 +12,7 @@ import { CONFIG_FILES, DATA_FORMAT } from '../config/schema.ts';
 import type { Config } from '../config/schema.ts';
 import type { Finding } from '../finding.ts';
 import { mergeRatings } from '../progress/ratings.ts';
-import { RATINGS_PATH, addDays, dayOf, mergeRecord, recordFile } from '../record/files.ts';
+import { RATINGS_PATH, REMOVED_PATH, addDays, dayOf, mergeRecord, recordFile } from '../record/files.ts';
 import type { SetRules } from '../sets/checkRecord.ts';
 import { SetsChecker } from '../sets/checkStore.ts';
 import { STATUS_PATH, statusDay } from '../state/checkpoint.ts';
@@ -324,7 +324,7 @@ export class DataStore {
         const month = monthFolder.exec(path);
         return month ? month[1]! >= firstDay.slice(0, 7) || [...waitingPaths].some((waiting) => waiting.startsWith(`${path}/`)) : true;
       },
-      file: (path) => waitingPaths.has(path) || path.startsWith('config/') || path.startsWith('state/') || path === RATINGS_PATH || recordWanted(path),
+      file: (path) => waitingPaths.has(path) || path.startsWith('config/') || path.startsWith('state/') || path === RATINGS_PATH || path === REMOVED_PATH || recordWanted(path),
     });
     await this.loadConfig();
     this.change({ pulls: this.state.pulls + 1 });

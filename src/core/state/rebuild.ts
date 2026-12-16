@@ -20,8 +20,8 @@ export interface RecordLines {
 
 const inOrder = <T,>(lines: T[], key: (line: T) => string): T[] => [...lines].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 
-/** The state and the session history that follow from the whole record. */
-export function rebuild(lines: RecordLines, config: Config): { state: TrainingState; history: HistoryLine[] } {
+/** The state and the session history that follow from the whole record. `removed` holds the Ids of positions deleted from the sets. */
+export function rebuild(lines: RecordLines, config: Config, removed: ReadonlySet<string> = new Set()): { state: TrainingState; history: HistoryLine[] } {
   const attempts = inOrder(lines.attempts, (line) => line.time);
   const vision = inOrder(lines.vision, (line) => line.time);
   const sessions = inOrder(lines.sessions, (line) => line.started);
@@ -32,7 +32,7 @@ export function rebuild(lines: RecordLines, config: Config): { state: TrainingSt
   for (const line of sessions) sessionsOf.set(line.day, [...(sessionsOf.get(line.day) ?? []), line]);
 
   const history: HistoryLine[] = [];
-  const state = replay({ attempts, vision, sessions }, rulesOf(config), (day, now) => {
+  const state = replay({ attempts, vision, sessions }, rulesOf(config, removed), (day, now) => {
     const line = historyLine(day, sessionsOf.get(day) ?? [], attemptsOf.get(day) ?? [], now, config.routine);
     if (line) history.push(line);
   });
@@ -52,8 +52,8 @@ export function recordLines(files: Iterable<readonly [string, string]>): RecordL
 }
 
 /** Every file of the checkpoint that the whole record gives, by its path. */
-export function checkpointFiles(lines: RecordLines, config: Config, written: string): Map<string, string> {
-  const { state, history } = rebuild(lines, config);
+export function checkpointFiles(lines: RecordLines, config: Config, written: string, removed: ReadonlySet<string> = new Set()): Map<string, string> {
+  const { state, history } = rebuild(lines, config, removed);
   const files = new Map<string, string>();
   for (const [set, items] of itemsBySet(state)) files.set(schedulePath(set), scheduleText(items));
   files.set(HISTORY_PATH, historyText(history));
@@ -71,7 +71,7 @@ const EMPTY_SCHEDULE = scheduleText([]);
  * replayed as far as the checkpoint says it was applied, so lines written
  * after the checkpoint make no difference. Nothing when there is no checkpoint.
  */
-export function checkpointDrift(lines: RecordLines, config: Config, stored: ReadonlyMap<string, string>): string[] {
+export function checkpointDrift(lines: RecordLines, config: Config, stored: ReadonlyMap<string, string>, removed: ReadonlySet<string> = new Set()): string[] {
   const status = stored.get(STATUS_PATH);
   const known = status === undefined ? undefined : readStatus(status);
   if (!known) return status === undefined ? [] : [STATUS_PATH];
@@ -79,7 +79,7 @@ export function checkpointDrift(lines: RecordLines, config: Config, stored: Read
   const covered = <T extends { time: string; device: string }>(all: T[]): T[] => all.filter((line) => line.time <= (through.get(line.device) ?? ''));
   // A sitting belongs to the checkpoint if it had begun when the checkpoint was written.
   const { written } = known.status;
-  const { state } = rebuild({ attempts: covered(lines.attempts), vision: covered(lines.vision), sessions: lines.sessions.filter((line) => line.started <= written) }, config);
+  const { state } = rebuild({ attempts: covered(lines.attempts), vision: covered(lines.vision), sessions: lines.sessions.filter((line) => line.started <= written) }, config, removed);
 
   const differing: string[] = [];
   const expected = new Map([...itemsBySet(state)].map(([set, items]) => [schedulePath(set), scheduleText(items)]));

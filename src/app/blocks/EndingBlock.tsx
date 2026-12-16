@@ -46,12 +46,18 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
     if (clock.expired()) return { end: 'time' };
     if (limits.positions !== undefined && now.done >= limits.positions) return { end: 'count' };
     const item = now.items.shift();
-    if (item) return { item };
+    if (item) {
+      at.current = now.done + 1;
+      return { item };
+    }
     if (now.extras > 0 && now.example !== undefined && now.set !== undefined) {
       now.extras -= 1;
       try {
         const extra = await freshExtra(now.example, routine.endings, tablebase, training.random);
-        if (extra) return { item: { id: extra.fen, set: now.set, kind: 'extra', form: '', fen: extra.fen } };
+        if (extra) {
+          at.current = now.done + 1;
+          return { item: { id: extra.fen, set: now.set, kind: 'extra', form: '', fen: extra.fen } };
+        }
       } catch {
         // Without the tablebase no extra can be made; the block ends with what was played.
       }
@@ -59,6 +65,8 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
     return { end: 'empty' };
   };
 
+  /** The number of the position on screen among the block's positions: the line above counts from 1. */
+  const at = useRef<number | undefined>(undefined);
   const runner = useRunner<EndingItem>({ clock, paused, next, onEnd });
   // A position the device has no table for cannot be played without a connection.
   const shown = runner.current?.item;
@@ -92,7 +100,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? undefined : `${Math.min(done, limits.positions)}/${limits.positions}`;
+  const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
   const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.endings!} clock={clock} count={count} controls={controls} next={next} />;
 
   if (offline) {

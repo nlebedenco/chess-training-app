@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../config/load.ts';
-import { ATTEMPT_COLUMNS, addDays, attemptsPath, formatLine, mergeRecord, visionPath } from '../record/files.ts';
+import { ATTEMPT_COLUMNS, REMOVED_PATH, addDays, attemptsPath, formatLine, mergeRecord, removedText, visionPath } from '../record/files.ts';
 import type { AttemptLine, SessionLine, VisionLine } from '../record/files.ts';
 import { makeScheduler } from '../schedule/scheduler.ts';
 import { replay } from '../state/apply.ts';
@@ -478,6 +478,39 @@ describe('training against a data store', () => {
     await training.load();
     expect(training.state.items.has(queue[0]!.id)).toBe(true);
     expect((await matesQueue(training, { max: 30 })).map((item) => item.position.number)).toEqual([2, 3, 4, 5, 6]);
+  });
+
+  it('takes a position noted as deleted off the schedule, from the checkpoint and from later attempts', async () => {
+    const first = await open();
+    const queue = await matesQueue(first.training, { max: 30 });
+    await first.training.attempt(right(queue[0]!, 'mates1', { result: 'wrong', grade: 'again' }), 'no. 1 wrong');
+    await first.training.attempt(right(queue[1]!, 'mates1', { result: 'wrong', grade: 'again' }), 'no. 2 wrong');
+    await first.training.checkpoint('Session ended');
+    await first.store.push();
+    const scheduled = (training: Training) => [queue[0]!.id, queue[1]!.id].map((id) => training.state.items.has(id));
+    expect(scheduled(first.training)).toEqual([true, true]);
+
+    // The second position is deleted from its set, which the store's file of deleted positions says.
+    await first.store.writeFile(REMOVED_PATH, removedText([{ day: DAY, item: queue[1]!.id, set: queue[1]!.set }]), 'A deleted position noted');
+    await first.store.push();
+
+    // Another device starts from the checkpoint, which still has the position: it is dropped, and no review of it is due.
+    const today = addDays(DAY, 1);
+    const other = await open(first.provider, today, new MemoryDevice(), 'iPad');
+    expect(scheduled(other.training)).toEqual([true, false]);
+    expect((await matesQueue(other.training, { max: 30 })).filter((item) => item.kind === 'review').map((item) => item.id)).toEqual([queue[0]!.id]);
+
+    // A device that still shows the old position records an attempt at it: it counts as tried, and is not scheduled.
+    await other.training.attempt(right(queue[1]!, 'mates1', { result: 'wrong', grade: 'again' }), 'the deleted one, wrong again');
+    expect(scheduled(other.training)).toEqual([true, false]);
+    expect(other.training.attempts.at(-1)!.item).toBe(queue[1]!.id);
+
+    // The next checkpoint writes the schedule without it.
+    await other.training.checkpoint('Session ended');
+    await other.store.push();
+    const schedule = [...first.provider.files].filter(([path]) => path.startsWith('state/schedule/mates-in-1/')).map(([, text]) => text).join('');
+    expect(schedule).toContain(queue[0]!.id);
+    expect(schedule).not.toContain(queue[1]!.id);
   });
 
   it('repeats the day from where it began, and records nothing of the repeat', async () => {

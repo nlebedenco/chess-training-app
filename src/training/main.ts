@@ -25,7 +25,9 @@ const USAGE = `training: looks after the data repo of the chess training app.
 
   training fix
       Tidy set files edited by hand: stamp missing Ids, order the tags, add
-      SetUp "1", move records whose Rating left their file's range.
+      SetUp "1", move records whose Rating left their file's range. A record
+      that is gone since the last push is noted in log/removed.csv, so that
+      its position leaves the schedule.
 
   training import <set> --rating <low>-<high> --count <n> [--theme <a,b>]
                   [--any-theme <a,b>] [--not-theme <a,b>] [--min-popularity <n>]

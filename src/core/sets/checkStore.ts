@@ -89,6 +89,27 @@ export class SetsChecker {
     }
   }
 
+  /** Whether a record of the set files has this Id. */
+  hasId(id: string): boolean {
+    return this.ids.has(id);
+  }
+
+  /**
+   * A record that is gone from the sets has to be noted as deleted, or it stays on the schedule with nothing
+   * to show for it. `earlier` maps each Id of an earlier state of the store to the set file it was in, and
+   * `removed` holds the Ids noted as deleted. A noted Id that a set still has would never be scheduled.
+   */
+  compareDeleted(earlier: ReadonlyMap<string, string>, removed: ReadonlySet<string>, name: string, removedPath: string): void {
+    for (const [id, path] of earlier) {
+      if (this.ids.has(id) || removed.has(id)) continue;
+      this.findings.push({ level: 'error', path, message: `the record with the Id ${id} is gone since ${name} and is not noted in ${removedPath}, so it would stay on the schedule (run: training fix)` });
+    }
+    for (const id of removed) {
+      const place = this.ids.get(id);
+      if (place) this.report(place, `this Id is noted as deleted in ${removedPath}, so the position would never be scheduled: take its line out of that file`);
+    }
+  }
+
   private report(place: Place, message: string): void {
     this.findings.push({ level: 'error', path: place.path, record: place.record, ref: place.ref, line: place.line, message });
   }

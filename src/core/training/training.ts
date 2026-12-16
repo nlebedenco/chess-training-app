@@ -17,7 +17,9 @@ import {
   addDays,
   attemptsPath,
   dayOf,
+  REMOVED_PATH,
   formatLine,
+  readRemoved,
   recordFile,
   sessionsPath,
   visionPath,
@@ -94,6 +96,10 @@ export class Training {
   private readonly listeners = new Set<() => void>();
   private rules: Rules | undefined;
   private rulesFor: Config | undefined;
+  /** The positions deleted from the sets, as the data store's file names them, and the text they were read from. */
+  private removed: ReadonlySet<string> = new Set();
+  private removedFrom: string | undefined;
+  private rulesRemoved: ReadonlySet<string> | undefined;
   private chain: Promise<unknown> = Promise.resolve();
   /** The history as the checkpoint has it. */
   private written: HistoryLine[] = [];
@@ -154,6 +160,12 @@ export class Training {
   }
 
   private async read(): Promise<void> {
+    // The positions deleted from the sets are on no schedule: the file that names them is read first.
+    const removedFile = await this.store.read(REMOVED_PATH);
+    if (removedFile !== this.removedFrom) {
+      this.removed = readRemoved(removedFile);
+      this.removedFrom = removedFile;
+    }
     const rules = this.currentRules();
     if (!rules) return;
     if (this.unrecorded) return this.readBeforeToday();
@@ -170,6 +182,11 @@ export class Training {
       }
     }
     const through = new Map(state.through);
+    // A position deleted since the checkpoint was written: its set's schedule is written again without it.
+    const gone = [...this.removed].flatMap((id) => {
+      const item = state.items.get(id);
+      return item ? [item.set] : [];
+    });
 
     // The last weeks for the figures over days, and in any case every day since the checkpoint.
     const window = addDays(today, -this.recordDays);
@@ -211,7 +228,8 @@ export class Training {
     this.dirty.clear();
     if (checkpoint) for (const line of freshAttempts) this.dirty.add(line.set);
     else for (const item of this.state.items.values()) this.dirty.add(item.set);
-    this.uncovered = freshAttempts.length > 0 || freshVision.length > 0;
+    for (const set of gone) this.dirty.add(set);
+    this.uncovered = freshAttempts.length > 0 || freshVision.length > 0 || gone.length > 0;
     this.written = readHistory(await this.store.read(HISTORY_PATH));
     this.needsRebuild = !checkpoint && (await this.store.recordMonths()).some((month) => month < window.slice(0, 7));
     this.loaded = true;
@@ -248,7 +266,7 @@ export class Training {
 
     const all = recordLines(record.texts);
     const before = { attempts: all.attempts.filter((line) => line.day < today), vision: all.vision.filter((line) => line.day < today), sessions: all.sessions.filter((line) => line.day < today) };
-    const { state, history } = rebuild(before, config);
+    const { state, history } = rebuild(before, config, this.removed);
     // The lists hold the last weeks, as they do when the record is read for training.
     const from = addDays(today, -this.recordDays);
     this.recordFrom = from;
@@ -398,7 +416,7 @@ export class Training {
         const text = recordFile(path) ? await this.store.read(path) : undefined;
         if (text !== undefined) texts.push([path, text]);
       }
-      const files = checkpointFiles(recordLines(texts), config, this.now().toISOString());
+      const files = checkpointFiles(recordLines(texts), config, this.now().toISOString(), this.removed);
       const message = `${this.today()} Checkpoint rebuilt from the record`;
       // A schedule file whose set has no position left in the record is emptied, since the app deletes no files.
       for (const path of await this.store.files(SCHEDULE_FOLDER)) if (!files.has(path)) files.set(path, scheduleText([]));
@@ -411,9 +429,10 @@ export class Training {
   private currentRules(): Rules | undefined {
     const { config } = this;
     if (!config) return undefined;
-    if (this.rulesFor !== config) {
-      this.rules = rulesOf(config);
+    if (this.rulesFor !== config || this.rulesRemoved !== this.removed) {
+      this.rules = rulesOf(config, this.removed);
       this.rulesFor = config;
+      this.rulesRemoved = this.removed;
     }
     return this.rules;
   }

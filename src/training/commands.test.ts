@@ -218,6 +218,45 @@ const ATTEMPTS = 'time,day,block,kind,set,item,form,result,grade,ms,moves,par,ra
 const attemptLine = (time: string, item: string, result: string) =>
   `${time},${time.slice(0, 10)},mates1,new,mates-in-1/sample.pgn,${item},,${result},${result === 'right' ? 'good' : 'again'},5000,,,,,,PC\n`;
 
+test('a record deleted from a set is noted by fix, and its position leaves the schedule', () => {
+  const [first, second] = records('mates-in-1/sample.pgn').map((record) => tagValue(record.tags, 'Id')!);
+  repo.write('log/attempts/2026-12/07.csv', ATTEMPTS + attemptLine('2026-12-07T18:00:00.000Z', first!, 'wrong') + attemptLine('2026-12-07T18:01:00.000Z', second!, 'wrong'));
+  expect(runRebuild(repo, out)).toBe(0);
+  const scheduled = () => repo.read('state/schedule/mates-in-1/sample.csv')!.split('\n').filter((line) => line.startsWith(first!) || line.startsWith(second!)).length;
+  expect(scheduled()).toBe(2);
+
+  // The second record is deleted by hand. Fix is told what the sets had at the last push, as git would tell it.
+  const file = repo.read('sets/mates-in-1/sample.pgn')!;
+  const from = file.indexOf(`[Id "${second}"]`);
+  const next = file.indexOf('[Id "', from + 1);
+  repo.write('sets/mates-in-1/sample.pgn', file.slice(0, from) + file.slice(next));
+  const earlier = new Map([[first!, 'sets/mates-in-1/sample.pgn'], [second!, 'sets/mates-in-1/sample.pgn']]);
+  output = [];
+  expect(runFix(repo, out, { earlier, today: '2026-12-08' })).toBe(0);
+  expect(output[0]).toBe(`sets/mates-in-1/sample.pgn: the record with the Id ${second} is gone, and is noted in log/removed.csv so that it leaves the schedule`);
+  expect(repo.read('log/removed.csv')).toBe(`day,item,set\n2026-12-08,${second},mates-in-1/sample.pgn\n`);
+
+  // The check says that the checkpoint still has it, and rebuild drops it. Its attempt stays in the record.
+  output = [];
+  expect(runCheck(repo, {}, out)).toBe(0);
+  expect(output).toContain('state/schedule/mates-in-1/sample.csv: note: does not say what the record gives (run: training rebuild)');
+  expect(runRebuild(repo, out)).toBe(0);
+  expect(scheduled()).toBe(1);
+  expect(repo.read('log/attempts/2026-12/07.csv')).toContain(second!);
+
+  // A second run notes nothing twice.
+  output = [];
+  expect(runFix(repo, out, { earlier, today: '2026-12-09' })).toBe(0);
+  expect(output).toEqual(['Nothing to fix.']);
+  expect(repo.read('log/removed.csv')!.split('\n').filter((line) => line !== '')).toHaveLength(2);
+
+  // A position noted as deleted that a set still has would never be scheduled: the check says so.
+  repo.write('log/removed.csv', `day,item,set\n2026-12-08,${first},mates-in-1/sample.pgn\n`);
+  output = [];
+  expect(runCheck(repo, {}, out)).toBe(1);
+  expect(output.some((line) => line.includes('this Id is noted as deleted in log/removed.csv'))).toBe(true);
+});
+
 test('rebuild writes the checkpoint from the record, and check says when the two disagree', () => {
   const [first, second] = records('mates-in-1/sample.pgn').map((record) => tagValue(record.tags, 'Id')!);
   const day = 'log/attempts/2026-12/07.csv';

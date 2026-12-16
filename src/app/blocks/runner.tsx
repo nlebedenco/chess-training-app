@@ -116,7 +116,7 @@ export const HeadOver = createContext(false);
 /**
  * The line above a drill: the way back where there is one, the block, how far it is, and its buttons. How far it is
  * is told by the block's one limit: the time left, counting down, for a block limited by its time, and the
- * positions done of all, counting up, for one limited by its positions. A block with neither shows the time
+ * number of the position on screen of all, counting up from 1, for one limited by its positions. A block with neither shows the time
  * spent. A bare line leaves all of that out; a time given takes the place of the block's own. Next, where the
  * screen has one, is its last button, at the top right.
  */

@@ -2,14 +2,21 @@
 // Id where one is missing or is not a UUID version 7, puts tags in the agreed
 // order, adds SetUp "1", and moves a record whose Rating left its file's range.
 // It never touches a valid Id, a FEN, or the order of a file's records.
+//
+// It also notes the records that are gone from the sets since the last push,
+// in log/removed.csv: a deleted position keeps its attempts in the record and
+// leaves the schedule, which the app learns from that file.
 
 import { loadConfig, setRules } from '../core/config/load.ts';
 import { insertBodies, parseSetFile, removeChunk, renderBody, renderChunks } from '../core/pgn/setFile.ts';
 import type { Chunk, Eol, SetRecord } from '../core/pgn/setFile.ts';
 import { tagValue, tidyTags } from '../core/pgn/tags.ts';
+import { REMOVED_PATH, dayOf, removedLines, removedText } from '../core/record/files.ts';
+import { idsAndFens } from '../core/sets/checkStore.ts';
 import { classifySetFile, rangeFileName, rangeOf } from '../core/sets/layout.ts';
 import { isUuidV7, uuidV7Source } from '../core/uuid.ts';
 import type { DataRepo } from './dataRepo.ts';
+import { earlierIds } from './git.ts';
 
 interface OpenFile {
   prelude: string;
@@ -19,7 +26,14 @@ interface OpenFile {
   changed: boolean;
 }
 
-export function runFix(repo: DataRepo, out: (line: string) => void): number {
+export interface FixOptions {
+  /** Each Id the sets had at the last push, with the set file it was in; by default git is asked. */
+  earlier?: ReadonlyMap<string, string>;
+  /** The day a deletion is noted under. */
+  today?: string;
+}
+
+export function runFix(repo: DataRepo, out: (line: string) => void, options: FixOptions = {}): number {
   const loaded = loadConfig(repo.configTexts());
   const width = loaded.config ? setRules(loaded.config).ratingRangeWidth : undefined;
   if (width === undefined) out('The config has errors, so no record is moved between rating ranges (see: training check).');
@@ -98,6 +112,28 @@ export function runFix(repo: DataRepo, out: (line: string) => void): number {
     repo.write(`sets/${path}`, renderChunks(file.prelude, file.chunks));
     written += 1;
   }
-  out(fixed === 0 ? 'Nothing to fix.' : `Fixed ${fixed} record${fixed === 1 ? '' : 's'} in ${written} file${written === 1 ? '' : 's'}.`);
+  const noted = noteDeleted(repo, out, options);
+  if (fixed > 0 || noted === 0) out(fixed === 0 ? 'Nothing to fix.' : `Fixed ${fixed} record${fixed === 1 ? '' : 's'} in ${written} file${written === 1 ? '' : 's'}.`);
+  if (noted > 0) out('Run training rebuild, so that the checkpoint drops them too, and commit log/removed.csv with the sets.');
   return 0;
+}
+
+/** Notes the records that are gone from the sets since the last push, so that they leave the schedule. Returns how many. */
+function noteDeleted(repo: DataRepo, out: (line: string) => void, options: FixOptions): number {
+  const earlier = options.earlier ?? earlierIds(repo.root, undefined).paths;
+  if (!earlier || earlier.size === 0) return 0;
+  const now = new Map<string, string>();
+  for (const path of repo.listSets().pgn) idsAndFens(repo.read(`sets/${path}`) ?? '', now);
+  const lines = removedLines(repo.read(REMOVED_PATH));
+  const known = new Set(lines.map((line) => line.item));
+  const day = options.today ?? dayOf(new Date());
+  let noted = 0;
+  for (const [id, path] of earlier) {
+    if (now.has(id) || known.has(id)) continue;
+    lines.push({ day, item: id, set: path.replace(/^sets\//, '') });
+    out(`${path}: the record with the Id ${id} is gone, and is noted in ${REMOVED_PATH} so that it leaves the schedule`);
+    noted += 1;
+  }
+  if (noted > 0) repo.write(REMOVED_PATH, removedText(lines));
+  return noted;
 }

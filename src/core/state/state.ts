@@ -133,9 +133,16 @@ export interface Rules {
   scheduler: Scheduler;
   /** Where the puzzle rating starts. */
   puzzleRating: { start: number; deviation: number };
+  /** The Ids of positions deleted from the sets: they are on no schedule, whatever the record says of them. */
+  removed: ReadonlySet<string>;
 }
 
-export const rulesOf = (config: Config): Rules => ({ routine: config.routine, scheduler: makeScheduler(config), puzzleRating: config.profile.puzzle_rating });
+export const rulesOf = (config: Config, removed: ReadonlySet<string> = new Set()): Rules => ({
+  routine: config.routine,
+  scheduler: makeScheduler(config),
+  puzzleRating: config.profile.puzzle_rating,
+  removed,
+});
 
 // Rolling counts
 
