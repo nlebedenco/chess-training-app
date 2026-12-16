@@ -4,9 +4,8 @@
 // jump. The route has to be the shortest there is. A tap on a square that is
 // no knight jump away is taken for a slip of the finger: the square shows red
 // for a few seconds and the route goes on. A jump made cannot be taken back.
-// After a miss one shortest route is shown, all its numbers at once. Next, at the
-// top right, goes on; on a route not solved yet it first gives the route up,
-// which is a miss.
+// After a miss one shortest route is shown for a few seconds, all its numbers at
+// once. The next route comes by itself; there is no Next and no giving up.
 
 import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useRef, useState } from 'react';
@@ -26,14 +25,12 @@ export interface KnightAnswer {
 
 export interface KnightDrillProps {
   route: Route;
-  /** The line above the drill, given the Next button for its right end. */
+  /** The line above the drill. The drill has no Next button to give it: the next route comes by itself. */
   head?: (next: ReactNode) => ReactNode;
   onAnswer: (answer: KnightAnswer) => void;
   onNext: () => void;
   /** The same when the drill goes on by itself, after a right answer; left out, that is `onNext`. */
   onAuto?: () => void;
-  /** Whether the time of the block or run is up: then a right answer does not move on by itself, and the screen says so and waits for Next. */
-  timeIsUp?: () => boolean;
 }
 
 /** A board with nothing on it but a white knight. */
@@ -47,10 +44,12 @@ function knightFen(square: number): string {
 }
 
 const RIGHT_SHOWN_MS = 700;
+/** How long the shortest route stays on screen after a miss before the next route comes by itself. */
+const MISSED_SHOWN_MS = 3000;
 /** How long a square tapped by a slip of the finger stays red. */
 const STRAYED_MS = 3000;
 
-export function KnightDrill({ route, head, onAnswer, onNext, onAuto, timeIsUp }: KnightDrillProps) {
+export function KnightDrill({ route, head, onAnswer, onNext, onAuto }: KnightDrillProps) {
   /** The squares jumped to so far. */
   const [tapped, setTapped] = useState<number[]>([]);
   // The same, where the next tap finds them at once.
@@ -63,8 +62,6 @@ export function KnightDrill({ route, head, onAnswer, onNext, onAuto, timeIsUp }:
   const started = useRef(performance.now());
   const timer = useRef<number>(undefined);
   const gone = useRef(false);
-  /** The time was up when the answer came: the screen waits for Next. */
-  const [held, setHeld] = useState(false);
   useEffect(
     () => () => {
       window.clearTimeout(timer.current);
@@ -86,14 +83,8 @@ export function KnightDrill({ route, head, onAnswer, onNext, onAuto, timeIsUp }:
     const ms = Math.round(performance.now() - started.current);
     setOutcome({ ok, ms, why, gaveUp: unknown });
     onAnswer({ ok, ms, answer: unknown ? 'unknown' : squares.map(makeSquare).join(' ') });
-    if (timeIsUp?.()) setHeld(true);
-    else if (ok) timer.current = window.setTimeout(() => (timeIsUp?.() ? setHeld(true) : next(true)), RIGHT_SHOWN_MS);
-  };
-
-  /** Next: a route with its answer gives way to the next one; a route not solved yet is given up first, which is a miss. */
-  const pressNext = () => {
-    if (closed.current) next();
-    else finish(false, taps.current, '', true);
+    // The next route comes by itself: at once after a right answer, and after a miss once its shortest route was shown.
+    timer.current = window.setTimeout(() => next(true), ok ? RIGHT_SHOWN_MS : MISSED_SHOWN_MS);
   };
 
   const missed = outcome !== undefined && !outcome.ok;
@@ -142,13 +133,10 @@ export function KnightDrill({ route, head, onAnswer, onNext, onAuto, timeIsUp }:
   return (
     <Stage
       board={<Board fen={knightFen(route.from)} orientation="white" coordinates={false} marks={marks} onSelect={tap} />}
-      head={head?.(
-        <button type="button" onClick={pressNext}>
-          Next
-        </button>,
-      )}
+      head={head?.(undefined)}
       prompt={
-        <p className="asked">
+        // In the place and size a square's name has in the square drills, so that the board is where it was in them.
+        <p className="asked square-name">
           {makeSquare(route.from)} → {makeSquare(route.to)}
         </p>
       }
@@ -162,7 +150,6 @@ export function KnightDrill({ route, head, onAnswer, onNext, onAuto, timeIsUp }:
               <p className="moves solution">{[route.from, ...answer].map(makeSquare).join(' → ')}</p>
             </>
           )}
-          {held && <p className="prompt">Time is up</p>}
         </section>
       )}
     </Stage>

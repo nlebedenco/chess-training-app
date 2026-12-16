@@ -109,7 +109,7 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
+  const count = limits.positions === undefined ? undefined : `${Math.min(done, limits.positions)}/${limits.positions}`;
   const head = (next?: ReactNode) => (
     <>
       <BlockHead title={run.current?.material ? `${BLOCK_NAMES.calc} · win material` : BLOCK_NAMES.calc!} clock={clock} count={count} controls={controls} next={next} />

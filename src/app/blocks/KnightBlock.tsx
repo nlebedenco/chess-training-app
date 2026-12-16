@@ -39,11 +39,10 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
     );
   };
 
-  // Neither the routes done nor the time is shown: they only take the eye off the board.
-  const head = (next?: ReactNode) => (
-    <BlockHead title={BLOCK_NAMES.knight!} clock={clock} bare controls={controls} next={next} />
-  );
+  // The line above says how far the block is, by its one limit: the time left, or the routes done of all.
+  const count = limits.positions === undefined ? undefined : `${Math.min(done.current ?? 0, limits.positions)}/${limits.positions}`;
+  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.knight!} clock={clock} count={count} controls={controls} next={next} />;
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The route on screen was set aside.</p> : <Throbber label="Getting the next route" />}</BlockWait>;
   const route = runner.current.item;
-  return <KnightDrill key={runner.current.key} route={route} head={head} onAnswer={(given) => answer(route, given)} onNext={runner.advance} onAuto={runner.advanceUnasked} timeIsUp={() => clock.expired()} />;
+  return <KnightDrill key={runner.current.key} route={route} head={head} onAnswer={(given) => answer(route, given)} onNext={runner.advance} onAuto={runner.advanceUnasked} />;
 }

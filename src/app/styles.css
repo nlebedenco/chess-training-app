@@ -313,6 +313,11 @@ button.plus {
   margin-top: 12px;
 }
 
+/* A row whose buttons stand at its right end. */
+.actions.end {
+  justify-content: flex-end;
+}
+
 /* Text under a row of buttons keeps its distance from them. */
 .actions + p {
   margin-top: 12px;
@@ -917,6 +922,29 @@ input[type='checkbox'] {
     margin-top: auto;
   }
 
+  /* A drill without a board: its two keys stand in the middle of the room under the name, as much room above
+     them as under them. What a wrong answer was is said right under them, and Start stands at the bottom. */
+  .stage.boardless .stage-tail {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto 1fr;
+    align-content: stretch;
+    padding-bottom: 6px;
+  }
+
+  .stage.boardless .stage-tail > .answers {
+    grid-row: 2;
+    margin: 0;
+  }
+
+  .stage.boardless .stage-tail > .after-answers {
+    grid-row: 3;
+  }
+
+  .stage.boardless .after-answers > .actions.drill-start {
+    margin-top: auto;
+  }
+
   .stage .keys .answers.eight {
     gap: 4px;
   }
@@ -1157,11 +1185,10 @@ button.tiny {
   max-width: 5.5em;
 }
 
-/* The dash of a block without a positions limit stands in the middle of where the field would be. */
-.limits .none {
-  display: block;
-  max-width: 5.5em;
-  text-align: center;
+/* The choice between minutes and positions fills its column. */
+.limits select {
+  width: 100%;
+  max-width: 8em;
 }
 
 .limits,
@@ -1169,8 +1196,13 @@ button.tiny {
   table-layout: fixed;
 }
 
+/* The choice of the limit needs room for "Positions" and its arrow on a phone; the value is a few digits. */
 .limits th:first-child {
-  width: 46%;
+  width: 38%;
+}
+
+.limits th:nth-child(2) {
+  width: 37%;
 }
 
 /* The day's table has to fit a phone: each column is as wide as its heading needs, "Positions" the widest
@@ -1732,6 +1764,14 @@ button.tiny {
   font-size: 1.05rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* What stands under the two keys of a drill without a board. */
+.after-answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 0;
 }
 
 /* Start under a drill that waits is as wide as the drill. */

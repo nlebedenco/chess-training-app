@@ -13,7 +13,7 @@ z.config({ jitless: true });
 export const DATA_FORMAT = 1;
 
 /** The blocks a session can hold, by the names the config files use. */
-export const BLOCKS = ['vision', 'knight', 'mates1', 'tactics', 'break', 'calc', 'endings', 'mixed'] as const;
+export const BLOCKS = ['vision', 'knight', 'mates1', 'tactics', 'calc', 'endings', 'mixed'] as const;
 export type BlockName = (typeof BLOCKS)[number];
 
 /** The drills of the Vision block, by the names the config files and the record use. */
@@ -66,7 +66,6 @@ export const routineSchema = z
       counts_after_minutes: whole,
       consolidation_every: whole,
       calculation_max_minutes: whole,
-      standup_required_after_calc_minutes: whole,
     }),
 
     grading: z.strictObject({
@@ -225,7 +224,8 @@ const blockEntry = z
     block: z.enum(BLOCKS),
     // Vision has no limit of its own: each of its drills is an entry with its minutes.
     drill: z.enum(VISION_DRILLS).optional(),
-    minutes: positive,
+    // A block has one limit: its minutes, or its number of positions.
+    minutes: positive.optional(),
     positions: whole.optional(),
     reviews_only: z.boolean().optional(),
   })
@@ -236,8 +236,13 @@ const blockEntry = z
     if (entry.block !== 'vision' && entry.drill !== undefined) {
       context.addIssue({ code: 'custom', path: ['drill'], message: 'only the vision block has drills' });
     }
-    if (entry.positions !== undefined && (entry.block === 'vision' || entry.block === 'break')) {
-      context.addIssue({ code: 'custom', path: ['positions'], message: `the ${entry.block} block runs on time alone` });
+    if (entry.block === 'vision') {
+      if (entry.positions !== undefined) context.addIssue({ code: 'custom', path: ['positions'], message: 'the vision block runs on time alone' });
+      if (entry.minutes === undefined) context.addIssue({ code: 'custom', path: ['minutes'], message: 'a vision drill needs the minutes of one run' });
+    } else if (entry.minutes !== undefined && entry.positions !== undefined) {
+      context.addIssue({ code: 'custom', path: ['positions'], message: 'a block has one limit: give its minutes or its positions, not both' });
+    } else if (entry.minutes === undefined && entry.positions === undefined) {
+      context.addIssue({ code: 'custom', path: ['minutes'], message: 'a block needs a limit: its minutes or its positions' });
     }
     if (entry.reviews_only !== undefined && !['mates1', 'tactics', 'endings'].includes(entry.block)) {
       context.addIssue({ code: 'custom', path: ['reviews_only'], message: 'only mates1, tactics and endings have reviews' });

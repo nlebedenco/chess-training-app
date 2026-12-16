@@ -33,8 +33,10 @@ export interface Backlog {
   estimateSeconds: number;
   /** That median time of one review, in seconds; 0 while there are no reviews to go by. */
   secondsEach: number;
-  /** The most that estimate may be before the guard holds new items back. */
+  /** The most that estimate may be before the guard holds new items back; 0 for a block limited by its positions. */
   limitSeconds: number;
+  /** For a block limited by its positions: the most reviews that may be due before the guard holds new items back; 0 otherwise. */
+  limitReviews: number;
   /** Whether due reviews were left unfinished on each of the last training days the guard looks at. */
   unfinished: boolean;
 }
@@ -45,15 +47,18 @@ export interface Guards {
 }
 
 /**
- * The guards as they stand today. `blockSeconds` gives each guarded block's
- * time today; a block that does not run today is judged by its standard time.
+ * The guards as they stand today. `limits` gives each guarded block's limit
+ * today, its time or its positions; a block that does not run today is judged
+ * by its standard limit. The backlog is weighed against whichever the block
+ * has: the time the reviews due would take against its time, or their number
+ * against its positions.
  */
 export function guardsOn(
   state: TrainingState,
   attempts: readonly AttemptLine[],
   today: string,
   routine: Routine,
-  blockSeconds: Partial<Record<GuardedDrill, number>>,
+  limits: Partial<Record<GuardedDrill, { seconds?: number | undefined; positions?: number | undefined }>>,
 ): Guards {
   const rules = routine.guards;
   const recall = recallOn(attempts, today, rules.recall.over_days);
@@ -64,10 +69,12 @@ export function guardsOn(
     const times = attempts.filter((line) => isGradedReview(line) && line.day > from && drillOfSet(line.set) === drill).map((line) => Number(line.ms));
     const secondsEach = median(times) / 1000;
     const estimateSeconds = due * secondsEach;
-    const limitSeconds = (blockSeconds[drill] ?? 0) * rules.backlog.share_of_block;
+    const limitSeconds = (limits[drill]?.seconds ?? 0) * rules.backlog.share_of_block;
+    const limitReviews = limitSeconds > 0 ? 0 : (limits[drill]?.positions ?? 0) * rules.backlog.share_of_block;
     const ends = state.dayEnds.filter((end) => end.day < today).slice(-rules.backlog.unfinished_days);
     const unfinished = ends.length >= rules.backlog.unfinished_days && ends.every((end) => (end.left[drill] ?? 0) > 0);
-    backlog[drill] = { active: (limitSeconds > 0 && estimateSeconds > limitSeconds) || unfinished, due, estimateSeconds, secondsEach, limitSeconds, unfinished };
+    const over = (limitSeconds > 0 && estimateSeconds > limitSeconds) || (limitReviews > 0 && due > limitReviews);
+    backlog[drill] = { active: over || unfinished, due, estimateSeconds, secondsEach, limitSeconds, limitReviews, unfinished };
   }
   return { recall: { ...recall, active: recall.reviews > 0 && recall.share < rules.recall.below }, backlog };
 }

@@ -1,16 +1,23 @@
-// Mate in 1 and Tactics: find the move, or the whole line. The clock starts
-// when the position appears; one wrong move is a miss. After a miss the
-// solution is shown and played once on the board.
+// Mate in 1 and Tactics: find the move, or the whole line. The time is taken
+// from when the position appears, and not shown; one wrong move is a miss.
+// After a miss the solution is shown and played once on the board.
+//
+// Hint is the way on for a position that is not found: it is a miss too, and
+// marks the piece that moves; asked for again, the square it goes to as well.
+// The move is then played on the board, and the solution is not written out
+// until it was.
 
 import { makeSan } from 'chessops/san';
 import type { NormalMove } from 'chessops/types';
+import { makeSquare } from 'chessops/util';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Answer } from '../../core/drills/grading.ts';
 import { acceptsMove, mainLine, solutionText, startOf } from '../../core/sets/solution.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
+import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
-import { PlayBoard, Stage, seconds, sideName, useKeys, useTick } from './shared.tsx';
+import { PlayBoard, Stage, seconds, sideName, useKeys } from './shared.tsx';
 
 export interface LineAnswer {
   answer: Answer;
@@ -50,9 +57,10 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, onAuto 
   const [pos, setPos] = useState(start);
   const [waiting, setWaiting] = useState(false);
   const [outcome, setOutcome] = useState<{ answer: Answer; ms: number; shown: string | undefined }>();
+  /** The hint asked for: at which move of the line it was asked for last, and whether the square the piece goes to is shown too. */
+  const [hint, setHint] = useState<{ step: number; whole: boolean }>();
   const started = useRef(performance.now());
   const timers = useRef<number[]>([]);
-  useTick(200, phase === 'solve');
   useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
 
   const later = (task: () => void, ms: number) => timers.current.push(window.setTimeout(task, ms));
@@ -126,13 +134,31 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, onAuto 
     if ((key === 'Enter' || key === ' ') && (phase === 'replayed' || phase === 'right')) next();
   });
 
+  /** Hint: the first one makes the position a miss and marks the piece that moves; asked for again at the same move, it marks where the piece goes. */
+  const giveHint = () => {
+    if (waiting) return;
+    if (phase === 'solve') {
+      setHint({ step: 0, whole: false });
+      answer('unknown', 'hint');
+    } else if (phase === 'replay' && hint) {
+      setHint({ step, whole: true });
+    }
+  };
+
   const turn = start.turn;
-  const elapsed = performance.now() - started.current;
   const missed = outcome !== undefined && outcome.answer !== 'right';
+  const hinted = hint !== undefined && (phase === 'missed' || phase === 'replay');
+  const expected = line[step]?.move;
+  /** Whether the hint for the move to play shows the whole move. */
+  const whole = hint !== undefined && hint.whole && hint.step === step;
+  const marks =
+    hinted && phase === 'replay' && expected && !waiting
+      ? new Map<Key, string>(whole ? [[makeSquare(expected.from), 'asked'], [makeSquare(expected.to), 'asked']] : [[makeSquare(expected.from), 'asked']])
+      : undefined;
 
   return (
     <Stage
-      board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} onPlay={play} />}
+      board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} marks={marks} onPlay={play} />}
       head={head?.(undefined)}
       prompt={
         phase === 'solve' ? (
@@ -149,12 +175,11 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, onAuto 
         )
       }
     >
-      {phase === 'solve' && (
+      {(phase === 'solve' || hinted) && (
         <section className="panel">
-          <p className="clock digits">{seconds(elapsed)}</p>
-          <div className="actions">
-            <button type="button" className="quiet" onClick={() => answer('unknown')} disabled={waiting}>
-              I don&apos;t know
+          <div className="actions end">
+            <button type="button" className="quiet" onClick={giveHint} disabled={waiting || whole}>
+              Hint
             </button>
           </div>
         </section>
@@ -164,10 +189,11 @@ export function LineDrill({ item, head, retry = false, onAnswer, onNext, onAuto 
           <p className="muted">{outcome.shown}</p>
         </section>
       )}
-      {missed && phase !== 'right' && (outcome.shown || phase === 'replay' || phase === 'replayed') && (
+      {missed && phase !== 'right' && (outcome.shown || phase === 'replayed' || (phase === 'replay' && !hint)) && (
         <section className="panel">
           {outcome.shown && <p className="muted">{outcome.shown}</p>}
-          {(phase === 'replay' || phase === 'replayed') && (
+          {/* After a hint the move is still to be found, so the solution is written out only once it was played. */}
+          {(phase === 'replayed' || (phase === 'replay' && !hint)) && (
             <>
               <p className="moves solution">{written(solutionText(position))}</p>
               <p className="muted">{phase === 'replay' ? 'Play the solution once on the board.' : 'Played through.'}</p>

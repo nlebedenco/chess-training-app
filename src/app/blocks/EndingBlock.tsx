@@ -92,7 +92,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
+  const count = limits.positions === undefined ? undefined : `${Math.min(done, limits.positions)}/${limits.positions}`;
   const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.endings!} clock={clock} count={count} controls={controls} next={next} />;
 
   if (offline) {

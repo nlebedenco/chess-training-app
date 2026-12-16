@@ -11,7 +11,7 @@ test('the sample config is complete and valid', () => {
   const { config, findings } = loadConfig(sampleTexts());
   expect(findings).toEqual([]);
   expect(config!.routine.mates1.new_per_day.normal).toBe(15);
-  expect([...new Set(config!.blocks.standard.map((entry) => entry.block))]).toEqual(['vision', 'knight', 'mates1', 'tactics', 'break', 'calc', 'endings']);
+  expect([...new Set(config!.blocks.standard.map((entry) => entry.block))]).toEqual(['vision', 'knight', 'mates1', 'tactics', 'calc', 'endings']);
   expect(config!.blocks.standard.flatMap((entry) => (entry.drill === undefined ? [] : [[entry.drill, entry.minutes]]))).toEqual([['find', 2], ['name', 2], ['colors', 2], ['diagonals', 2], ['ranks', 2], ['reach', 10], ['hidden-knight', 15]]);
   expect(config!.scheduler.parameters).toHaveLength(21);
   expect(setRules(config!).ratingRangeWidth).toBe(100);
@@ -79,12 +79,21 @@ test('block limits are checked', () => {
     'standard.0.drill: the vision block has an entry for each of its drills: name the drill',
     'standard: the vision drill find has no entry',
   ]);
-  expect(messages(sample('blocks').replace('{ block: knight,  minutes: 5,  positions: 30 }', '{ block: knight,  drill: find, minutes: 5,  positions: 30 }'))).toEqual(['standard.7.drill: only the vision block has drills']);
-  const moved = sample('blocks').replace('  - { block: vision,  drill: hidden-knight, minutes: 15 }\n  - { block: knight,  minutes: 5,  positions: 30 }\n', '  - { block: knight,  minutes: 5,  positions: 30 }\n  - { block: vision,  drill: hidden-knight, minutes: 15 }\n');
+  expect(messages(sample('blocks').replace('{ block: knight,  minutes: 5 }', '{ block: knight,  drill: find, minutes: 5 }'))).toEqual(['standard.7.drill: only the vision block has drills']);
+  const moved = sample('blocks').replace('  - { block: vision,  drill: hidden-knight, minutes: 15 }\n  - { block: knight,  minutes: 5 }\n', '  - { block: knight,  minutes: 5 }\n  - { block: vision,  drill: hidden-knight, minutes: 15 }\n');
   expect(messages(moved)).toEqual(['standard: the vision drills must follow one another']);
-  expect(messages(sample('blocks').replace('block: knight,  minutes: 5,  positions: 30 }\n  - { block: mates1,  minutes: 15', 'block: knight,  minutes: 5,  positions: 30 }\n  - { block: knight,  minutes: 15'))).toEqual([
+  expect(messages(sample('blocks').replace('block: knight,  minutes: 5 }\n  - { block: mates1,  minutes: 15', 'block: knight,  minutes: 5 }\n  - { block: knight,  minutes: 15'))).toEqual([
     'standard: a block is listed twice',
   ]);
+  // A block has one limit: its minutes or its positions, and not both.
+  expect(messages(sample('blocks').replace('{ block: knight,  minutes: 5 }', '{ block: knight,  minutes: 5, positions: 30 }'))).toEqual([
+    'standard.7.positions: a block has one limit: give its minutes or its positions, not both',
+  ]);
+  expect(messages(sample('blocks').replace('{ block: knight,  minutes: 5 }', '{ block: knight }'))).toEqual(['standard.7.minutes: a block needs a limit: its minutes or its positions']);
+  expect(messages(sample('blocks').replace('{ block: knight,  minutes: 5 }', '{ block: knight,  positions: 30 }'))).toEqual([]);
+  expect(messages(sample('blocks').replace('drill: find,          minutes: 2 }', 'drill: find }'))).toEqual(['standard.0.minutes: a vision drill needs the minutes of one run']);
+  // The app sets no break.
+  expect(messages(sample('blocks').replace('{ block: knight,  minutes: 5 }', '{ block: break,   minutes: 5 }')).some((message) => message.startsWith('standard.7.block'))).toBe(true);
 });
 
 test('YAML that cannot be read is reported with its line', () => {

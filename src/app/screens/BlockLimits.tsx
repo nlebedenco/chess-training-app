@@ -1,7 +1,7 @@
-// Settings: the minutes and the maximum number of positions of each block, for
-// each session type. Vision has a row for each of its drills, with the minutes
-// of one run. Saved to config/blocks.yaml in the data store, so that every
-// device shares them.
+// Settings: the one limit of each block, for each session type: which it is,
+// minutes or positions, and its value. Vision has a row for each of its
+// drills, with the minutes of one run. Saved to config/blocks.yaml in the data
+// store, so that every device shares them.
 
 import { useState } from 'react';
 import { blocksText } from '../../core/config/blocks.ts';
@@ -18,23 +18,23 @@ const TYPES = [
 ] as const;
 type SessionType = (typeof TYPES)[number][0];
 
-/** What is typed into the table, by session type, block and field. */
+/** What is chosen and typed in the table, by session type, block and field: the kind of limit, and its value. */
 type Typed = Record<string, string>;
 type Entry = Blocks['standard'][number];
-const keyOf = (type: SessionType, entry: Entry, field: 'minutes' | 'positions'): string => `${type} ${entry.block} ${entry.drill ?? ''} ${field}`;
+const keyOf = (type: SessionType, entry: Entry, field: 'kind' | 'value'): string => `${type} ${entry.block} ${entry.drill ?? ''} ${field}`;
 /** A row's name: the block, or for Vision its drill. */
 const nameOf = (entry: Entry): string => (entry.drill === undefined ? BLOCK_NAMES[entry.block]! : DRILL_NAMES[entry.drill]);
 /** The Vision drills taken once from each side: their minutes come twice in a day. */
 const TWO_SIDED = new Set(VISION_LEVELS.flat().filter((run) => run.side !== '').map((run) => run.drill));
 /** The blocks that run on time alone. */
-const TIME_ONLY = new Set(['vision', 'break']);
+const TIME_ONLY = new Set(['vision']);
 
 function typedFrom(blocks: Blocks): Typed {
   const typed: Typed = {};
   for (const [type] of TYPES) {
     for (const entry of blocks[type]) {
-      typed[keyOf(type, entry, 'minutes')] = String(entry.minutes);
-      typed[keyOf(type, entry, 'positions')] = entry.positions === undefined ? '' : String(entry.positions);
+      typed[keyOf(type, entry, 'kind')] = entry.minutes === undefined ? 'positions' : 'minutes';
+      typed[keyOf(type, entry, 'value')] = String(entry.minutes ?? entry.positions ?? '');
     }
   }
   return typed;
@@ -59,11 +59,11 @@ export function BlockLimits() {
     const next: Blocks = structuredClone(blocks);
     for (const [type] of TYPES) {
       for (const entry of next[type]) {
-        const minutes = Number(shown[keyOf(type, entry, 'minutes')]);
-        const positions = shown[keyOf(type, entry, 'positions')]!.trim();
-        entry.minutes = minutes;
-        if (positions === '') delete entry.positions;
-        else entry.positions = Number(positions);
+        const value = Number(shown[keyOf(type, entry, 'value')]);
+        delete entry.minutes;
+        delete entry.positions;
+        if (shown[keyOf(type, entry, 'kind')] === 'positions') entry.positions = value;
+        else entry.minutes = value;
       }
     }
     // The same check the data store's config gets everywhere else.
@@ -88,15 +88,15 @@ export function BlockLimits() {
     <section className="panel">
       <h2>Block limits</h2>
       <p className="muted small">
-        A block ends at its minutes or at its maximum number of positions, whichever comes first. Leave the positions empty for a block that should run on time alone. The figures are for a day of standard length; other lengths scale them.
+A block has one limit: its minutes, or its number of positions. The figures are for a day of standard length; other lengths scale them.
       </p>
       {TYPES.map(([type, title]) => (
         <table className="limits" key={type}>
           <thead>
             <tr>
               <th>{title}</th>
-              <th>Minutes</th>
-              <th>Positions</th>
+              <th>Limit</th>
+              <th>Value</th>
             </tr>
           </thead>
           <tbody>
@@ -108,30 +108,26 @@ export function BlockLimits() {
                   {entry.drill !== undefined && TWO_SIDED.has(entry.drill) ? <span className="muted"> · each side</span> : null}
                 </td>
                 <td>
+                  {TIME_ONLY.has(entry.block) ? (
+                    <span className="muted">Minutes</span>
+                  ) : (
+                    <select aria-label={`${title}, ${nameOf(entry)}, kind of limit`} value={shown[keyOf(type, entry, 'kind')]} onChange={(event) => change(keyOf(type, entry, 'kind'), event.target.value)}>
+                      <option value="minutes">Minutes</option>
+                      <option value="positions">Positions</option>
+                    </select>
+                  )}
+                </td>
+                <td>
+                  {/* Minutes may have a fraction; positions are whole. */}
                   <input
                     type="number"
                     min="1"
-                    step="any"
-                    inputMode="decimal"
-                    aria-label={`${title}, ${nameOf(entry)}, minutes`}
-                    value={shown[keyOf(type, entry, 'minutes')]}
-                    onChange={(event) => change(keyOf(type, entry, 'minutes'), event.target.value)}
+                    step={shown[keyOf(type, entry, 'kind')] === 'positions' ? '1' : 'any'}
+                    inputMode={shown[keyOf(type, entry, 'kind')] === 'positions' ? 'numeric' : 'decimal'}
+                    aria-label={`${title}, ${nameOf(entry)}, ${shown[keyOf(type, entry, 'kind')]}`}
+                    value={shown[keyOf(type, entry, 'value')]}
+                    onChange={(event) => change(keyOf(type, entry, 'value'), event.target.value)}
                   />
-                </td>
-                <td>
-                  {TIME_ONLY.has(entry.block) ? (
-                    <span className="muted none">–</span>
-                  ) : (
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      inputMode="numeric"
-                      aria-label={`${title}, ${nameOf(entry)}, maximum positions`}
-                      value={shown[keyOf(type, entry, 'positions')]}
-                      onChange={(event) => change(keyOf(type, entry, 'positions'), event.target.value)}
-                    />
-                  )}
                 </td>
               </tr>
             ))}

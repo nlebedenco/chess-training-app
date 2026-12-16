@@ -63,7 +63,7 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
     );
   };
 
-  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={`${Math.min(run.current?.done ?? 0, total)}/${total}`} controls={controls} next={next} />;
+  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={limits.positions === undefined ? undefined : `${Math.min(run.current?.done ?? 0, total)}/${total}`} controls={controls} next={next} />;
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <Throbber label="Getting the next position" />}</BlockWait>;
 
   const shown = runner.current.item;

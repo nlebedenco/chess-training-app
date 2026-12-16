@@ -48,24 +48,24 @@ A standard day is about 120 minutes in seven blocks. The fast, timed work comes 
 | Order | Block | Minutes | Positions | Content |
 | --- | --- | --- | --- | --- |
 | 1 | Vision | 10 | – | Find square and Name square from each side, then square colors: five runs of 2 minutes |
-| 2 | Knight routes | 5 | 30 | Shortest knight routes, board in view |
-| 3 | Mate in 1 | 15 | 30 | Positions due today, then new ones |
-| 4 | Tactics | 25 | 25 | Tactics and own-game positions due today, probes, then new ones |
+| 2 | Knight routes | – | 30 | Shortest knight routes, board in view |
+| 3 | Mate in 1 | – | 30 | Positions due today, then new ones |
+| 4 | Tactics | – | 25 | Tactics and own-game positions due today, probes, then new ones |
 | 5 | Break | 5 | – | Away from the board and screens |
-| 6 | Calculation | 30 | 10 | Mate in 2 on a locked board |
-| 7 | Endings | 30 | 10 | Ending reviews due today, then the current ending |
+| 6 | Calculation | – | 10 | Mate in 2 on a locked board |
+| 7 | Endings | – | 10 | Ending reviews due today, then the current ending |
 
-Vision runs on time alone, and each of its drills has its own minutes, the length of one run: give more to the one you want to press. A drill done from both sides takes its minutes twice. Every other block has two limits, minutes and a maximum number of positions, because the time each position takes is itself part of what is measured. The figures are starting values: adjust them to your own pace.
+Vision runs on time alone, and each of its drills has its own minutes, the length of one run: give more to the one you want to press. A drill done from both sides takes its minutes twice. Every other block has one limit, its minutes or a number of positions, never both; here each is limited by its positions, and the time a position takes is measured, not capped. The figures are starting values: adjust them to your own pace.
 
 Running the day:
 
 - **One session per day.** A session may be split into several sittings, but only on the day it started. At midnight an unfinished session closes as it stands, and the next sitting starts a new session.
 - **Only active time counts.** The session clock runs only while you are training: pause it for any interruption (a phone call, leaving the board), and do not count breaks. A session counts once it reaches 30 active minutes.
-- **Ending a block.** Vision ends when its time is up. Every other block ends when its time is up or its maximum number of positions is reached, whichever comes first: finish the current item and start no new one. A block that runs out of items ends early. Minutes freed by Mate in 1 or Tactics, whichever way they ended, go to Calculation, up to 45 minutes in all; beyond that the day is simply shorter.
-- **Counting positions.** A position counts once, when it is first shown in the block, review or new. Reviews come first, so they fill the maximum before any new position. The ungraded retries of missed positions do not count toward the maximum, but they stop when the block's time is up.
+- **Ending a block.** Vision ends when its time is up. Every other block ends at its one limit, here its number of positions: finish the current item and start no new one. A block that runs out of items ends early. Where Mate in 1, Tactics and Calculation are limited by time instead, the minutes the first two leave unused go to Calculation, up to 45 minutes in all.
+- **Counting positions.** A position counts once, when it is first shown in the block, review or new. Reviews come first, so they fill the maximum before any new position. The ungraded retries of missed positions do not count toward the maximum; in a block limited by time they stop when its time is up.
 - **Stand-up.** A 1–2 minute stand-up between Calculation and Endings, off the clock: optional, and required when Calculation runs past 30 minutes.
-- **Other day lengths.** For a 90-minute day, scale the minutes and the maximum positions of every block except the break in proportion.
-- **Short days.** With only 60 minutes, drop the breaks and fill the time in this priority: Mate in 1, Tactics, Calculation, Endings, Vision, Knight routes, with Mate in 1 and Tactics taking due reviews only. A block that would get less than half its minutes is dropped, and its time goes to the block before it.
+- **Other day lengths.** For a 90-minute day, scale the limit of every block except the break in proportion, minutes or positions.
+- **Short days.** With only 60 minutes, drop the breaks and fill the time in this priority: Mate in 1, Tactics, Calculation, Endings, Vision, Knight routes, with Mate in 1 and Tactics taking due reviews only. A block limited by time that would get less than half its minutes is dropped, and its time goes to the block before it. A block limited by its positions takes none of that time and gets the day's share of them, half on a 60-minute day.
 - **Cycles and rest days.** Sessions run in cycles of six: five standard sessions, then a consolidation session. The intended pace is one cycle a week with one rest day, but only the order of the sessions matters, never the weekday. A day without a session is a rest day, a rest day may be skipped, and there are no make-up sessions. A figure given per cycle covers those six sessions, however many days they took.
 - **Practice.** Extra drills outside the routine are fine, but they never change any review date or the day's plan.
 
@@ -119,7 +119,7 @@ Until tactics start, this block is left out of the session, own-game positions i
 
 ### 5. Break (5 min)
 
-Stand up and leave the board and screens. The break is not skipped and is not training time: the next block does not start until it is over.
+Stand up and leave the board and screens. The break is not skipped and is not training time. The app does not time it: its clock runs only while a drill runs.
 
 ### 6. Calculation (30 min or 10 positions)
 
@@ -173,13 +173,13 @@ After every five standard sessions, the sixth is a consolidation session: no new
 | Order | Block | Minutes | Positions |
 | --- | --- | --- | --- |
 | 1 | Vision (checks of passed drills first) | 10 | – |
-| 2 | Knight routes | 5 | 30 |
-| 3 | Mate in 1, reviews only | 10 | 20 |
-| 4 | Tactics, reviews only | 15 | 15 |
-| 5 | Mixed test | 20 | 20 |
+| 2 | Knight routes | – | 30 |
+| 3 | Mate in 1, reviews only | – | 20 |
+| 4 | Tactics, reviews only | – | 15 |
+| 5 | Mixed test | – | 20 |
 | 6 | Break | 5 | – |
-| 7 | Calculation | 30 | 10 |
-| 8 | Ending reviews | 25 | 8 |
+| 7 | Calculation | – | 10 |
+| 8 | Ending reviews | – | 8 |
 
 **Mixed test.** 20 items in mixed order, with no hint about which kind comes next: pattern positions already seen (mates in 1 and every active theme) and 2 or 3 random positions from endings already passed. Each is graded like any attempt of its drill and reschedules the same way. The result is reported as a rolling figure over the last 4 cycles.
 

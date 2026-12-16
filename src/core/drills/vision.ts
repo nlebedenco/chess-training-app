@@ -87,7 +87,7 @@ export const knightRetired = (state: TrainingState, routine: Routine): boolean =
 export function drillMinutes(blocks: Blocks, type: SessionType): Record<VisionDrill, number> {
   const minutes = {} as Record<VisionDrill, number>;
   for (const entry of blocks[type]) {
-    if (entry.drill !== undefined) minutes[entry.drill] = entry.minutes;
+    if (entry.drill !== undefined && entry.minutes !== undefined) minutes[entry.drill] = entry.minutes;
   }
   return minutes;
 }

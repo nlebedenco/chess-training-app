@@ -49,8 +49,9 @@ export function DayPanel() {
             <li key={block.block} className={here ? 'here' : block.ended ? 'over' : undefined}>
               <span>{BLOCK_NAMES[block.block]}</span>
               <span className="digits">
-                {block.block === 'break' ? (block.ended ? 'done' : `${minutes(block.seconds)} min`) : `${minutes(used)}/${minutes(block.seconds)}`}
-                {block.ended && block.block !== 'break' ? ' ✓' : ''}
+                {/* A block is told by its one limit: minutes used of its minutes, or positions done of its positions. */}
+                {block.seconds === undefined ? `${block.items}/${block.positions ?? '–'}` : `${minutes(used)}/${minutes(block.seconds)}`}
+                {block.ended ? ' ✓' : ''}
               </span>
             </li>,
           ];

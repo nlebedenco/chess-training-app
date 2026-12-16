@@ -31,32 +31,42 @@ const DAY = '2026-12-07';
 /** Vision on its first level, nothing passed yet: five runs of 2 minutes. */
 const FIRST = { visionSeconds: () => 600 };
 
-const minutes = (blocks: { block: string; seconds: number }[]) => blocks.map((block) => [block.block, block.seconds / 60]);
+/** Each block with its one limit: its minutes, or its positions written as "10p". */
+const minutes = (blocks: { block: string; seconds?: number; positions?: number }[]) => blocks.map((block) => [block.block, block.seconds === undefined ? `${block.positions}p` : block.seconds / 60]);
 
 describe('the day plan', () => {
   it('is the block list of the config on a day of the standard length', () => {
     const plan = planDay(config, 'standard', 120, FIRST);
-    expect(minutes(plan)).toEqual([['vision', 10], ['knight', 5], ['mates1', 15], ['tactics', 25], ['break', 5], ['calc', 30], ['endings', 30]]);
-    expect(plan.find((block) => block.block === 'mates1')).toEqual({ block: 'mates1', seconds: 900, positions: 30 });
+    expect(minutes(plan)).toEqual([['vision', 10], ['knight', 5], ['mates1', 15], ['tactics', 25], ['calc', 30], ['endings', '10p']]);
+    expect(plan.find((block) => block.block === 'mates1')).toEqual({ block: 'mates1', seconds: 900 });
+    expect(plan.find((block) => block.block === 'endings')).toEqual({ block: 'endings', positions: 10 });
     expect(plan.find((block) => block.block === 'vision')!.positions).toBeUndefined();
   });
 
-  it('scales minutes and positions for other lengths, all but the break', () => {
+  it('scales minutes and positions for other lengths', () => {
     const long = planDay(config, 'standard', 150, FIRST);
-    expect(minutes(long)).toEqual([['vision', 12.5], ['knight', 6.25], ['mates1', 18.75], ['tactics', 31.25], ['break', 5], ['calc', 37.5], ['endings', 37.5]]);
-    expect(long.find((block) => block.block === 'mates1')!.positions).toBe(38);
+    expect(minutes(long)).toEqual([['vision', 12.5], ['knight', 6.25], ['mates1', 18.75], ['tactics', 31.25], ['calc', 37.5], ['endings', '13p']]);
     const shorter = planDay(config, 'standard', 90, FIRST);
-    expect(shorter.find((block) => block.block === 'calc')).toEqual({ block: 'calc', seconds: 1350, positions: 8 });
+    expect(shorter.find((block) => block.block === 'calc')).toEqual({ block: 'calc', seconds: 1350 });
+    expect(shorter.find((block) => block.block === 'endings')).toEqual({ block: 'endings', positions: 8 });
   });
 
-  it('fills a short day by priority, with reviews only and no break', () => {
+  it('fills a short day by priority, with reviews only', () => {
     const hour = planDay(config, 'standard', 60, FIRST);
     expect(minutes(hour)).toEqual([['mates1', 15], ['tactics', 25], ['calc', 20]]);
     expect(hour[0]).toMatchObject({ reviewsOnly: true });
     expect(hour[1]).toMatchObject({ reviewsOnly: true });
-    expect(hour[2]!.positions).toBe(7);
     // Tactics would get 15 of its 25 minutes: more than half, so it stays.
     expect(minutes(planDay(config, 'standard', 30, FIRST))).toEqual([['mates1', 15], ['tactics', 15]]);
+  });
+
+  it('gives a block limited by its positions its share of them on a short day, at no cost in time', () => {
+    // An hour without Tactics: Mate in 1 15 and Calculation 30 leave 15 minutes, which Vision and Knight routes take.
+    // The endings come before those two in the priority, and take none of the time.
+    const hour = planDay(config, 'standard', 60, { ...FIRST, tacticsClosed: true });
+    expect(minutes(hour)).toEqual([['vision', 10], ['knight', 5], ['mates1', 15], ['calc', 30], ['endings', '5p']]);
+    // Once the time is used up, nothing more is given, whatever limits it.
+    expect(minutes(planDay(config, 'standard', 45, { ...FIRST, tacticsClosed: true }))).toEqual([['mates1', 15], ['calc', 30]]);
   });
 
   it('drops a block that would get less than half its minutes and gives its time to the one before', () => {
@@ -77,16 +87,16 @@ describe('the day plan', () => {
   });
 
   it('has the mixed test on a consolidation day, and no Knight routes block once it has retired', () => {
-    expect(planDay(config, 'consolidation', 120, FIRST).map((block) => block.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'mixed', 'break', 'calc', 'endings']);
+    expect(planDay(config, 'consolidation', 120, FIRST).map((block) => block.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'mixed', 'calc', 'endings']);
     expect(minutes(planDay(config, 'standard', 120, { visionSeconds: () => 900, knightRetired: true })).slice(0, 2)).toEqual([['vision', 15], ['mates1', 15]]);
   });
 
   it('leaves Tactics out until it opens, and gives its minutes to Calculation up to the cap', () => {
     const closed = { ...FIRST, tacticsClosed: true };
     // A standard day: Calculation's 30 minutes and the 25 of Tactics, held at the cap of 45.
-    expect(minutes(planDay(config, 'standard', 120, closed)).slice(2)).toEqual([['mates1', 15], ['break', 5], ['calc', 45], ['endings', 30]]);
+    expect(minutes(planDay(config, 'standard', 120, closed)).slice(2)).toEqual([['mates1', 15], ['calc', 45], ['endings', '10p']]);
     // A consolidation day: 30 and 15.
-    expect(minutes(planDay(config, 'consolidation', 120, closed)).slice(2)).toEqual([['mates1', 10], ['mixed', 20], ['break', 5], ['calc', 45], ['endings', 25]]);
+    expect(minutes(planDay(config, 'consolidation', 120, closed)).slice(2)).toEqual([['mates1', 10], ['mixed', '20p'], ['calc', 45], ['endings', '8p']]);
     // A short day goes by the priority, without it.
     const tight = structuredClone(config);
     tight.routine.session.short_day_at_most = 60;
@@ -146,7 +156,7 @@ describe('the session as its lines tell it', () => {
     const view = sessionView(config, DAY, lines, start, FIRST);
     // Tactics left 24 more, and 45 minutes is the most Calculation takes.
     expect(view.blocks.find((block) => block.block === 'calc')!.seconds).toBe(45 * 60);
-    expect(view.current!.block).toBe('break');
+    expect(view.current!.block).toBe('calc');
   });
 
   it('is finished when every block ended, and says which device paused it where', () => {
@@ -157,9 +167,11 @@ describe('the session as its lines tell it', () => {
     expect(paused.current!.usedSeconds).toBe(300);
 
     const all = start.blocks.map((block, index) => done(sitting(block.block, 'PC', `18:${String(index).padStart(2, '0')}:00`), 30, 'skipped'));
-    const view = sessionView(config, DAY, all, start, FIRST);
+    // A line for a break, as earlier versions wrote them, is no block of the day and no training time.
+    const rest: SessionLine = { ...all[0]!, block: 'break', started: `${DAY}T18:30:00.000Z`, active_s: '300', ended_by: 'time' };
+    const view = sessionView(config, DAY, [...all, rest], start, FIRST);
     expect(view.current).toBeUndefined();
-    // The break is not training time.
+    expect(view.blocks.map((block) => block.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'calc', 'endings']);
     expect(view.activeSeconds).toBe(180);
   });
 });
@@ -168,7 +180,7 @@ describe('the guards', () => {
   const attempt = (part: Partial<AttemptLine>): AttemptLine => ({
     time: `${part.day ?? DAY}T18:00:00.000Z`, day: DAY, block: 'mates1', kind: 'review', set: 'mates-in-1/sample.pgn', item: 'a', form: '', result: 'right', grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', device: 'PC', ...part,
   });
-  const seconds = { mates1: 900, tactics: 1500, endings: 1800 };
+  const seconds = { mates1: { seconds: 900 }, tactics: { seconds: 1500 }, endings: { seconds: 1800 } };
 
   it('halve the new items while recall on reviews is below the line, never below the floor', () => {
     const lines = Array.from({ length: 10 }, (_, index) => attempt({ item: `i${index}`, time: `${DAY}T18:00:${10 + index}.000Z`, ...(index < 2 ? { result: 'wrong', grade: 'again' } : {}) }));
@@ -192,6 +204,10 @@ describe('the guards', () => {
     const guards = guardsOn(state, [...first, ...reviews], DAY, config.routine, seconds);
     expect(guards.backlog.mates1).toMatchObject({ active: true, due: 95, estimateSeconds: 760, limitSeconds: 900 * 0.6667 });
     expect(guards.backlog.tactics.active).toBe(false);
+    // A block limited by its positions is weighed by the number of reviews due against them.
+    const counted = guardsOn(state, [...first, ...reviews], DAY, config.routine, { mates1: { positions: 120 } });
+    expect(counted.backlog.mates1).toMatchObject({ active: true, due: 95, limitSeconds: 0, limitReviews: 120 * 0.6667 });
+    expect(guardsOn(state, [...first, ...reviews], DAY, config.routine, { mates1: { positions: 150 } }).backlog.mates1.active).toBe(false);
   });
 
   it('hold new items back when due reviews were left unfinished two days running', () => {

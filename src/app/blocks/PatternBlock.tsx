@@ -106,7 +106,7 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? `${done} done` : `${Math.min(done, limits.positions)}/${limits.positions}`;
+  const count = limits.positions === undefined ? undefined : `${Math.min(done, limits.positions)}/${limits.positions}`;
   const short = run.current?.short ?? [];
   const head = (next?: ReactNode) => (
     <>

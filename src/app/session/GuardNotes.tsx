@@ -22,7 +22,7 @@ export function guardNotes(guards: Guards, routine: Routine): ReactNode[] {
     if (!backlog.active) continue;
     notes.push(
       <li key={drill}>
-        Backlog guard, {BLOCK_NAMES[drill]}: {backlog.unfinished ? `due reviews were left unfinished ${routine.guards.backlog.unfinished_days} days running` : `${backlog.due} reviews due would take about ${Math.round(backlog.estimateSeconds / 60)} minutes`}. No new items until the backlog clears.
+        Backlog guard, {BLOCK_NAMES[drill]}: {backlog.unfinished ? `due reviews were left unfinished ${routine.guards.backlog.unfinished_days} days running` : backlog.limitReviews > 0 ? `${backlog.due} reviews are due` : `${backlog.due} reviews due would take about ${Math.round(backlog.estimateSeconds / 60)} minutes`}. No new items until the backlog clears.
       </li>,
     );
   }

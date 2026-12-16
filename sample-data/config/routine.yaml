@@ -7,13 +7,12 @@ version: 1
 session:
   lengths: [120, 90, 60]                # minutes offered at the start of a day
   standard_length: 120                  # the one preselected; the limits in blocks.yaml are for a day of this length
-  short_day_at_most: 60                 # a day of this length or less is a short day: no breaks, blocks by priority
+  short_day_at_most: 60                 # a day of this length or less is a short day: blocks by priority
   short_day_priority: [mates1, tactics, calc, endings, vision, knight]
   short_day_drop_below_share: 0.5       # a block that would get less than this share of its minutes is dropped
   counts_after_minutes: 30              # active minutes before a session takes its place in the sequence
   consolidation_every: 6                # every 6th counted session is a consolidation session
-  calculation_max_minutes: 45           # with minutes freed by Mate in 1 and Tactics
-  standup_required_after_calc_minutes: 30
+  calculation_max_minutes: 45           # with minutes freed by Mate in 1 and Tactics, where those blocks and Calculation are limited by time
 
 grading:                                # mates in 1, tactics, own-game positions
   easy_under_target_divided_by: 3       # Easy: right in under a third of the target time; Good: up to the target; Hard: slower

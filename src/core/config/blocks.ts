@@ -9,16 +9,16 @@ type Entry = Blocks['standard'][number];
 const TYPES = ['standard', 'consolidation'] as const;
 const FIELDS = ['minutes', 'positions', 'reviews_only'] as const;
 
-const HEADER = `# The blocks of each session type, in order, with their limits for a standard
-# day. A block ends at its minutes or its positions, whichever comes first; a
-# limit left out does not apply. Vision has an entry for each of its drills,
-# with the minutes of one run: a drill done from White's and from Black's side
-# takes them twice. The app's Settings screen edits this file; it can also be
-# edited by hand.
+const HEADER = `# The blocks of each session type, in order, each with its one limit for a
+# standard day: its minutes or its number of positions, never both. Vision has
+# an entry for each of its drills, with the minutes of one run: a drill done
+# from White's and from Black's side takes them twice. The app's Settings
+# screen edits this file; it can also be edited by hand.
 `;
 
 function entryText(entry: Entry): string {
-  const parts = [`block: ${entry.block}`, ...(entry.drill === undefined ? [] : [`drill: ${entry.drill}`]), `minutes: ${entry.minutes}`];
+  const parts = [`block: ${entry.block}`, ...(entry.drill === undefined ? [] : [`drill: ${entry.drill}`])];
+  if (entry.minutes !== undefined) parts.push(`minutes: ${entry.minutes}`);
   if (entry.positions !== undefined) parts.push(`positions: ${entry.positions}`);
   if (entry.reviews_only !== undefined) parts.push(`reviews_only: ${entry.reviews_only}`);
   return `  - { ${parts.join(', ')} }`;

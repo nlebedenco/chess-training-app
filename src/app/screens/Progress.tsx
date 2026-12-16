@@ -86,7 +86,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
   const mastered = useMemo(() => masteredByCollection(state, today, routine), [state, today, routine]);
   const guards = useMemo(() => {
     const plan = planDay(config, 'standard', routine.session.standard_length, planOptions(state, config, today));
-    return guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(plan.map((block) => [block.block, block.seconds])));
+    return guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(plan.map((block) => [block.block, block])));
   }, [training, revision, state, today, config, routine]);
   const load = useMemo(() => reviewLoad(training.state, today, routine.progress.review_load_days), [training, revision, today, routine]);
 
@@ -392,7 +392,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
             <tbody>
               {LOAD_DRILLS.map((drill) => {
                 const backlog = drill === 'calc' ? undefined : guards.backlog[drill];
-                const fits = backlog && backlog.secondsEach > 0 && backlog.limitSeconds > 0 ? Math.floor(backlog.limitSeconds / backlog.secondsEach) : undefined;
+                const fits = !backlog ? undefined : backlog.limitReviews > 0 ? Math.floor(backlog.limitReviews) : backlog.secondsEach > 0 && backlog.limitSeconds > 0 ? Math.floor(backlog.limitSeconds / backlog.secondsEach) : undefined;
                 return (
                   <tr key={drill}>
                     <td>{BLOCK_NAMES[drill]}</td>

@@ -77,7 +77,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   );
   const held = holding(view, training.label);
   const guards: Guards = useMemo(
-    () => guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(view.blocks.map((block) => [block.block, block.seconds]))),
+    () => guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(view.blocks.map((block) => [block.block, block]))),
     [today, revision, view, routine, training],
   );
 
@@ -251,14 +251,15 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
               const drill = DRILLS[block.block];
               const due = drill ? dueItems(training.state, drill, today).length : undefined;
               const used = Math.floor(block.usedSeconds / 60);
-              const planned = Math.round((block.seconds / 60) * 10) / 10;
+              // A block has its minutes or its positions; the other column stays empty.
+              const planned = block.seconds === undefined ? undefined : Math.round((block.seconds / 60) * 10) / 10;
               return [
                 <tr key={block.block} className={block.ended ? 'over' : block === view.current && view.started ? 'here' : undefined}>
                   <td>
                     {BLOCK_NAMES[block.block]}
                     {block.reviewsOnly ? <span className="muted"> · reviews only</span> : null}
                   </td>
-                  <td className="digits">{view.started && block.block !== 'break' ? `${used}/${planned}` : planned}</td>
+                  <td className="digits">{planned === undefined ? '–' : view.started ? `${used}/${planned}` : planned}</td>
                   <td className="digits">{block.positions === undefined ? '–' : view.started ? `${block.items}/${block.positions}` : block.positions}</td>
                   <td className="digits">{block.ended ? (block.ended === 'skipped' ? 'skipped' : 'done') : (due ?? '')}</td>
                 </tr>,

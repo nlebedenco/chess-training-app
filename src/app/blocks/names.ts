@@ -3,7 +3,6 @@ export const BLOCK_NAMES: Record<string, string> = {
   knight: 'Knight routes',
   mates1: 'Mate in 1',
   tactics: 'Tactics',
-  break: 'Break',
   calc: 'Calculation',
   endings: 'Endings',
   mixed: 'Mixed test',

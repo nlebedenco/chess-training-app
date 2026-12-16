@@ -27,7 +27,7 @@ export function visionRows(training: Training, view: SessionView): VisionRow[] {
   const plan = planVision(training.state, config.routine, drillMinutes(config.blocks, view.type), view.type, view.day, runsOn(training.vision, view.day));
   // The block's seconds are those of the day's length: each run is longer or shorter in step.
   const full = visionSeconds(plan);
-  const scale = full > 0 ? block.seconds / full : 1;
+  const scale = full > 0 && block.seconds !== undefined ? block.seconds / full : 1;
   const upcoming = block.ended ? undefined : plan.find((entry) => !entry.done)?.run.drill;
   // A drill comes where its first run does, the two sides together.
   const rows = new Map<VisionDrill, VisionRow>();

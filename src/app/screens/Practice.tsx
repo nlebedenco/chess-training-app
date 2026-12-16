@@ -472,12 +472,8 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
     return { item: randomRoute(training.random, hasPassed(training.state, 'knight', routine) ? routine.knight.min_jumps_after_gate : 1) };
   };
   const runner = useRunner<Route>({ clock, paused: false, next, onEnd: end });
-  /** The route that has its answer. */
-  const answered = useRef<number>(undefined);
-  // Once the last route has its answer, Next would only end the run, which the back arrow does: it is left out.
-  const over = () => answered.current === runner.current?.key && (clock.expired() || (limit.by === 'count' && tally.current.answers >= limit.value));
   // The routes done are not shown: they only take the eye off the board. A run limited by time shows its countdown.
-  const head = (next?: ReactNode) => (
+  const head = () => (
     <section className="panel block-head">
       <StopArrow onStop={() => end('stopped')} />
       <div>
@@ -490,7 +486,6 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
           <p className="muted small digits">Not recorded</p>
         )}
       </div>
-      {next && !over() && <div className="block-controls">{next}</div>}
     </section>
   );
   if (!runner.current) return <BlockWait head={head()}><Throbber label="Getting the next position" /></BlockWait>;
@@ -501,7 +496,6 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       route={runner.current.item}
       head={head}
       onAnswer={(given) => {
-        answered.current = key;
         runner.answered();
         tally.current.add(given.ok ? 'Shortest' : 'Missed', given.ms);
       }}

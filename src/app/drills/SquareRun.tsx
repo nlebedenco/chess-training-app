@@ -222,8 +222,11 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
             Dark
           </button>
         </div>
-        {status}
-        {start}
+        {/* One part under the keys, so that the keys keep their place whatever stands in it. */}
+        <div className="after-answers">
+          {status}
+          {start}
+        </div>
       </Stage>
     );
   }

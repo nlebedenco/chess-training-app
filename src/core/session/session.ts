@@ -32,7 +32,7 @@ export interface SessionView {
   blocks: BlockProgress[];
   /** The block that is next or in progress; none when the day's blocks are all over. */
   current?: BlockProgress;
-  /** Active seconds of the session so far, breaks not counted. */
+  /** Active seconds of the session so far. */
   activeSeconds: number;
   /** The sitting started last, whoever started it. */
   latest?: SessionLine;
@@ -42,14 +42,16 @@ const byStart = (lines: readonly SessionLine[]): SessionLine[] => [...lines].sor
 
 /**
  * Calculation's time: its own, plus the minutes Mate in 1 and Tactics left
- * unused whichever way they ended, up to the routine's cap.
+ * unused whichever way they ended, up to the routine's cap. None when
+ * Calculation is limited by its positions; a block limited by its positions
+ * has no minutes to leave.
  */
 export function calcSeconds(blocks: readonly BlockProgress[], config: Config): number | undefined {
   const calc = blocks.find((block) => block.block === 'calc');
-  if (!calc) return undefined;
+  if (calc?.seconds === undefined) return undefined;
   let freed = 0;
   for (const block of blocks) {
-    if ((block.block === 'mates1' || block.block === 'tactics') && block.ended !== undefined) freed += Math.max(0, block.seconds - block.usedSeconds);
+    if ((block.block === 'mates1' || block.block === 'tactics') && block.ended !== undefined && block.seconds !== undefined) freed += Math.max(0, block.seconds - block.usedSeconds);
   }
   const cap = Math.max(calc.seconds, config.routine.session.calculation_max_minutes * 60);
   return Math.min(cap, calc.seconds + Math.round(freed));
@@ -79,7 +81,7 @@ export function sessionView(
     const limits: PlannedBlock = started
       ? {
           block: planned.block,
-          seconds: Number(started.planned_s),
+          ...(started.planned_s === '' ? {} : { seconds: Number(started.planned_s) }),
           ...(started.planned_items === '' ? {} : { positions: Number(started.planned_items) }),
           ...(planned.reviewsOnly ? { reviewsOnly: true } : {}),
         }
@@ -106,6 +108,7 @@ export function sessionView(
     started: today.length > 0,
     blocks,
     ...(current ? { current } : {}),
+    // The record of earlier versions has lines for a break, which was no training.
     activeSeconds: today.filter((line) => line.block !== 'break').reduce((sum, line) => sum + Number(line.active_s || 0), 0),
     ...(latest ? { latest } : {}),
   };
@@ -133,7 +136,7 @@ export function openLine(view: SessionView, block: BlockProgress, facts: { start
     type: view.type,
     length: String(view.length),
     block: block.block,
-    planned_s: String(block.seconds),
+    planned_s: block.seconds === undefined ? '' : String(block.seconds),
     planned_items: block.positions === undefined ? '' : String(block.positions),
     active_s: '0',
     started: facts.started,
@@ -153,4 +156,4 @@ export function closeLine(line: SessionLine, facts: { ended: string; activeSecon
 /** The sittings of a device that were never closed: the app was killed, or midnight passed. */
 export const openLines = (lines: readonly SessionLine[], device: string): SessionLine[] => lines.filter((line) => line.device === device && line.ended === '');
 
-export const BLOCK_ORDER: readonly BlockName[] = ['vision', 'knight', 'mates1', 'tactics', 'mixed', 'break', 'calc', 'endings'];
+export const BLOCK_ORDER: readonly BlockName[] = ['vision', 'knight', 'mates1', 'tactics', 'mixed', 'calc', 'endings'];

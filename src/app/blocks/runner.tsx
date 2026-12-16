@@ -113,7 +113,13 @@ export const HeadBack = createContext<ReactNode>(undefined);
 /** Whether the block on screen is over and waits for the session's Next: the drill's own Next, which has nothing left to bring, then gives way to it. */
 export const HeadOver = createContext(false);
 
-/** The line above a drill: the way back where there is one, the block, its clock, how far it is, and its buttons. A bare one leaves the clock and the count out; a time given takes the place of the block's own. Next, where the screen has one, is its last button, at the top right. */
+/**
+ * The line above a drill: the way back where there is one, the block, how far it is, and its buttons. How far it is
+ * is told by the block's one limit: the time left, counting down, for a block limited by its time, and the
+ * positions done of all, counting up, for one limited by its positions. A block with neither shows the time
+ * spent. A bare line leaves all of that out; a time given takes the place of the block's own. Next, where the
+ * screen has one, is its last button, at the top right.
+ */
 export function BlockHead({ title, clock, count, time, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
   useTick(500, !bare);
   const inherited = useContext(HeadBack);
@@ -127,8 +133,9 @@ export function BlockHead({ title, clock, count, time, bare = false, back, contr
           <h2>{title}</h2>
           {!bare && (
             <p className="muted small digits">
-              {count !== undefined && `${count} · `}
-              {time ?? (!Number.isFinite(left) ? clockText(clock.usedSeconds()) : left > 0 ? clockText(left) : 'time is up')}
+              {[count, time ?? (Number.isFinite(left) ? (left > 0 ? clockText(left) : 'time is up') : count === undefined ? clockText(clock.usedSeconds()) : undefined)]
+                .filter((part) => part !== undefined)
+                .join(' · ')}
             </p>
           )}
         </div>

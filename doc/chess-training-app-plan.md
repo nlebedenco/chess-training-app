@@ -15,8 +15,8 @@ These come from your answers and are the basis of everything below.
 | Positions | All position data is yours and is added by you with the `training` command: mates in 1, 2 and 3 and the elementary endings from your own PGN files, puzzles imported from the Lichess puzzle database, own-game positions typed by you. Development and testing never depend on your files: they use a few made-up sample positions kept in the app repo |
 | Position file format | PGN, one record per position |
 | Routine parameters | In the data store, in a commented config file; the app holds no numbers of the routine |
-| Block limits | Vision runs on time alone, with a time limit for each of its drills. Every other block has a time limit and a maximum number of positions; whichever comes first ends it. Both are edited in the app's Settings and saved to the data store |
-| "I don't know" | Every position drill has a way to give the position up and move on: this button, or Next in Knight routes. It is a miss like any other |
+| Block limits | Vision runs on time alone, with a time limit for each of its drills. Every other block has one limit: a time, or a number of positions, never both. Which it is and its value are set in the app's Settings and saved to the data store |
+| "I don't know" and Hint | A position that is not found has a way on: Hint in Mate in 1 and Tactics, "I don't know" in Calculation and Endings. Either is a miss like any other. Knight routes has none: a route is tapped to its end |
 | Offline | Installable app that works offline for every block. The elementary mates are answered from tables built on the device; only an ending too large for that uses the Lichess tablebase service |
 | Calculation | Lines are entered in the app on a locked board; the app grades Calculated, Found or Missed |
 | Name square | Answered with file keys a–h and rank keys 1–8 (keyboard on a PC) |
@@ -346,7 +346,7 @@ endings:
   extras: { count: 3, min_share_of_longest_par: 0.8 }
 ```
 
-`config/blocks.yaml` holds the block list of each session type. It is the one config file the app writes: the Settings screen edits it and commits the change, so both devices share it. You can still edit it by hand. A block ends at its minutes or its positions, whichever comes first; a limit left out does not apply. Vision has an entry for each of its drills, all seven in every list and one after the other. Its minutes are the length of one run, and a drill done from White's and from Black's side takes them twice. The block is as long as the day's runs together, so a side that has passed makes it shorter.
+`config/blocks.yaml` holds the block list of each session type. It is the one config file the app writes: the Settings screen edits it and commits the change, so both devices share it. You can still edit it by hand. A block has one limit, its minutes or its positions, and an entry with both or with neither is an error. The app sets no break, so the list has none. Vision has an entry for each of its drills, all seven in every list and one after the other. Its minutes are the length of one run, and a drill done from White's and from Black's side takes them twice. The block is as long as the day's runs together, so a side that has passed makes it shorter.
 
 ```yaml
 version: 1
@@ -359,12 +359,11 @@ standard:
   - { block: vision,  drill: ranks,         minutes: 2 }
   - { block: vision,  drill: reach,         minutes: 10 }
   - { block: vision,  drill: hidden-knight, minutes: 15 }
-  - { block: knight,  minutes: 5,  positions: 30 }
-  - { block: mates1,  minutes: 15, positions: 30 }
-  - { block: tactics, minutes: 25, positions: 25 }
-  - { block: break,   minutes: 5 }
-  - { block: calc,    minutes: 30, positions: 10 }
-  - { block: endings, minutes: 30, positions: 10 }
+  - { block: knight,  minutes: 5 }
+  - { block: mates1,  minutes: 15 }
+  - { block: tactics, minutes: 25 }
+  - { block: calc,    minutes: 30 }
+  - { block: endings, positions: 10 }
 
 consolidation:
   - { block: vision,  drill: find,          minutes: 2 }
@@ -374,13 +373,12 @@ consolidation:
   - { block: vision,  drill: ranks,         minutes: 2 }
   - { block: vision,  drill: reach,         minutes: 10 }
   - { block: vision,  drill: hidden-knight, minutes: 15 }
-  - { block: knight,  minutes: 5,  positions: 30 }
-  - { block: mates1,  minutes: 10, positions: 20, reviews_only: true }
-  - { block: tactics, minutes: 15, positions: 15, reviews_only: true }
-  - { block: mixed,   minutes: 20, positions: 20 }
-  - { block: break,   minutes: 5 }
-  - { block: calc,    minutes: 30, positions: 10 }
-  - { block: endings, minutes: 25, positions: 8,  reviews_only: true }
+  - { block: knight,  minutes: 5 }
+  - { block: mates1,  minutes: 10, reviews_only: true }
+  - { block: tactics, minutes: 15, reviews_only: true }
+  - { block: mixed,   positions: 20 }
+  - { block: calc,    minutes: 30 }
+  - { block: endings, positions: 8, reviews_only: true }
 ```
 
 ### The `training` command
@@ -503,8 +501,8 @@ Phone, portrait: a short reading area on top (the block's line and what is asked
 |          full width)           |
 |                                |
 +--------------------------------+
-| 4.2 s                          |  answer area
-| [ I don't know ]               |  (keys for Name square, line editor for Calculation)
+|                       [ Hint ] |  answer area
+|                                |  (keys for Name square, line editor for Calculation)
 +--------------------------------+
 | Routine Practice Progress Log  |  hidden while a drill runs
 +--------------------------------+
@@ -516,17 +514,17 @@ Tablet in landscape and PC: a narrow navigation rail on the left, then the readi
 
 ```
 +----+--------------------------+-------------------------------+
-| R  | Mate in 1 7/15  07:42 II|                               |
+| R  | Mate in 1  07:42         |                               |
 | P  | White to move            |                               |
 | Pr +--------------------------+                               |
-| S  | 4.2 s                    |        board                  |
-|    | [ I don't know ]         |        (as tall as the        |
+| S  |                 [ Hint ] |        board                  |
+|    |                          |        (as tall as the        |
 |    +--------------------------+         window allows)        |
 |    | Session 14               |                               |
 |    | Vision        10/10  ok  |                               |
 | St | > Mate in 1   7/15      |                               |
 |    |   Tactics      0/25      |                               |
-|    |   Break · Calculation …  |                               |
+|    |   Calculation …          |                               |
 +----+--------------------------+-------------------------------+
 ```
 
@@ -564,16 +562,16 @@ If the guess is already used by another device in the record, a number is added 
 
 - **Start.** The screen shows what today is (standard or consolidation, session number, reviews due per block, whether any guard is active) and offers the day lengths from the config, 120 preselected. Blocks are scaled or dropped by the routine's rules for other lengths and short days.
 - **Where the day stands.** Right after the session's number a tag says one of three things: "Pending" (gray), "In progress" (amber) or "Complete" (green). Text is added only for what the list below it does not show: that a completed session does not count, or that the session is open or paused on another device. The active time is on Progress.
-- **Repeat.** Once the day's session is complete the screen offers Repeat, for trying the app: the session once more from its first block, with the positions it had this morning. Nothing of a repeat is recorded, on the device or in the data store, so it counts toward nothing: it runs on a training of its own that stands where the day began, which is the whole record without today's lines, replayed. Days from before those the device keeps are fetched once for it, which needs a connection. The screens of a repeat have **Skip** at the top right, which they alone have and which is all that tells them from the day's session: it passes over the drill on screen, a Vision run or a whole block, running or waiting, and the wait of the break. The back arrow, like any other way of leaving a repeat, drops it; Repeat always starts from the first block. What it cannot try is recording and syncing.
+- **Repeat.** Once the day's session is complete the screen offers Repeat, for trying the app: the session once more from its first block, with the positions it had this morning. Nothing of a repeat is recorded, on the device or in the data store, so it counts toward nothing: it runs on a training of its own that stands where the day began, which is the whole record without today's lines, replayed. Days from before those the device keeps are fetched once for it, which needs a connection. The screens of a repeat have **Skip** at the top right, which they alone have and which is all that tells them from the day's session: it passes over the drill on screen, a Vision run or a whole block, running or waiting. The back arrow, like any other way of leaving a repeat, drops it; Repeat always starts from the first block. What it cannot try is recording and syncing.
 - **Vision by drill.** The day's list, here and beside the board during the session, does not show Vision as one line. It names each drill the Vision block holds today (on day one Find square, Name square and Square colors) with the minutes its runs take. The config keeps one total for the block, because the split is not fixed: a drill that has passed gives its runs to the ones still open, and a new level brings new drills.
-- **Running.** Blocks follow in order. Vision is a fixed number of timed runs. Every other block ends at its time limit or its maximum number of positions, whichever comes first. A Vision run is cut off the moment its time is up: what is on screen then is dropped unanswered. In every other block time never cuts an item off: the item open when the time runs out is still solved or given up, and the block ends after it, before the next one. A block with nothing left ends early. The end of a Vision run and of every block is signaled with a short sound and a vibration, which a setting of the device turns off. A drill that ends by itself stays on screen as it stood: a Vision run whose time is up, and a block whose last position moved on without a tap (Mate in 1, Tactics, a right knight route). **Next**, in amber at the top right, where a repeat has Skip while the drill runs, brings what follows, so the screen changes only on a tap. A block whose end follows a tap on its own Next goes on at once. The end is written when the drill ends, not when Next is tapped, so the break counts from there. Minutes freed by Mate in 1 and Tactics, including minutes left when they stop on their position count, move to Calculation up to the configured cap.
+- **Running.** Blocks follow in order. Vision is a fixed number of timed runs. Every other block ends at its one limit: its time, or its number of positions. The line above a drill shows how far the block is by that limit: the time left, counting down, or the positions done of all ("3/30"), counting up. A Vision run is cut off the moment its time is up: what is on screen then is dropped unanswered. In every other block time never cuts an item off: the item open when the time runs out is still solved or given up, and the block ends after it, before the next one. A block with nothing left ends early. The end of a Vision run and of every block is signaled with a short sound and a vibration, which a setting of the device turns off. A drill that ends by itself stays on screen as it stood: a Vision run whose time is up, and a block whose last position moved on without a tap (Mate in 1, Tactics, Knight routes). **Next**, in amber at the top right, where a repeat has Skip while the drill runs, brings what follows, so the screen changes only on a tap. A block whose end follows a tap on its own Next goes on at once. The end is written when the drill ends, not when Next is tapped. Minutes that Mate in 1 and Tactics leave unused move to Calculation up to the configured cap, where those blocks and Calculation are limited by time; a block limited by its positions has no minutes to give or to take.
 - **What counts as a position.** Each position shown for the first time in the block, whether a review or a new one. The ungraded retries of missed positions come after the maximum is reached and do not count toward it, but they do stop at the time limit.
 - **Reviews keep their priority.** Reviews due come first, so the maximum is filled with reviews before any new position; today's limit for new positions still applies inside it.
-- **Block limits in Settings.** A table of the blocks of each session type with two fields each, minutes and maximum positions. Vision has a row for each of its drills, the ones of later levels included, with the minutes of one run; a drill taken from both sides is marked "each side". A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
-- **Between two drills.** The next block, or the next Vision run, is on screen and waits for **Start**, off the clock. Nothing is said about the one that ended: the day's list and Progress have its figures.
+- **Block limits in Settings.** A table of the blocks of each session type, each with the kind of its limit, Minutes or Positions, and its value. Vision has a row for each of its drills, the ones of later levels included, with the minutes of one run; a drill taken from both sides is marked "each side". A change is saved to `config/blocks.yaml` in the data store and applies from the next session.
+- **Between two drills.** The next block, or the next Vision run, is on screen and waits for **Start**, off the clock. It is drawn as its drill will be: the line above it with what the block has left, an empty board, a dash where the drill says what is asked, and Start under everything else, so that nothing moves when it is tapped. No position is shown before the clock runs. Entering a session from the Routine page leads to that screen too. Nothing is said about the block that ended: the day's list and Progress have its figures.
 - **The way out.** Every screen of a session has the back arrow at its top left. It leaves the session as it stands, which is a pause, and leads to the Routine page, where **Resume** stands in the place of Start. There is no Pause button and no button to stop for now: the arrow, or leaving the app, is the pause.
 - **Session clock.** Counts only active time. It is kept in the record and shown on Progress, not on the session's screens: a drill shows one clock, its own. The clock pauses by itself when the app goes to the background or the screen locks; coming back shows Resume. Pausing in the middle of a timed item hides the position and voids that item; it returns to the queue.
-- **Break and stand-up.** The break is no block to start or to skip. It is a wait on the wall clock, counted from the end of the block before it: until it is over the next block shows the time left and its Start is disabled. Time away from the app is part of the wait. The stand-up prompt before Endings is optional, and shown as required when Calculation ran past 30 minutes.
+- **No break and no stand-up prompt.** The clock runs only while a drill runs, so a rest is taken between any two drills, for as long as one likes: the app sets none and mentions none. The record of earlier versions has lines for a break; they are read past.
 - **Same day only.** A session can be interrupted and resumed any number of times on the day it started. At midnight on the device's clock an unfinished session is closed as it stands and can never be reopened. The next training day, whether it is the next calendar day or a week later, starts a new session from the first block.
 - **A sequence, not a calendar.** Sessions are numbered in order and the weekday plays no part. A day without a session is a rest day; training seven days running just moves through the sequence faster. Nothing is made up and nothing is penalized.
 - **Counting.** A session takes its place in the sequence once it reaches 30 active minutes. One closed before that keeps its recorded attempts but does not advance the sequence, so the next day gets the same number and the same type.
@@ -605,21 +603,21 @@ One device holds the session at a time: the one whose sitting is the latest in t
 
 Each drill is one component used by both the session and Practice; Practice simply switches recording off. The endings are the exception: in Practice they have a board of their own, on which a position can be explored (see Practice in section 8).
 
-**"I don't know."** Mate in 1, Tactics, Calculation, Endings and the mixed test have this button, so that you never have to guess; in Knight routes, Next on a route not solved yet does the same. It is a miss like any other, as the routine treats a solution looked at: you tried the position and could not solve it, so nothing on screen tells it from a wrong answer, in the drill, in a Practice report or on Progress. Only the record keeps `unknown` as what was answered. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown, and an ending shows no solution: it is looked into in Practice), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
+**"I don't know" and Hint.** Calculation and Endings have "I don't know", so that you never have to guess. Mate in 1 and Tactics have **Hint** in its place, at the right under the board: the first press makes the position a miss and marks the piece that moves with a green contour; pressed again, it marks the square the piece goes to as well. The move is then played on the board, and the solution is written out only once it was. Knight routes has neither: a route is tapped to its end. Giving a position up is a miss like any other, as the routine treats a solution looked at: you tried the position and could not solve it, so nothing on screen tells it from a wrong answer, in the drill, in a Practice report or on Progress. Only the record keeps `unknown` as what was answered. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown, and an ending shows no solution: it is looked into in Practice), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
 
 **Vision, level 1.** One run for each drill and side, as long as the drill's minutes: five runs of 2 minutes with the starting figures.
 - *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if "Use voice" is on in Settings; tap the square. A tap on the square asked shows green for a moment. A tap on another square is a miss: that square shows red for a few seconds, the message reads "That is b2, not f5", and the square asked has to be tapped before the next one comes. The correction is not recorded as a second answer.
 - *Name square:* a square gets a green contour; answer with a file key then a rank key (or two keystrokes). The keys have the size of the keys of the iPhone's own keyboard, 32 by 42 on a screen 375 wide, and stand 12 apart in both directions; they keep that proportion to the screen's width. A wrong name is a miss: the square named gets a red contour for a few seconds, the message reads "That is b2, not f5" in red above the board, where the file typed so far stands (the words speak of the square with the red contour, as in Find square), and the right name has to be given before the next square comes. The correction is not recorded as a second answer.
-- *Square colors:* no board; the name is shown in the place and size it has in the other two drills; tap Light or Dark. Start stands at the bottom of the screen as in the other two.
+- *Square colors:* no board; the name is shown in the place and size it has in the other two drills; tap Light or Dark. On a phone the two keys stand in the middle of the room under the name, and keep that place whatever is said under them. Start stands at the bottom of the screen as in the other two.
 - The line above the run names the drill and the side at the bottom ("Find square: White") and shows the time the run has left, in Practice beside "Not recorded". The runs of the later levels have the same line.
 - A run that waits to be started is drawn as it will be, with every part in its place: the board, the keys, and a dash where the square's name will stand. **Start** stands under everything else, as wide as the drill and on a phone at the bottom of the screen, so that nothing moves when it goes. When the time of a run is up the run stays on screen, with a dash for the square and **Next** at the top right; the tap on it brings the next run, waiting, and nothing but the side of the board changes.
 - The board stays where it is from one square drill to the next. Find square and Name square have the same place above the board, of one height whatever stands in it: the square asked in the one, the file typed so far or the last wrong answer in the other. The name is a little smaller than other things asked, and the room kept free around the board is the same in every drill, so the board has one size and one place.
 - No count of right and wrong answers is shown while a run is on; only the last wrong answer is, in words, and nothing else stands under the board. Nothing is reported when the run is over either: Progress has the figures.
 - Squares come at random, never twice running. A run in the block draws evenly and counts toward its drill's gate, and a practice run brings weak and slow squares more often; each drill and side passes on its own. A side that has passed leaves the block from the next day, and the block is shorter by its run.
 
-**Knight routes.** A white knight stands on the start square and the target square has a green ring; both are also named. Tap each square the knight jumps to, in order: the knight stays where it is, and each square tapped gets the number of its jump (1, 2, 3, …) in a blue disc. The app checks that the route is shortest, and records the time. A tap on a square that is no knight jump away is taken for a slip of the finger, not for an answer: the square shows red for a few seconds and the route goes on. A jump made cannot be taken back. After a miss one shortest route is shown on the board, all its numbers at once; a square jumped to by mistake has a red ring. The route is not played again. Neither the routes done nor a clock is shown during the drill, in the routine or in Practice: they only take the eye off the board. The one exception is a Practice run limited by time, which shows its countdown beside "Not recorded". **Next** is at the top right: after an answer it brings the next route, and on a route not solved yet it first gives the route up, which is a miss and shows a shortest route. After the gate is met, only routes of 4 or more jumps are set.
+**Knight routes.** A white knight stands on the start square and the target square has a green ring; both are also named. Tap each square the knight jumps to, in order: the knight stays where it is, and each square tapped gets the number of its jump (1, 2, 3, …) in a blue disc. The app checks that the route is shortest, and records the time. A tap on a square that is no knight jump away is taken for a slip of the finger, not for an answer: the square shows red for a few seconds and the route goes on. A jump made cannot be taken back. After a miss one shortest route is shown on the board, all its numbers at once; a square jumped to by mistake has a red ring. The route is not played again. The route is named above the board in the place and size a square's name has in the square drills, so the board is where it was in them. The line above shows the block's one limit: the time left, or the routes done of all. In Practice the routes done are not shown, and a run limited by time shows its countdown beside "Not recorded". There is no Next: the next route comes by itself, at once after a right answer and three seconds after a miss, once its shortest route was shown. After the gate is met, only routes of 4 or more jumps are set.
 
-**Mate in 1.** Reviews due today first (oldest first, unlabeled), then new positions in the set's sequence up to today's limit. The clock starts when the position appears; the first move is the answer. Right: time shown, next. Wrong or "I don't know": a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. There is no Next button: the next position comes by itself, a moment after a right answer or after the solution was played through. Each graded answer sets the next review date.
+**Mate in 1.** Reviews due today first (oldest first, unlabeled), then new positions in the set's sequence up to today's limit. The time is taken from when the position appears and is not shown while you think; the first move is the answer. Right: time shown, next. Wrong: a miss; the solution is shown, you play it once, and the position returns at the end of the block for an ungraded retry. There is no Next button: the next position comes by itself, a moment after a right answer or after the solution was played through. Each graded answer sets the next review date.
 
 **Tactics.** Same mechanics over whole lines; the app plays the opponent's moves, one wrong move is a miss, the clock stops on your last move. Until the tactics gate opens the block is left out of the session, own-game positions included, and its minutes go to Calculation, up to its cap. From then on it also runs the themes as the routine sets them out: Learn, Mix and Maintain, probes and fading, with your puzzle rating and each theme's rating worked out by the Glicko-2 method.
 
@@ -943,4 +941,8 @@ About the levels that open later:
 58. **A failed random ending position comes back,** at your request: it is scheduled like any reviewed position and, when due, takes one of the day's 3 extras. It leaves by the same rule as everything else.
 59. **The misses are browsed on a Log screen,** at your request, in place of a list of misses on each Practice screen: one list over all position drills, narrowed by drill and by days, in any column's order, the latest first. A line opens its position in Practice. Practice itself draws nothing from the misses.
 60. **A completed session can be repeated without being recorded,** at your request, so that the app can be tried more than once a day. A repeat writes nothing, instead of writing lines that every measure would have to leave out, and it shows the morning's positions again, so that no unseen position is spent on it.
-61. **A drill that ends by itself waits for Next,** at your request, so that the screen never changes without a tap. Mine: a block whose end follows a tap on its own Next goes on at once, since a second tap would bring nothing; and the end is written when the drill ends, so the break counts from there and not from the tap.
+61. **A drill that ends by itself waits for Next,** at your request, so that the screen never changes without a tap. Mine: a block whose end follows a tap on its own Next goes on at once, since a second tap would bring nothing; and the end is written when the drill ends, and not at the tap.
+62. **The app sets no break and no stand-up prompt,** at your request: the clock runs only while a drill runs, so a rest is taken between drills whenever you like. The break left the block list and the stand-up minutes left the routine's settings.
+63. **A block has one limit, its minutes or its positions,** at your request, chosen in Settings with its value, and the line above a drill shows that one: a countdown or a count. Mine: on a short day a block limited by its positions takes none of the day's minutes and gets the day's share of its positions; minutes move to Calculation only between blocks limited by time; the backlog guard weighs the number of reviews due against a block's positions where it has no minutes.
+64. **Every block waits for Start in its drill's own layout,** in place of a screen between two blocks, as the Vision runs do. Mine: the board is empty until Start, so that no position is seen off the clock, and entering a session from the Routine page leads to that screen instead of starting the drill at once.
+65. **Knight routes has no Next, and Mate in 1 and Tactics have Hint in place of "I don't know",** at your request. Mine: after a missed route its shortest route stays for three seconds; a hint is a miss, marks the piece and on a second press its square, as the hint for endings in Practice does; Tactics follows Mate in 1 since both are one screen.
