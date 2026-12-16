@@ -96,19 +96,28 @@ export function VisionEntries({ training }: { training: Training }) {
   );
 }
 
-/** Mate in 1: the first-try success so far, then how many new positions a day it gives. */
+/** Mate in 1: how the latest new positions went, then how many new ones a session brings. */
 export function Mates1Lines({ training }: { training: Training }) {
   const { routine } = training.config!;
   const state = training.standing;
   const mates = routine.mates1.new_per_day;
-  const firstTry = tacticsGate(state, routine);
+  // The rate is of the latest new positions only, as many as the gate of Tactics looks at.
+  const { results, share } = tacticsGate(state, routine);
   return (
     <>
-      <p>{firstTry.results === 0 ? 'None played yet' : `${percent(firstTry.share)} first-try success over the last ${firstTry.results} new positions`}</p>
+      {results === 0 ? (
+        <p>None played yet</p>
+      ) : (
+        <p className="digits">
+          positions: {results < routine.tactics.start.last ? results : `last ${results}`}
+          <br />
+          success rate: {percent(share)}
+        </p>
+      )}
       <p className="muted small">
         {state.mates1Raised
-          ? `Up to ${mates.raised} new positions a day while first-try success on new positions stays at ${percent(mates.drop_below)} or more; below that, ${mates.normal}`
-          : `Up to ${mates.normal} new positions a day; ${mates.raised} once first-try success on new positions is at ${percent(mates.raise_at)} or more`}
+          ? `Each session introduces up to ${mates.raised} new positions when success rate is ${percent(mates.drop_below)} or higher; otherwise up to ${mates.normal} new positions.`
+          : `Each session introduces up to ${mates.normal} new positions; up to ${mates.raised} once success rate is ${percent(mates.raise_at)} or higher.`}
       </p>
     </>
   );
@@ -122,9 +131,9 @@ export function TacticsLines({ training }: { training: Training }) {
   const tactics = tacticsOf(state);
   if (tactics.started === '') {
     return (
-      <p className="muted">
-        This section opens after {percent(routine.tactics.start.mates1_success)} success over the last {routine.tactics.start.last} new Mate in 1 positions on the first try, over{' '}
-        {days(routine.tactics.start.days)} or more.{firstTry.recall ? '' : ` Recall on reviews must also be at ${percent(routine.guards.recall.below)} or more.`}
+      <p className="muted small">
+        This section opens when success rate in Mate in 1 is {percent(routine.tactics.start.mates1_success)} or higher over the last {routine.tactics.start.last} new positions, played on at least {days(routine.tactics.start.days)}.
+        {firstTry.recall ? '' : ` Recall on reviews must also be ${percent(routine.guards.recall.below)} or higher.`}
       </p>
     );
   }

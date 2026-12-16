@@ -1,7 +1,7 @@
 // Progress: one card per line of the routine's "What to watch" table, from
 // the state and the record this device holds. Nothing here changes anything.
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, planOptions, runKey, runTitle, targetSeconds, visionLevel, visionLevelCount } from '../../core/drills/vision.ts';
 import type { VisionRun } from '../../core/drills/vision.ts';
@@ -27,6 +27,8 @@ import { useTraining } from '../TrainingContext.tsx';
 import { Ratings } from './Ratings.tsx';
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
+/** A share in words where it has a plain name, as "two thirds"; a percentage otherwise. */
+const shareName = (share: number): string => ([[1 / 3, 'a third'], [1 / 2, 'half'], [2 / 3, 'two thirds'], [3 / 4, 'three quarters']] as const).find(([value]) => Math.abs(value - share) < 0.005)?.[1] ?? percent(share);
 const hours = (minutes: number): string => `${(minutes / 60).toFixed(1)} h`;
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -409,7 +411,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
           </table>
         </div>
         <p className="muted small">
-          Estimated review dates based on the current calendar time. Today includes what is overdue. “Saturation” is how many reviews fit {percent(routine.guards.backlog.share_of_block)} of the block at your median time for a review: more than that holds new items back.
+          Estimated review dates based on the current calendar time. Today includes what is overdue. “Saturation” is how many reviews fit in {shareName(routine.guards.backlog.share_of_block)} of the block. A number in red is over it: that day brings no new positions.
         </p>
       </Card>
 
@@ -497,8 +499,15 @@ function Split({ split }: { split: CalcSplit }) {
       <div className="split" role="img" aria-label={parts.map(([name, count]) => `${count} ${name}`).join(', ')}>
         {parts.map(([name, count, tone]) => (count === 0 ? null : <span key={name} className={tone} style={{ flexGrow: count }} title={`${count} ${name}`} />))}
       </div>
+      {/* One figure to a line. */}
       <p className="digits small">
-        {parts.map(([name, count]) => `${count} ${name}`).join(' · ')} <span className="muted">of the {plural(split.results, 'new position')} this device holds</span>
+        positions: {split.results}
+        {parts.map(([name, count]) => (
+          <Fragment key={name}>
+            <br />
+            {name}: {count}
+          </Fragment>
+        ))}
       </p>
     </>
   );
@@ -536,8 +545,8 @@ function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; t
       {/* One figure to a line. */}
       <figcaption>
         {name}
-        <span className="muted digits">{plural(asked, 'answer')}</span>
-        <span className="muted digits">{percent((asked - wrong) / asked)} right</span>
+        <span className="muted digits">answers: {asked}</span>
+        <span className="muted digits">success rate: {percent((asked - wrong) / asked)}</span>
         <span className="muted digits">average answer time: {secs(average)}</span>
         <span className="muted digits">target answer time: {targetMs / 1000} s</span>
       </figcaption>

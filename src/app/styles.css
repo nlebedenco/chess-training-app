@@ -24,6 +24,8 @@
   --slow: #f0842c;
   --right-text: #a6dc72; /* the same colors for words, lighter, to be read easily on the dark page */
   --wrong-text: #ff877b;
+  --mark-right: #2f6f4e; /* the same two for the contours and rings on the board */
+  --mark-wrong: #b23a30;
   --found-text: #ffbe55;
   --slow-text: #ff9f52;
   --board-light: #f0d9b5;
@@ -1149,12 +1151,12 @@ button.tiny {
 /* The square that is asked about, or aimed at: a green contour. It and the red one are dark, to stand out
    on the light and on the dark squares alike. */
 .cg-wrap square.asked {
-  box-shadow: inset 0 0 0 max(4px, 0.7vmin) #0f5a1b;
+  box-shadow: inset 0 0 0 max(4px, 0.7vmin) var(--mark-right);
 }
 
 /* A square that was named or tapped by mistake and is not the answer: a red contour. */
 .cg-wrap square.missed {
-  box-shadow: inset 0 0 0 max(4px, 0.7vmin) #990f0f;
+  box-shadow: inset 0 0 0 max(4px, 0.7vmin) var(--mark-wrong);
 }
 
 /* A square filled with a color has that one color whether it is a light or a dark square: nothing of the
@@ -1174,11 +1176,11 @@ button.tiny {
 /* Knight routes. The target has a green ring. Each square of the route has its jump's number in a blue
    disc. A square tapped by mistake has a red ring. */
 .cg-wrap square.target {
-  background-image: radial-gradient(circle closest-side, transparent 66%, #3a7d44 69%, #3a7d44 80%, transparent 83%);
+  background-image: radial-gradient(circle closest-side, transparent 66%, var(--mark-right) 69%, var(--mark-right) 80%, transparent 83%);
 }
 
 .cg-wrap square.stray {
-  background-image: radial-gradient(circle closest-side, transparent 66%, #e0483c 69%, #e0483c 80%, transparent 83%);
+  background-image: radial-gradient(circle closest-side, transparent 66%, var(--mark-wrong) 69%, var(--mark-wrong) 80%, transparent 83%);
 }
 
 .cg-wrap square.jump {
@@ -1189,7 +1191,7 @@ button.tiny {
 .cg-wrap square.jump.target {
   background-image:
     radial-gradient(circle closest-side, #1f5f99 55%, transparent 58%),
-    radial-gradient(circle closest-side, transparent 66%, #3a7d44 69%, #3a7d44 80%, transparent 83%);
+    radial-gradient(circle closest-side, transparent 66%, var(--mark-right) 69%, var(--mark-right) 80%, transparent 83%);
 }
 
 .cg-wrap square[class*='step-']::after {

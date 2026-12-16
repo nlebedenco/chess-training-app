@@ -74,10 +74,22 @@ export interface Summary {
 }
 
 const GROUPS: TileGroup[] = ['Vision', 'Patterns', 'Calculation', 'Endings'];
-const MINUTES = { vision: [1, 2, 5, 10], other: [5, 10, 15, 30] };
+/** The minutes offered: few for a square drill and for one position of an ending, more for a run of positions. */
+const MINUTES = { short: [1, 2, 5, 10], knight: [5, 10, 15], long: [5, 10, 15, 30] };
 const COUNTS = [5, 10, 20, 30];
-/** The minutes offered for the first try at an ending's position. */
-const POSITION_MINUTES = [1, 2, 5, 10];
+
+/** The limit chosen on a drill's screen: its kind, and the minutes and the number that go with two of them. */
+interface Limits {
+  by: Limit['by'];
+  minutes: number;
+  count: number;
+}
+/** The limit a drill opens with. An ending's is that of each position. */
+function openingLimits(tile: PracticeTile): Limits {
+  if (tile.kind === 'knight' || tile.runs?.[0]?.drill === 'colors') return { by: 'minutes', minutes: 5, count: 10 };
+  if (tile.kind === 'vision' || tile.ending) return { by: 'minutes', minutes: 2, count: 10 };
+  return { by: 'count', minutes: 10, count: 10 };
+}
 /** Worth saying about how a run ended: only what the choice of limit does not already tell. */
 const ENDED: Record<string, string> = {
   empty: 'Every position the routine has shown you from this choice came once.',
@@ -111,10 +123,8 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const { revision } = training;
   const tiles = useMemo(() => practiceTiles(training.standing, routine), [training, revision, routine]);
   const [picked, setPicked] = useState<string>();
-  const [by, setBy] = useState<Limit['by']>('count');
-  const [minutes, setMinutes] = useState<number>();
-  const [count, setCount] = useState(COUNTS[1]!);
-  const [positionMinutes, setPositionMinutes] = useState<number>();
+  /** The limits changed, by the key of their drill: each drill keeps its own. */
+  const [limits, setLimits] = useState<Record<string, Limits>>({});
   const [source, setSource] = useState('');
   const [side, setSide] = useState<'white' | 'black'>('white');
   /** The run chosen with Continue. It has a key once Start is tapped, and waits for that until then. */
@@ -183,17 +193,21 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
 
   // The drill's own screen: its options and Continue, which give way to the drill, and the last run's result.
   const isVision = tile.kind === 'vision';
-  const minuteChoices = isVision ? MINUTES.vision : MINUTES.other;
-  const chosenMinutes = minutes !== undefined && minuteChoices.includes(minutes) ? minutes : minuteChoices[1]!;
-  // An ending has no limit on the run: one position follows the other until it is stopped.
   const isEnding = tile.ending !== undefined;
-  // A timed Vision run has no count: its answers take a second or two each.
-  const limit: Limit = isEnding || by === 'none' ? { by: 'none' } : isVision || by === 'minutes' ? { by: 'minutes', value: chosenMinutes } : { by: 'count', value: count };
+  const minuteChoices = isVision || isEnding ? MINUTES.short : tile.kind === 'knight' ? MINUTES.knight : MINUTES.long;
+  // A Vision run has no count: its answers take a second or two each. Neither has an ending.
+  const counted = !isVision && !isEnding;
+  const own = limits[tile.key] ?? openingLimits(tile);
+  const { by, minutes, count } = own;
+  const change = (part: Partial<Limits>) => setLimits((all) => ({ ...all, [tile.key]: { ...own, ...part } }));
+  const timeName = isEnding ? 'Time for each position' : 'Time';
+  // An ending has no limit on the run: one position follows the other until it is stopped.
+  const limit: Limit = isEnding || by === 'none' ? { by: 'none' } : by === 'minutes' ? { by: 'minutes', value: minutes } : { by: 'count', value: count };
   const sources = tile.sources.find((item) => item.key === source) ? tile.sources.filter((item) => item.key === source) : tile.sources;
   const positions = sources.reduce((sum, item) => sum + item.ids.length, 0);
   const sided = (tile.runs?.length ?? 0) > 1;
   const run = tile.runs?.find((item) => item.side === side) ?? tile.runs?.[0];
-  const choice: Choice = { tile, limit, sources, ...(run ? { run } : {}), ...(isEnding && positionMinutes !== undefined ? { positionSeconds: positionMinutes * 60 } : {}) };
+  const choice: Choice = { tile, limit, sources, ...(run ? { run } : {}), ...(isEnding && by === 'minutes' ? { positionSeconds: minutes * 60 } : {}) };
   const radio = (chosen: boolean, pick: () => void, label: string) => (
     <button type="button" key={label} role="radio" aria-checked={chosen} className={chosen ? 'chosen' : 'quiet'} onClick={pick}>
       {label}
@@ -250,54 +264,34 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
           </select>
         </label>
       )}
-      {isEnding && (
+      <div className="option-group">
+        <span>Limit</span>
+        <div className="choices" role="radiogroup" aria-label="Limit">
+          {counted && radio(by === 'count', () => change({ by: 'count' }), 'Positions')}
+          {radio(by === 'minutes', () => change({ by: 'minutes' }), 'Time')}
+          {radio(by === 'none', () => change({ by: 'none' }), 'None')}
+        </div>
+      </div>
+      {by === 'minutes' && (
         <div className="option-group">
-          <span>Time for each position</span>
-          <div className="choices" role="radiogroup" aria-label="Time for each position">
-            {radio(positionMinutes === undefined, () => setPositionMinutes(undefined), 'No limit')}
-            {POSITION_MINUTES.map((value) => radio(value === positionMinutes, () => setPositionMinutes(value), `${value} min`))}
+          <span>{timeName}</span>
+          <div className="choices" role="radiogroup" aria-label={timeName}>
+            {minuteChoices.map((value) => radio(value === minutes, () => change({ minutes: value }), `${value} min`))}
           </div>
         </div>
       )}
-      {!isVision && !isEnding && (
+      {by === 'count' && (
         <div className="option-group">
-          <span>Limit</span>
-          <div className="choices" role="radiogroup" aria-label="Limit">
-            {radio(by === 'count', () => setBy('count'), 'By number')}
-            {radio(by === 'minutes', () => setBy('minutes'), 'By time')}
-            {radio(by === 'none', () => setBy('none'), 'No limit')}
-          </div>
-        </div>
-      )}
-      {isEnding ? null : isVision || limit.by === 'minutes' ? (
-        <div className="option-group">
-          <span>Time</span>
-          <div className="choices" role="radiogroup" aria-label="Time">
-            {minuteChoices.map((value) =>
-              radio(
-                limit.by === 'minutes' && value === chosenMinutes,
-                () => {
-                  setMinutes(value);
-                  if (by === 'none') setBy('minutes');
-                },
-                `${value} min`,
-              ),
-            )}
-            {isVision && radio(by === 'none', () => setBy('none'), 'No limit')}
-          </div>
-        </div>
-      ) : limit.by === 'none' ? null : (
-        <div className="option-group">
-          <span>{tile.kind === 'knight' ? 'Routes' : 'Positions'}</span>
-          <div className="choices" role="radiogroup" aria-label={tile.kind === 'knight' ? 'Routes' : 'Positions'}>
-            {COUNTS.map((value) => radio(value === count, () => setCount(value), String(value)))}
+          <span>Positions</span>
+          <div className="choices" role="radiogroup" aria-label="Positions">
+            {COUNTS.map((value) => radio(value === count, () => change({ count: value }), String(value)))}
           </div>
         </div>
       )}
       {sided && (
         <div className="option-group">
-          <span>Side at the bottom</span>
-          <div className="choices" role="radiogroup" aria-label="Side at the bottom">
+          <span>Side</span>
+          <div className="choices" role="radiogroup" aria-label="Side">
             {radio(side === 'white', () => setSide('white'), 'White')}
             {radio(side === 'black', () => setSide('black'), 'Black')}
           </div>
@@ -321,8 +315,8 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const bare = tile.kind === 'vision' || tile.kind === 'knight';
   return (
     <Stage result board={boarded ? <Board fen={EMPTY_BOARD} orientation={sided ? side : 'white'} coordinates={!bare} /> : undefined} head={head}>
-      {result}
       {options}
+      {result}
       {onward}
     </Stage>
   );
