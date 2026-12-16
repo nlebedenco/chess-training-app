@@ -124,11 +124,11 @@ Stand up and leave the board and screens. The break is not skipped and is not tr
 
 1. Set up a mate-in-2 position and do not touch the pieces.
 2. Decide your first move, then write an answer to every legal reply; one answer may cover several replies. If your first move is quiet and threatens mate, you may write the threat and answer only the replies that stop it.
-3. Before committing, check: checks, captures, threats and quiet moves. After about 5 minutes, commit even if unsure. If you have no first move at all, say "I don't know" instead of writing a guess.
+3. Before committing, check: checks, captures, threats and quiet moves. After about 5 minutes, commit even if unsure. If you have no first move at all, do not write a guess: find the solution on the board, with hints if you need them.
 4. Check every reply against the solution or an engine, playing each one out:
    - **Calculated:** the first move is right and your written lines mate against every reply.
-   - **Found:** the first move is right, but at least one reply needed an answer you found only after seeing it.
-   - **Missed:** a wrong first move, a written line that does not work, no mate within two moves, or "I don't know".
+   - **Found:** the first move is right, but at least one reply needed an answer you found only after seeing it, or you had no first move and found the solution on the board.
+   - **Missed:** a wrong first move, a written line that does not work, or no mate within two moves.
 5. Play through the full solution on the board.
 6. A calculated position is finished. A found or missed one comes back after 14 days, until it is calculated.
 7. Take positions coming back first, then new ones in the order of their set, until the block ends. If fewer than 60% of the last 40 new positions were calculated, take positions whose first move is a check first, until you are back in the band.

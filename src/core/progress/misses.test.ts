@@ -23,7 +23,7 @@ const line = (part: Partial<AttemptLine>): AttemptLine => ({
 });
 
 describe('the misses of the record', () => {
-  it('are the graded attempts answered wrong, given up or failed, of the position drills', () => {
+  it('are the graded attempts answered wrong, given up, failed or found only on the board, of the position drills', () => {
     const misses = missesOf([
       line({ item: 'wrong', note: 'Qh5' }),
       line({ item: 'given up', result: 'unknown' }),
@@ -33,8 +33,8 @@ describe('the misses of the record', () => {
       line({ item: 'fork', block: 'tactics', set: 'tactics/fork/sample.pgn', form: 'mirrored' }),
       line({ item: 'own', block: 'tactics', set: 'own-games/2026.pgn' }),
       line({ item: 'missed', block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'missed', grade: '' }),
-      // Found on the board is not calculated, and no miss.
-      line({ item: 'found', block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'found', grade: '' }),
+      line({ item: 'found', block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'found', grade: '', note: 'hint' }),
+      line({ item: 'calculated', block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'calculated', grade: '' }),
       line({ item: 'failed', block: 'endings', set: 'endings/2-rook.pgn', result: 'failed', moves: '30', par: '14', note: 'too many moves' }),
       line({ item: 'slow', block: 'endings', set: 'endings/2-rook.pgn', result: 'slower', grade: 'hard' }),
       line({ item: '8/8/8/3k4/8/8/8/KQ6 w - - 0 1', block: 'endings', kind: 'extra', set: 'endings/1-queen.pgn', result: 'failed', moves: '4', par: '9', note: 'stalemate' }),
@@ -50,6 +50,7 @@ describe('the misses of the record', () => {
       ['fork', 'tactics'],
       ['own', 'tactics'],
       ['missed', 'calc'],
+      ['found', 'calc'],
       ['failed', 'endings'],
       ['8/8/8/3k4/8/8/8/KQ6 w - - 0 1', 'endings'],
       ['mixed', 'mates1'],
@@ -57,7 +58,7 @@ describe('the misses of the record', () => {
     expect(misses[0]).toMatchObject({ note: 'Qh5', ms: 5000, form: '' });
     expect(misses[2]).toMatchObject({ collection: 'Fork', form: 'mirrored' });
     expect(misses[4]!.collection).toBe('Mate in 2');
-    expect(misses[5]).toMatchObject({ collection: 'Rook', moves: 30, par: 14, note: 'too many moves' });
+    expect(misses[6]).toMatchObject({ collection: 'Rook', moves: 30, par: 14, note: 'too many moves' });
     expect(misses[0]!.moves).toBeUndefined();
   });
 

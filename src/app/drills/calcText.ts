@@ -3,10 +3,10 @@
 
 import type { CalcResult } from '../../core/drills/grading.ts';
 
-/** A hint makes the position a wrong answer like any other. */
+/** Only older records have a position given up: it is wrong like any other. */
 export const CALC_RESULTS: Record<CalcResult, string> = {
-  calculated: 'Calculated correctly',
+  calculated: 'Correct',
   found: 'Found on the board',
-  missed: 'Wrong answer',
-  unknown: 'Wrong answer',
+  missed: 'Wrong',
+  unknown: 'Wrong',
 };

@@ -488,9 +488,9 @@ const ENDING_GRADES = [
 function Split({ split }: { split: CalcSplit }) {
   if (split.results === 0) return null;
   const parts: [string, number, string][] = [
-    ['calculated correctly', split.calculated, 'split-right'],
+    ['correct', split.calculated, 'split-right'],
     ['found on the board', split.found, 'split-found'],
-    [split.missed === 1 ? 'wrong answer' : 'wrong answers', split.missed, 'split-wrong'],
+    ['wrong', split.missed, 'split-wrong'],
   ];
   return (
     <>

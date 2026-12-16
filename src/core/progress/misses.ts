@@ -1,5 +1,6 @@
 // The misses of the record: every graded attempt at a position that was
-// answered wrong, given up or failed. The Misses screen lists them, so that a
+// answered wrong, given up or failed, or found only on the board where it was
+// to be calculated. The Misses screen lists them, so that a
 // position can be found again and practiced.
 
 import type { AttemptLine } from '../record/files.ts';
@@ -31,8 +32,8 @@ export interface Miss {
 
 /** The second try of a day is not graded, and its position is listed by its first. */
 const COUNTED = new Set(['new', 'review', 'test', 'probe', 'extra']);
-/** Calculation's "found on the board" is no miss: the move was right, only not calculated. */
-const MISSED = new Set(['wrong', 'unknown', 'missed', 'failed']);
+/** Calculation's "found on the board" is here too: the exercise was to calculate the position, and that failed. */
+const MISSED = new Set(['wrong', 'unknown', 'missed', 'found', 'failed']);
 
 const keyOf = (line: AttemptLine): string => `${line.time} ${line.device} ${line.item}`;
 

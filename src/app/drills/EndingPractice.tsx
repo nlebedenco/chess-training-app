@@ -329,17 +329,16 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       prompt={<AskedLine text="" />}
     >
       <section className="panel">
-        {/* Right under the board: the two buttons that step through the moves at the left, Hint at the right. They are there from the start, so that nothing moves when the first move is made. */}
+        {/* Right under the board: the two buttons that step through the moves at the left, then how it went, and Hint at the right. The buttons are there from the start, so that nothing moves when the first move is made. */}
         <div className="verdict-row">
           <Navigator atStart={node.id === 0} atEnd={node.id === line.end} disabled={busy} onBack={() => step(-1)} onForward={() => step(1)} />
+          {outcome && <p className={`prompt ${RESULT_TONES[outcome.result]}`}>{RESULT_NAMES[outcome.result]}</p>}
           {offered && (
             <button type="button" className="quiet to-end" onClick={giveHint} disabled={busy || now.par === undefined}>
               Hint
             </button>
           )}
         </div>
-        {/* How it went. */}
-        {outcome && <p className={`prompt ${RESULT_TONES[outcome.result]}`}>{RESULT_NAMES[outcome.result]}</p>}
         {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
         {/* Where the try itself ended in mate or a draw, its result has said so already. */}
         {exploring && now.par !== undefined && !(ended && outcome?.end === node.fen) && <p className="digits">{standing}</p>}

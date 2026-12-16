@@ -199,6 +199,7 @@ function MissList({ training, tablebase }: { training: Training; tablebase: Tabl
   const timeOf = (miss: Miss): string => new Date(miss.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   /** What the record noted about the miss. */
   const noteOf = (miss: Miss): string => {
+    if (miss.note === 'hint') return 'Hint';
     if (miss.drill === 'mates1' || miss.drill === 'tactics') return miss.note === '' ? '' : `Played ${written(miss.note)}`;
     if (miss.drill !== 'endings') return capital(written(miss.note));
     const count = miss.moves !== undefined && miss.par !== undefined && miss.moves > 0 ? `${miss.moves} moves, shortest mate ${miss.par}` : '';

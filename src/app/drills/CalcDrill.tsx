@@ -6,6 +6,10 @@
 // A position calculated in full has nothing left to play: its line is shown on
 // the board and stays there until Next is tapped. A solved position is off the
 // clock from then on.
+//
+// Hint ends the writing: the solution can then only be found on the board.
+// The position has no result until it was, so one that is left before that
+// does not count and comes back.
 
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
@@ -138,7 +142,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     const [first, reply, second] = mainLine(position);
     return first && reply && second ? { first: first.move, reply: reply.move, second: second.move } : undefined;
   }, [position]);
-  const [phase, setPhase] = useState<'write' | 'checking' | 'find' | 'solution' | 'failed'>('write');
+  const [phase, setPhase] = useState<'write' | 'checking' | 'find' | 'hinted' | 'solution' | 'failed'>('write');
   const [progress, setProgress] = useState<{ done: number; of: number }>();
   const [judging, setJudging] = useState(false);
   const [plan, setPlan] = useState<PlanNode>(emptyPlan);
@@ -153,7 +157,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const [finds, setFinds] = useState<FindTask[]>([]);
   const [found, setFound] = useState<{ pos: Position; moves: number }>();
   /**
-   * A hint was asked for: the position is a miss, and the solution is played on the board. At each of its moves
+   * A hint was asked for: the solution is played on the board, and the position is found there. At each of its moves
    * the first press of Hint marks the piece, the second shows the move as an arrow, and the third makes it.
    * `step` is the move of the solution the last hint was given at.
    */
@@ -175,8 +179,8 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   };
   const started = useRef(performance.now());
   const replay = useReplay(position);
-  /** Only a wrong first move, or none, is answered by playing the solution through. */
-  const mustReplay = (result === 'missed' || result === 'unknown') && !repairing;
+  /** Only a wrong first move is answered by playing the solution through. */
+  const mustReplay = result === 'missed' && !repairing;
   const done = phase === 'solution' && (mustReplay ? replay.done : result !== 'calculated' || shown);
   useEffect(() => {
     if (done) onDone?.();
@@ -195,7 +199,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
 
   /**
    * The position has its result. A right answer leaves nothing to play. A written line that failed is put
-   * right on the board where it went wrong; a wrong first move, or none, is answered by the solution.
+   * right on the board where it went wrong; a wrong first move is answered by the solution.
    */
   const finish = (outcome: CalcResult, note: string, repair?: FindTask) => {
     record(outcome, note);
@@ -209,6 +213,11 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     setFound({ pos: repair.pos, moves: repair.moves });
     setPhase('find');
   };
+
+  // After a hint the position has its result only here, where the solution stands on the board.
+  useEffect(() => {
+    if (phase === 'hinted' && replay.done) finish('found', 'hint');
+  }, [phase, replay.done]);
 
   /** Shows the line of a position calculated in full, move by move. Its end stays on the board, and is what the beep waits for. */
   const show = () => {
@@ -478,6 +487,8 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       </div>
     ) : showing ? (
       <PlayBoard pos={showing} orientation={turn} canMove={false} onPlay={() => undefined} />
+    ) : hinted ? (
+      <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} {...hintDrawing(hintMove, hinted.whole)} onPlay={replay.play} />
     ) : found && (phase === 'find' || (phase === 'solution' && !mustReplay)) ? (
       // Once the last line was found the board stays as it stands, with nothing more to play.
       <PlayBoard pos={found.pos} orientation={turn} canMove={phase === 'find' && !judging} onPlay={playFind} />
@@ -485,7 +496,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       // Nothing to play: while the engine checks, and when it could not.
       <Board fen={makeFen(start.toSetup())} orientation={turn} turn={turn} check={start.isCheck()} />
     ) : (
-      <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} {...hintDrawing(hintMove, hinted?.whole === true)} onPlay={replay.play} />
+      <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} onPlay={replay.play} />
     );
 
   // Next stands at the right end of the line above once the position has its result. It waits only where the solution
@@ -507,7 +518,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       // What is asked stands in the line above the drill, beside its count or time.
       head={head?.(
         nextButton,
-        phase === 'write' || phase === 'solution'
+        phase === 'write' || phase === 'hinted' || phase === 'solution'
           ? { text: material ? `${sideName(turn)} wins material in ${moves}` : `${sideName(turn)} mates in ${moves}` }
           : phase === 'checking'
             ? { text: 'Checking your lines…' }
@@ -525,13 +536,14 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             <button type="button" onClick={commit} disabled={!plan.move}>
               Commit
             </button>
-            {/* The way on without a first move: a miss, and the solution is played with the piece to move marked. */}
+            {/* The way on without a first move: the solution is found on the board, with the piece to move marked. */}
             <button
               type="button"
               className="quiet to-end"
               onClick={() => {
                 setHinted({ step: 0, whole: false });
-                finish('unknown', 'hint');
+                setHint(undefined);
+                setPhase('hinted');
               }}
             >
               Hint
@@ -563,7 +575,11 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       {phase === 'find' && task && found && (
         <section className="panel">
           {/* After a miss: why, and the line is put right on the board. */}
-          {result && <p className="prompt verdict-wrong">{CALC_RESULTS[result]}</p>}
+          {result && (
+            <div className="verdict-row">
+              <p className="prompt verdict-wrong">{CALC_RESULTS[result]}</p>
+            </div>
+          )}
           {result && check?.missed && <p>{written(explain(result, check, moves, material !== undefined))}</p>}
           <p>
             After <span className="moves">{written(task.path.join(' '))}</span>: {material ? `${sideName(turn)} to move.` : `${sideName(turn)} to move and mate in ${found.moves}.`}
@@ -577,6 +593,16 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           )}
         </section>
       )}
+      {phase === 'hinted' && (
+        <section className="panel">
+          {/* More of the hint, move by move to the end of the solution. */}
+          <div className="verdict-row">
+            <button type="button" className="quiet to-end" onClick={nextHint} disabled={replay.waiting}>
+              Hint
+            </button>
+          </div>
+        </section>
+      )}
       {phase === 'solution' && result && (
         <section className="panel">
           {/* How it went, under the board. */}
@@ -584,22 +610,17 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
               {CALC_RESULTS[result]}
             </p>
-            {/* After a hint: more of it, move by move to the end of the solution. */}
-            {hinted && !replay.done && (
-              <button type="button" className="quiet" onClick={nextHint} disabled={replay.waiting}>
-                Hint
-              </button>
-            )}
           </div>
           {/* A right answer, and one whose lines were put right, leave nothing to play. */}
           {mustReplay && (
             <>
-              {!hinted && <p>{written(explain(result, check, moves, material !== undefined))}</p>}
-              {/* After a hint the moves are still to be found, so the solution is written out only once it was played. */}
-              {(!hinted || replay.done) && <p className="moves solution">{written(solutionText(position))}</p>}
-              {!hinted && <p className="muted">{replay.done ? 'Played through.' : 'Play the solution on the board.'}</p>}
+              <p>{written(explain(result, check, moves, material !== undefined))}</p>
+              <p className="moves solution">{written(solutionText(position))}</p>
+              <p className="muted">{replay.done ? 'Played through.' : 'Play the solution on the board.'}</p>
             </>
           )}
+          {/* After a hint the solution is written out once it was found. */}
+          {hinted && <p className="moves solution">{written(solutionText(position))}</p>}
         </section>
       )}
     </Stage>
@@ -610,14 +631,12 @@ function explain(result: CalcResult, check: PlanCheck | undefined, moves: number
   if (material) {
     if (result === 'calculated') return 'Your first move is right and your written lines keep the winning advantage against every reply.';
     if (result === 'found') return 'Your first move is right, but at least one reply needed an answer you found only on the board.';
-    if (result === 'unknown') return 'Not answered, which counts as a miss.';
     if (!check || !check.missed) return 'Your first move is right, but the move you played on the board does not keep the winning advantage.';
     if (check.why === 'first') return check.path.length > 0 ? `${check.path.join(' ')} is not the move that wins material here.` : 'No first move was written.';
     return `The written line ${check.path.join(' ')} does not keep the winning advantage.`;
   }
   if (result === 'calculated') return 'Your first move is right and your written lines mate against every reply.';
   if (result === 'found') return 'Your first move is right, but at least one reply needed an answer you found only on the board.';
-  if (result === 'unknown') return 'Not answered, which counts as a miss.';
   if (!check || !check.missed) return 'Your first move is right, but the move you played on the board does not mate in time.';
   if (check.why === 'first') {
     return `${check.path.join(' ')} does not force mate in ${moves}${check.refutation ? `: ${check.refutation} refutes it` : ''}.`;

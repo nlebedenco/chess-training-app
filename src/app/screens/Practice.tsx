@@ -618,7 +618,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   const count = (result: string, ms: number) => {
     runner.answered();
     // A position given up is a failure like any other.
-    tally.current.add(result === 'unknown' ? (tile.kind === 'calc' ? CALC_RESULTS.unknown : 'Wrong') : (NAMES[result] ?? result), ms);
+    tally.current.add(result === 'unknown' ? 'Wrong' : (NAMES[result] ?? result), ms);
     // The count in the head is drawn here, so an answer has to draw it again.
     counted((n) => n + 1);
   };

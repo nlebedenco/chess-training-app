@@ -22,6 +22,10 @@
   --wrong: #e0483c;
   --fair: #e6d24a; /* yellow and orange, between green and red, for a result that is neither */
   --slow: #f0842c;
+  --right-text: #a6dc72; /* the same colors for words, lighter, to be read easily on the dark page */
+  --wrong-text: #ff877b;
+  --found-text: #ffbe55;
+  --slow-text: #ff9f52;
   --board-light: #f0d9b5;
   --board-dark: #b58863;
   --board-frame: #6d4c33; /* the frame around the squares, where the coordinates are */
@@ -326,8 +330,9 @@ button.plus {
   margin-top: 12px;
 }
 
-/* Under the board of Mate in 1 and Tactics: how the answer went at the left, Hint at the right. The row has
-   the height of the button whether or not it is there, so that nothing under it moves. */
+/* Right under the board of every drill: how the answer went at the left, Hint at the right. The row has the
+   height of the button whether or not it is there, so that a result stands at one height in every drill and
+   nothing under it moves. */
 .verdict-row {
   display: flex;
   align-items: center;
@@ -736,21 +741,21 @@ input[type='checkbox'] {
 }
 
 .nudge {
-  color: var(--accent);
+  color: var(--found-text);
 }
 
 .verdict-right {
-  color: var(--right);
+  color: var(--right-text);
 }
 
 .verdict-wrong {
-  color: var(--wrong);
+  color: var(--wrong-text);
 }
 
 /* The results of an ending in Practice, from best to worst. */
 .result-good,
 .facts dt.result-good {
-  color: var(--right);
+  color: var(--right-text);
 }
 
 .result-fair,
@@ -760,16 +765,16 @@ input[type='checkbox'] {
 
 .result-slow,
 .facts dt.result-slow {
-  color: var(--slow);
+  color: var(--slow-text);
 }
 
 .result-failed,
 .facts dt.result-failed {
-  color: var(--wrong);
+  color: var(--wrong-text);
 }
 
 .verdict-found {
-  color: var(--accent);
+  color: var(--found-text);
 }
 
 .solution {
