@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LATEST_FIRST, filterMisses, joinMisses, missesOf, sortMisses } from '../../core/progress/misses.ts';
 import type { Miss, MissColumn, MissOrder } from '../../core/progress/misses.ts';
 import { rowsByName } from '../../core/record/csv.ts';
-import { ATTEMPT_COLUMNS } from '../../core/record/files.ts';
+import { ATTEMPT_COLUMNS, addDays } from '../../core/record/files.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import type { Drill } from '../../core/state/state.ts';
 import type { TileGroup } from '../../core/training/practice.ts';
@@ -29,6 +29,8 @@ import type { Choice } from './Practice.tsx';
 const DRILLS: Drill[] = ['mates1', 'tactics', 'calc', 'endings'];
 const GROUPS: Record<Drill, TileGroup> = { mates1: 'Patterns', tactics: 'Patterns', calc: 'Calculation', endings: 'Endings' };
 const COLUMNS: [MissColumn, string][] = [['time', 'Date'], ['drill', 'Drill'], ['collection', 'Collection'], ['ms', 'Time']];
+/** How many days back the list begins, until another day is chosen. */
+const DAYS = 30;
 /** How many lines are drawn at first, and how many more each time the end of the list is reached. */
 const LINES = 50;
 
@@ -71,11 +73,9 @@ function MissList({ training, tablebase }: { training: Training; tablebase: Tabl
   const [reading, setReading] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [drill, setDrill] = useState<Drill | ''>('');
-  /** The two days as chosen; until one is, it is the day that leaves nothing of the record out. */
+  /** The two days as chosen; until then the list covers the last days up to today. */
   const [chosenFrom, setFrom] = useState<string>();
   const [chosenTo, setTo] = useState<string>();
-  /** The first month the store has a record for. */
-  const [firstMonth, setFirstMonth] = useState<string>();
   const [order, setOrder] = useState<MissOrder>(LATEST_FIRST);
   const [lines, setLines] = useState(LINES);
   const [running, setRunning] = useState<{ choice: Choice; key: number }>();
@@ -95,16 +95,13 @@ function MissList({ training, tablebase }: { training: Training; tablebase: Tabl
   useEffect(() => {
     void training.store.recordMonths().then((all) => {
       if (!alive.current) return;
-      setFirstMonth(all[0]);
       setMonths(all.filter((month) => month <= recordFrom.slice(0, 7)).reverse());
     });
   }, [training, recordFrom]);
 
-  // The days open on the whole record, from its first month to today: a date field cannot be emptied on a phone,
-  // so there the whole record is got back by setting the days, and these are the ones to set.
   const today = training.today();
-  const wholeFrom = firstMonth !== undefined && `${firstMonth}-01` < recordFrom ? `${firstMonth}-01` : recordFrom;
-  const from = chosenFrom ?? wholeFrom;
+  const firstFrom = addDays(today, -DAYS);
+  const from = chosenFrom ?? firstFrom;
   const to = chosenTo ?? today;
 
   const all = useMemo(() => joinMisses(recent, older), [recent, older]);
@@ -205,7 +202,7 @@ function MissList({ training, tablebase }: { training: Training; tablebase: Tabl
     const count = miss.moves !== undefined && miss.par !== undefined && miss.moves > 0 ? `${miss.moves} moves, shortest mate ${miss.par}` : '';
     return [capital(miss.note), count].filter((part) => part !== '').join(' · ');
   };
-  const narrowed = drill !== '' || from > wholeFrom || to !== today;
+  const narrowed = drill !== '' || from !== firstFrom || to !== today;
 
   return (
     <div className="page" ref={page}>
