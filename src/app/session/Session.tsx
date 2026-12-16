@@ -93,6 +93,8 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   const [sitting, setSitting] = useState<Sitting>();
   const [stage, setStage] = useState<'claiming' | 'between' | 'block'>(claim ? 'claiming' : 'between');
   const live = useRef<Sitting | undefined>(undefined);
+  /** The resets known when the session came on screen: with one more, the record it belongs to is gone. */
+  const resets = useRef(store.state.resets).current;
   const latest = useRef({ view, onLeave });
   latest.current = { view, onLeave };
   // How many positions each block has today: worked out as each block comes up.
@@ -109,6 +111,10 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     const now = live.current;
     if (!now || now.closed) return Promise.resolve();
     now.closed = true;
+    if (store.state.resets !== resets) {
+      forgetSitting();
+      return Promise.resolve();
+    }
     const activeSeconds = now.clock.usedSeconds() - now.usedBefore;
     const ended = new Date().toISOString();
     forgetSitting();
@@ -273,17 +279,21 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     };
   }, [running]);
 
-  // Midnight closes the session as it stands; a later sitting on another device takes it away from this one.
+  // A reset of the record ends the session at once, and nothing of it is written any more. Midnight closes the
+  // session as it stands; a later sitting on another device takes it away from this one.
   const held = holding(view, training.label);
   const takenBy = sitting && held.by === 'other' && held.line.started > sitting.line.started ? held.line.device : undefined;
   const midnight = training.today() !== view.day;
+  const reset = (storeState?.resets ?? resets) !== resets;
   useEffect(() => {
-    if (midnight) {
+    if (reset) {
+      closeAndLeave('pause', { message: 'The record was reset, so the session stopped here.' });
+    } else if (midnight) {
       closeAndLeave('midnight', { message: 'Midnight closed the session as it stood. The next one starts from its first block.' });
     } else if (takenBy !== undefined) {
       closeAndLeave('moved', { message: `The session was continued on ${takenBy}, so it stopped here.` });
     }
-  }, [midnight, takenBy]);
+  }, [reset, midnight, takenBy]);
 
   const daySeconds = sitting && !sitting.closed ? sitting.clock.usedSeconds() - sitting.usedBefore : 0;
   const day = useMemo(

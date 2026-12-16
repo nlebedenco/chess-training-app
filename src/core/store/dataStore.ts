@@ -73,6 +73,8 @@ export interface StoreState {
   setErrors: number;
   /** Counts the pulls, so that what was read from the device's copy can be read again after each. */
   pulls: number;
+  /** Counts the resets of the record this device made or learned of since the app started: what was going on before one is over. */
+  resets: number;
   /** Something the user should know about the last push, such as a setting changed on two devices. */
   notice?: string;
 }
@@ -133,7 +135,7 @@ const PUSH_ATTEMPTS = 5;
 
 export class DataStore {
   readonly mirror: Mirror;
-  state: StoreState = { busy: false, waiting: 0, format: 'unknown', configFindings: [], sets: { known: 0, read: 0 }, setErrors: 0, pulls: 0 };
+  state: StoreState = { busy: false, waiting: 0, format: 'unknown', configFindings: [], sets: { known: 0, read: 0 }, setErrors: 0, pulls: 0, resets: 0 };
 
   private readonly device: Device;
   private readonly provider: Provider;
@@ -220,12 +222,16 @@ export class DataStore {
 
   /** Forgets this device's copy of the record and what of it was waiting to be sent: it is from before the reset. */
   private async dropRecord(mark: string): Promise<void> {
+    // First of all, so that nothing more is written of what was going on.
+    this.change({ resets: this.state.resets + 1 });
     for (const folder of RECORD_FOLDERS) await this.mirror.forgetFolder(folder);
     for (const [key, item] of await this.device.entries<Waiting>('outbox')) {
       if (RECORD_FOLDERS.some((folder) => item.path.startsWith(`${folder}/`))) await this.device.delete('outbox', key);
     }
     await this.device.put('meta', 'reset', mark);
     this.change({ waiting: (await this.device.keys('outbox')).length });
+    // A config loaded anew has the training read again, now without the record.
+    await this.loadConfig();
   }
 
   /** Pushes what is waiting, without pulling first. */
@@ -396,13 +402,15 @@ export class DataStore {
       },
       file: (path) => waitingPaths.has(path) || path.startsWith('config/') || path.startsWith('state/') || path === RATINGS_PATH || path === REMOVED_PATH || path === RESET_PATH || recordWanted(path),
     };
-    const firstPull = (await this.mirror.head()) === undefined;
+    const firstPull = (await this.mirror.listing('')) === undefined;
     await this.mirror.pull(recordAndConfig);
     const mark = await this.mirror.read(RESET_PATH);
     if (firstPull) await this.device.put('meta', 'reset', mark);
     else if (mark !== undefined && mark !== (await this.device.get<string>('meta', 'reset'))) {
       // The record was reset since this device last looked: its copy goes, and what was written after that is fetched.
       await this.dropRecord(mark);
+      // Until the files are here again nothing is pushed: a push needs to know what the store has.
+      await this.device.delete('meta', 'head');
       await this.mirror.pull(recordAndConfig);
     }
     await this.loadConfig();

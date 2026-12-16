@@ -108,6 +108,8 @@ export class Training {
   /** Whether anything was recorded that the checkpoint does not cover. */
   private uncovered = false;
   private askedFrom: string | undefined;
+  /** How many resets of the record the store knew of when the record was read: after another one, nothing from before it is written. */
+  private readAfter = 0;
   private standingAt: { revision: number; today: string; state: TrainingState } | undefined;
 
   constructor(options: TrainingOptions) {
@@ -159,7 +161,13 @@ export class Training {
     return this.inTurn(() => this.read());
   }
 
+  /** Whether something asked for when the store knew of `resets` resets belongs to a record that is gone. */
+  private gone(resets: number): boolean {
+    return !this.unrecorded && resets !== this.store.state.resets;
+  }
+
   private async read(): Promise<void> {
+    this.readAfter = this.store.state.resets;
     // The positions deleted from the sets are on no schedule: the file that names them is read first.
     const removedFile = await this.store.read(REMOVED_PATH);
     if (removedFile !== this.removedFrom) {
@@ -284,15 +292,17 @@ export class Training {
 
   /** Records an attempt on a position: on the device at once, in the store with the push that follows. */
   attempt(fields: AttemptFields, message: string): Promise<AttemptLine> {
-    return this.inTurn(() => this.writeAttempt(fields, message));
+    const { readAfter } = this;
+    return this.inTurn(() => this.writeAttempt(fields, message, readAfter));
   }
 
-  private async writeAttempt(fields: AttemptFields, message: string): Promise<AttemptLine> {
+  private async writeAttempt(fields: AttemptFields, message: string, readAfter: number): Promise<AttemptLine> {
     const rules = this.currentRules();
     if (!rules) throw new Error('the config is not loaded');
     const time = fields.time ?? this.now().toISOString();
     const day = this.today();
     const line: AttemptLine = { ...fields, time, day, device: this.label };
+    if (this.gone(readAfter)) return line;
     if (!this.unrecorded) await this.store.addLine(attemptsPath(day), formatLine(ATTEMPT_COLUMNS, line), `${day} ${message}`);
     this.attempts.push(line);
     // A position that was moved to another file leaves its old schedule file.
@@ -308,7 +318,8 @@ export class Training {
 
   /** Records the answers of a Vision run or one knight route. */
   visionAnswers(answers: readonly VisionFields[], message: string): Promise<void> {
-    return this.inTurn(() => this.writeVision(answers, message));
+    const { readAfter } = this;
+    return this.inTurn(async () => (this.gone(readAfter) ? undefined : this.writeVision(answers, message)));
   }
 
   private async writeVision(answers: readonly VisionFields[], message: string): Promise<void> {
@@ -331,7 +342,8 @@ export class Training {
    * A function is called when every answer given before it is in the record, so that it can count them.
    */
   sessionLine(line: SessionLine | (() => SessionLine), message: string): Promise<void> {
-    return this.inTurn(() => this.writeSession(typeof line === 'function' ? line() : line, message));
+    const { readAfter } = this;
+    return this.inTurn(async () => (this.gone(readAfter) ? undefined : this.writeSession(typeof line === 'function' ? line() : line, message)));
   }
 
   /** What a block did since a sitting started: its positions, routes or runs. */
@@ -390,6 +402,7 @@ export class Training {
   /** Writes the checkpoint if anything was recorded since the last one. */
   checkpoint(message: string): Promise<void> {
     return this.inTurn(async () => {
+      if (this.gone(this.readAfter)) return;
       if (this.unrecorded || !this.uncovered || !this.currentRules()) return;
       const history = this.history();
       const bySet = itemsBySet(this.state);

@@ -408,6 +408,32 @@ describe('the data store', () => {
     expect(provider.files.get('config/blocks.yaml')).toBe(limits);
   });
 
+  it('keeps what others wrote after a reset when the connection fails just as a device learns of it', async () => {
+    const provider = new MemoryProvider(sampleFiles());
+    const pc = open(provider);
+    const phone = open(provider, 'iPhone');
+    for (const device of [pc, phone]) {
+      await device.open();
+      await device.sync();
+    }
+    await pc.resetRecord('Record reset');
+    await pc.addLine(attemptsPath(DAY), attempt('2026-12-07T18:00:00.000Z', 'c', 'PC'), 'after');
+    await pc.push();
+
+    // The connection goes as soon as the phone has dropped its copy, before the new files are here.
+    const stop = phone.subscribe(() => {
+      if (phone.state.resets === 1) provider.offline = true;
+    });
+    await phone.sync();
+    stop();
+    expect(phone.state).toMatchObject({ problem: 'offline', resets: 1 });
+    await phone.addLine(attemptsPath(DAY), attempt('2026-12-07T18:05:00.000Z', 'd', 'iPhone'), 'new');
+    provider.offline = false;
+    await phone.push();
+    expect(phone.state).toMatchObject({ problem: undefined, waiting: 0, resets: 1 });
+    expect(provider.files.get(attemptsPath(DAY))!.trim().split('\n')).toHaveLength(3);
+  });
+
   it('lists a file it created itself all the while: waiting, pushed, and after the next pull', async () => {
     const path = 'state/schedule/mates-in-1/1-sample.csv';
     for (const how of ['push', 'sync'] as const) {

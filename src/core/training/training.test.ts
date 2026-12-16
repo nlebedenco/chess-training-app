@@ -316,6 +316,40 @@ describe('training against a data store', () => {
     await expect(training.reset()).rejects.toThrow('the store cannot be reached');
   });
 
+  it('writes nothing more of a session that was open on another device when the record was reset', async () => {
+    const { provider, training } = await open();
+    const phone = await open(provider, DAY, new MemoryDevice(), 'iPhone');
+    const sitting = (day: string, session: string): SessionLine => ({
+      day, session, type: 'standard', length: '120', block: 'mates1', planned_s: '900', planned_items: '', active_s: '60', started: `${day}T10:00:00.000Z`, ended: '', items: '0', ended_by: '', device: 'iPhone', app: '0.6.0',
+    });
+    const [first, second, third] = await matesQueue(phone.training, { max: 30 });
+    await phone.training.sessionLine(sitting(DAY, '12'), 'started');
+    await phone.training.attempt(right(first!, 'mates1'), 'Mate in 1: no. 1 right');
+    await phone.store.push();
+    await training.reset();
+
+    // The phone learns of the reset with its next answer. What its session still has to say goes nowhere.
+    await phone.training.attempt(right(second!, 'mates1'), 'Mate in 1: no. 2 right');
+    await phone.store.push();
+    expect(phone.store.state.resets).toBe(1);
+    const before = provider.commits.length;
+    await phone.training.attempt(right(third!, 'mates1'), 'Mate in 1: no. 3 right');
+    const load = phone.training.load();
+    // Asked for before the record was read again, done after it.
+    const late = phone.training.sessionLine({ ...sitting(DAY, '12'), ended: `${DAY}T10:05:00.000Z`, ended_by: 'pause' }, 'paused');
+    await Promise.all([load, late, phone.training.checkpoint('Session ended')]);
+    await phone.store.push();
+    expect(provider.commits).toHaveLength(before);
+    expect([...provider.files.keys()].filter((path) => /^(log|state)\//.test(path))).toEqual(['log/reset.csv']);
+    expect(phone.training.state.items.size).toBe(0);
+
+    // The next session is the first one, and is recorded.
+    expect(phone.training.sessionOn(DAY).number).toBe(1);
+    await phone.training.attempt(right(first!, 'mates1'), 'Mate in 1: no. 1 right');
+    await phone.store.push();
+    expect(provider.files.get(attemptsPath(DAY))!.trim().split('\n')).toHaveLength(2);
+  });
+
   it('shows a review in a form the position allows, with its solution transformed', async () => {
     const { provider, training } = await open();
     const [first] = await matesQueue(training, { max: 30 });
