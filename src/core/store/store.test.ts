@@ -124,13 +124,15 @@ describe('the data store', () => {
 
   it('reports a record with an error and does not use it', async () => {
     const files = sampleFiles();
-    files['sets/mates-in-1/1-sample.pgn'] = files['sets/mates-in-1/1-sample.pgn']!.replace('#', '');
+    files['sets/mates-in-1/1-sample.pgn'] = files['sets/mates-in-1/1-sample.pgn']!.replace(/\[FEN "[^"]*"\]/, '[FEN "not a position"]');
     files['sets/notes.txt'] = 'not a set';
     const store = open(new MemoryProvider(files));
     await store.sync();
     const findings = await store.findings();
     expect(findings.map((finding) => finding.path)).toContain('sets/notes.txt');
-    expect((await store.sets()).reduce((sum, set) => sum + set.usable, 0)).toBeLessThanOrEqual(35);
+    expect(findings.map((finding) => finding.path)).toContain('sets/mates-in-1/1-sample.pgn');
+    const set = (await store.sets()).find((one) => one.path === 'mates-in-1/1-sample.pgn')!;
+    expect(set.usable).toBe(set.entries.length - 1);
   });
 
   it('reads a set file again only when it changed', async () => {
@@ -157,6 +159,47 @@ describe('the data store', () => {
     await provider.write({ 'sets/openings/1-sample.pgn': changed });
     await store.sync();
     expect(read).toEqual(['openings/1-sample.pgn']);
+  });
+
+  it('reads a set file again when an earlier version of the app read it', async () => {
+    const provider = new MemoryProvider(sampleFiles());
+    const device = new MemoryDevice();
+    const path = 'mates-in-1/1-sample.pgn';
+    const before = new DataStore({ device, provider, label: 'PC', now: () => NOW });
+    await before.sync();
+    // As an app left it that did not know the layout: the key has no reading, the file is reported and nothing is usable.
+    const held = (await device.get<{ rules: string }>('sets', path))!;
+    const finding = { level: 'error', path: `sets/${path}`, message: 'left by an earlier version' };
+    await device.put('sets', path, { ...held, rules: held.rules.slice(held.rules.indexOf('|') + 1), findings: [finding], usable: 0 });
+
+    const after = new DataStore({ device, provider, label: 'PC', now: () => NOW });
+    expect((await after.findings()).map((found) => found.message)).toContain(finding.message);
+    await after.sync();
+    expect((await after.findings()).map((found) => found.message)).not.toContain(finding.message);
+    expect((await after.sets()).find((set) => set.path === path)!.usable).toBeGreaterThan(0);
+  });
+
+  it('reads the set files with an error again when asked to', async () => {
+    const files = sampleFiles();
+    files['sets/mates-in-1/1-sample.pgn'] = files['sets/mates-in-1/1-sample.pgn']!.replace(/\[FEN "[^"]*"\]/, '[FEN "not a position"]');
+    const read: string[] = [];
+    const store = new DataStore({
+      device: new MemoryDevice(),
+      provider: new MemoryProvider(files),
+      label: 'PC',
+      now: () => NOW,
+      readSet: async (path, text, rules) => {
+        read.push(path);
+        const { readSetFile } = await import('../sets/readSet.ts');
+        return readSetFile(path, text, { themes: new Set(rules.themes), ratingRangeWidth: rules.ratingRangeWidth }, { quick: true });
+      },
+    });
+    await store.sync();
+    read.length = 0;
+    await store.sync();
+    expect(read).toEqual([]);
+    await store.sync('all', { errorsAgain: true });
+    expect(read).toEqual(['mates-in-1/1-sample.pgn']);
   });
 
   it('pushes what is waiting in one commit, under the app’s own name', async () => {

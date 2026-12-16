@@ -254,7 +254,7 @@ What a file needs for that:
 - **Read once.** When a set file is new or changed, the app downloads it and reads it through once, in the background. Each record goes into the device's database, which lives on the device's disk, keyed by Id and also findable by set file, place in the sequence, rating and theme. The PGN text is then dropped.
 - **Lookup.** Finding a position is a keyed lookup in that database, not a walk through a file. It takes about the same time with 500 positions as with 500,000.
 - **Memory.** Only the positions of the block in progress are in memory, a few dozen at most. More positions in the store mean more disk used on the device, about 35 to 70 MB per 100,000 positions, not more memory.
-- **Changes.** GitHub's file listing says which files changed, so only those are read again, and only after you changed them: a fraction of a second for most files, a few seconds for the largest.
+- **Changes.** GitHub's file listing says which files changed, so only those are read again, and only after you changed them: a fraction of a second for most files, a few seconds for the largest. All of them are read again once when the config's rules for sets change, or when a new version of the app reads set files differently (`SET_READING` in `src/core/store/dataStore.ts`): what an earlier version found wrong does not stay on a device.
 
 **Files arranged by use.** A file is the unit that has an order of its own, so there is one file per thing that is worked through from start to end, and the names of folders and files tell the app which file it needs without opening any. No index file exists: GitHub's listing of names, which the app fetches anyway, is the index.
 
@@ -739,7 +739,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 Practice draws nothing from the misses by itself: a missed position is practiced again when you pick it here.
 
-**Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and the findings of `training check`. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask.
+**Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and the findings of `training check`. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask. **Update now** fetches every set file that changed, and reads the files with an error again.
 
 **Practice** is a selection screen with one tile per drill, under four headings. Vision: Find square, Name square, Square colors, each later Vision drill already opened, and Knight routes (a block of its own in the routine; here it stands with the other board-vision drills). Patterns: Mate in 1 and Tactics. Calculation: each level already opened. Endings: every elementary mate of the routine's order, open from the first day whatever the routine has reached. A heading with nothing opened yet shows one grayed-out tile, so that every drill of the routine can be seen from the first day.
 

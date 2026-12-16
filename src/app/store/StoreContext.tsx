@@ -32,7 +32,7 @@ export interface StoreApi {
    * of changes that would be lost is returned, unless `evenIfLost` is set.
    */
   disconnect(evenIfLost?: boolean): Promise<number>;
-  /** Pulls and pushes now. With `allSets`, every set file is fetched whatever the device's setting. */
+  /** Pulls and pushes now. With `allSets`, every set file is fetched whatever the device's setting, and one with an error is read again. */
   sync(allSets?: boolean): Promise<void>;
   changeSettings(settings: DeviceSettings): void;
 }
@@ -84,7 +84,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const sync = useCallback(async (allSets = false) => {
     const store = current.current?.store;
-    if (store) await store.sync(allSets || settingsNow.current.backgroundSets ? 'all' : 'none');
+    if (store) await store.sync(allSets || settingsNow.current.backgroundSets ? 'all' : 'none', { errorsAgain: allSets });
   }, []);
 
   // At the start: the device's own copy first, so that the app works offline, then the store.

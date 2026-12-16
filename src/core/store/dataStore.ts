@@ -96,9 +96,25 @@ export interface DataStoreOptions {
 /** Which set files a sync downloads. */
 export type SetScope = 'all' | 'none' | ((path: string) => boolean);
 
+/** What a sync fetches beyond what changed: the whole record, the set files with an error. */
+interface PullExtent {
+  wholeRecord?: boolean;
+  errorsAgain?: boolean;
+}
+
 const pad = (value: number, width: number): string => String(value).padStart(width, '0');
 const positionKey = (file: string, number: number): string => `${file}#${pad(number, 6)}`;
-const rulesKey = (rules: SetRulesText): string => `${rules.ratingRangeWidth}|${[...rules.themes].sort().join(' ')}`;
+/**
+ * Which reading of the set files this app does. Raise it whenever the same file would be read with another result
+ * (another layout of sets/, another check, another field of a position): what a device holds from an earlier reading is
+ * then read again. 2: folders in lower case with dashes, files that begin with a number.
+ */
+export const SET_READING = 2;
+/** What a set file was read by: with another key it is read again, even when the file is the same. */
+const rulesKey = (rules: SetRulesText): string => `${SET_READING}|${rules.ratingRangeWidth}|${[...rules.themes].sort().join(' ')}`;
+
+/** Whether reading a set file found an error in it. */
+const hasError = (set: StoredSet): boolean => [set.findings, ...set.entries.map((entry) => entry.findings)].some((findings) => findings.some((finding) => finding.level === 'error'));
 
 const defaultReader: SetReader = async (path, text, rules) =>
   readSetFile(path, text, { themes: new Set(rules.themes), ratingRangeWidth: rules.ratingRangeWidth }, { quick: true });
@@ -148,11 +164,12 @@ export class DataStore {
   /**
    * Pulls what changed in the store, reads new or changed set files, and pushes
    * what is waiting. Problems reaching the store end up in `state.problem`;
-   * what is waiting stays on the device and goes with the next push.
+   * what is waiting stays on the device and goes with the next push. With
+   * `errorsAgain`, a set file with an error is read again though it is the same.
    */
-  sync(sets: SetScope = 'all', options: { wholeRecord?: boolean } = {}): Promise<void> {
+  sync(sets: SetScope = 'all', options: PullExtent = {}): Promise<void> {
     return this.run(async () => {
-      await this.pull(sets, options.wholeRecord);
+      await this.pull(sets, options);
       if (this.state.format === 'ok') await this.pushWaiting();
       if (this.state.waiting === 0) {
         const synced = this.now().toISOString();
@@ -302,7 +319,7 @@ export class DataStore {
     return next;
   }
 
-  private async pull(sets: SetScope, wholeRecord = false): Promise<void> {
+  private async pull(sets: SetScope, { wholeRecord = false, errorsAgain = false }: PullExtent = {}): Promise<void> {
     const today = dayOf(this.now());
     // The record of the last weeks, and in any case everything since the checkpoint the device holds.
     const covered = statusDay(await this.mirror.read(STATUS_PATH));
@@ -334,7 +351,7 @@ export class DataStore {
     if (rules && sets !== 'none') {
       const key = rulesKey(rules);
       for (const set of await this.sets()) {
-        if (set.rules !== key) await this.mirror.forget(`sets/${set.path}`);
+        if (set.rules !== key || (errorsAgain && hasError(set))) await this.mirror.forget(`sets/${set.path}`);
       }
       const wanted = sets === 'all' ? () => true : sets;
       await this.mirror.pull({
