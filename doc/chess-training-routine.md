@@ -80,7 +80,7 @@ Each block is a run of short tests; the steps below are the same whether a perso
 4. **Name square, Black's side (2 min).** The same, with Black at the bottom.
 5. **Square colors (2 min).** A square is named; say light or dark without looking at a board.
 
-Squares come at random, but more often the ones you miss or answer slowly, and never the same square twice in a row. Aim for answers under 1.5 seconds (2 seconds for colors).
+Squares come at random, but more often the ones you miss or answer slowly, and never the same square twice in a row. Aim for answers under 1.5 seconds (2 seconds for colors). Where a name is keyed in with two taps and not said, as in the app, Name square is given 2.5 seconds.
 
 ### 2. Knight routes (5 min or 30 routes)
 
@@ -255,7 +255,7 @@ Vision grows level by level; each level is passed on 3 separate days before the 
 6. **Flash:** a position shown for 5 s, then 3 questions, from 4 pieces up to full boards. 85%. *"Where was the black knight? Which piece was undefended?"*
 7. **Blindfold mates** in 1 and 2 from piece lists. 80%. *"White Kg1 Qd1 Rf1, Black Kh8 and pawns g7, h7: mate in 1?"*
 
-Passed levels get a short check on consolidation days and return to the daily Vision block if they miss what the check asks. For the square drills each check asks for a tighter time than the last one met: 1.5 s, then 1.3, 1.15 and 1.0 s (colors 2.0, 1.7, 1.5 and 1.3 s).
+Passed levels get a short check on consolidation days and return to the daily Vision block if they miss what the check asks. For the square drills each check asks for a tighter time than the last one met: 1.5 s, then 1.3, 1.15 and 1.0 s (colors 2.0, 1.7, 1.5 and 1.3 s; Name square keyed in with two taps 2.5, 2.2, 1.9 and 1.7 s).
 
 ### Calculation
 
@@ -269,7 +269,7 @@ Levels change what a block asks, never its steps, its limits or its place in the
 
 - It trains only the lowest level not yet passed, starting with Find square, Name square and Square colors.
 - **Runs.** The block is a series of runs, each one drill from one side. Each drill of the level is taken once a day from each of its sides, for its own minutes: 2 for the square and line drills, 10 for reach, 15 for hidden knight routes. The slow levels (sequence, flash, blindfold mates), where each item takes 20–60 seconds, need longer runs.
-- **Each drill and side climbs on its own.** Each has its own gate (for squares: 96% right, average under 1.5 s, colors 2 s, on 3 separate days), so a strong side does not wait for a weak one. The time of a square drill is the average over the run's answers, with an answer counted as 5 s at most so that one pause does not decide it; an average shows a slow part of the board that a median would hide. A run in the block draws items evenly and counts toward its gate; runs made in practice favor weak items.
+- **Each drill and side climbs on its own.** Each has its own gate (for squares: 96% right, average under 1.5 s, colors 2 s, Name square keyed in 2.5 s, on 3 separate days), so a strong side does not wait for a weak one. The time of a square drill is the average over the run's answers, with an answer counted as 5 s at most so that one pause does not decide it; an average shows a slow part of the board that a median would hide. A run in the block draws items evenly and counts toward its gate; runs made in practice favor weak items.
 - **A side that has passed leaves the block.** The block is then shorter by its run, until the next level opens.
 - **A level opens when the one before it has fully passed.** Its drills come with their own minutes.
 - **Passed drills are checked on consolidation days.** The Vision block checks them in rotation, one run each, oldest check first, before the runs of the current level: as many checks as fit half the time of those runs, and one at least. A drill that misses its gate there takes one run a day until it passes on 2 days, beside the runs of the current level. Checks and returning drills make the block longer by their runs.

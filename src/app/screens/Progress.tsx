@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, planOptions, runKey, targetSeconds, visionLevel, visionLevelCount } from '../../core/drills/vision.ts';
+import { LEVEL_NAMES, RUN_NAMES, VISION_LEVELS, planOptions, runKey, runTitle, targetSeconds, visionLevel, visionLevelCount } from '../../core/drills/vision.ts';
 import type { VisionRun } from '../../core/drills/vision.ts';
 import { LOAD_DRILLS, RATINGS_PATH, calcSplit, drillFigures, masteredByCollection, readRatings, recallTrend, reviewLoad, squareStats, trainingTime, weakness } from '../../core/progress/progress.ts';
 import type { CalcSplit, GameRating, SquareStat } from '../../core/progress/progress.ts';
@@ -254,7 +254,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
           <>
             <div className="heats">
               {squareRuns.map((run) => (
-                <Heat key={runKey(run)} run={run} stats={squareStats(training.vision, run.drill, run.side)} targetMs={targetSeconds(run.drill, routine, askedStep(state, runKey(run), routine)) * 1000} />
+                <Heat key={runKey(run)} run={run} stats={squareStats(training.vision, run.drill, run.side, routine.vision.squares.answer_cap_seconds * 1000)} targetMs={targetSeconds(run.drill, routine, askedStep(state, runKey(run), routine)) * 1000} />
               ))}
             </div>
             <p className="muted small">Each board is seen from the side of its drill. A square is the redder the more often it was missed or the further its median time is over the time its drill is asked for now; a square never asked is left empty.</p>
@@ -508,16 +508,20 @@ function Split({ split }: { split: CalcSplit }) {
 function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; targetMs: number }) {
   const asked = stats.reduce((sum, stat) => sum + stat.asked, 0);
   const wrong = stats.reduce((sum, stat) => sum + stat.wrong, 0);
-  const name = RUN_NAMES[runKey(run)]!;
+  // The drill is named as its screen names it: "Find square: White".
+  const name = runTitle(run);
   if (asked === 0) {
     return (
       <figure className="heat">
         <figcaption>
-          {name} <span className="muted">· no answers yet</span>
+          {name}
+          <span className="muted">no answers yet</span>
         </figcaption>
       </figure>
     );
   }
+  /** The average answer time, as the drill's gate takes it: an answer counts as the cap at most. */
+  const average = stats.reduce((sum, stat) => sum + stat.total, 0) / asked;
   // From Black's side h1 is at the top left.
   const order = Array.from({ length: 64 }, (_, index) => {
     const row = index >> 3;
@@ -529,12 +533,13 @@ function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; t
   const missed = [...seen].sort((a, b) => b.wrong / b.asked - a.wrong / a.asked).slice(0, 3).filter((stat) => stat.wrong > 0);
   return (
     <figure className="heat">
+      {/* One figure to a line. */}
       <figcaption>
         {name}
-        <span className="muted digits">
-          {' '}
-          · {asked} answers · {percent((asked - wrong) / asked)} right · asked for {targetMs / 1000} s
-        </span>
+        <span className="muted digits">{plural(asked, 'answer')}</span>
+        <span className="muted digits">{percent((asked - wrong) / asked)} right</span>
+        <span className="muted digits">average answer time: {secs(average)}</span>
+        <span className="muted digits">target answer time: {targetMs / 1000} s</span>
       </figcaption>
       <div className="heat-board" role="img" aria-label={`${name}: slow and missed squares`}>
         {order.map((square) => {

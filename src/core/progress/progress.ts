@@ -132,10 +132,15 @@ export interface SquareStat {
   wrong: number;
   /** The median answer time in milliseconds; 0 when the square was never asked. */
   ms: number;
+  /** The answer times added up, in milliseconds, each counted as the cap at most: what the drill's average is taken from. */
+  total: number;
 }
 
-/** What the record of the last weeks says about each square in one square drill, by square index (a1 is 0, h8 is 63). */
-export function squareStats(lines: readonly VisionLine[], drill: string, side: string): SquareStat[] {
+/**
+ * What the record of the last weeks says about each square in one square drill, by square index (a1 is 0, h8 is 63).
+ * `capMs` is the most an answer counts as in the average, as in the drill's gate.
+ */
+export function squareStats(lines: readonly VisionLine[], drill: string, side: string, capMs = Infinity): SquareStat[] {
   const times: number[][] = Array.from({ length: 64 }, () => []);
   const wrong = new Array<number>(64).fill(0);
   for (const line of lines) {
@@ -145,7 +150,7 @@ export function squareStats(lines: readonly VisionLine[], drill: string, side: s
     times[square]!.push(Number(line.ms));
     if (line.ok !== '1') wrong[square]! += 1;
   }
-  return times.map((list, square) => ({ asked: list.length, wrong: wrong[square]!, ms: median(list) }));
+  return times.map((list, square) => ({ asked: list.length, wrong: wrong[square]!, ms: median(list), total: list.reduce((sum, ms) => sum + Math.min(ms, capMs), 0) }));
 }
 
 const squareIndex = (name: string): number | undefined => (/^[a-h][1-8]$/.test(name) ? (name.charCodeAt(1) - 49) * 8 + (name.charCodeAt(0) - 97) : undefined);

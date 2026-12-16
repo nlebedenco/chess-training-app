@@ -191,21 +191,24 @@ describe('the Vision figures', () => {
   it('gives each square of one drill and side its answers, misses and median time', () => {
     const stats = squareStats(lines, 'find', 'white');
     expect(stats).toHaveLength(64);
-    expect(stats[0]).toEqual({ asked: 3, wrong: 1, ms: 1000 });
-    expect(stats[63]).toEqual({ asked: 1, wrong: 0, ms: 3000 });
-    expect(stats[28]).toEqual({ asked: 0, wrong: 0, ms: 0 });
+    expect(stats[0]).toEqual({ asked: 3, wrong: 1, ms: 1000, total: 3000 });
+    expect(stats[63]).toEqual({ asked: 1, wrong: 0, ms: 3000, total: 3000 });
+    expect(stats[28]).toEqual({ asked: 0, wrong: 0, ms: 0, total: 0 });
+    // For the average an answer counts as the cap at most, as in the drill's gate.
+    expect(squareStats(lines, 'find', 'white', 2000)[63]!.total).toBe(2000);
+    expect(squareStats(lines, 'find', 'white', 2000)[0]!.total).toBe(3000);
     expect(squareStats(lines, 'find', 'black')[63]!.asked).toBe(1);
     // An item that is not a square belongs to no square.
     expect(squareStats(lines, 'diagonals', 'white').every((stat) => stat.asked === 0)).toBe(true);
   });
 
   it('calls a square weak by its misses or by its time over the target', () => {
-    expect(weakness({ asked: 0, wrong: 0, ms: 0 }, 1000)).toBeUndefined();
-    expect(weakness({ asked: 10, wrong: 0, ms: 900 }, 1000)).toBe(0);
-    expect(weakness({ asked: 10, wrong: 0, ms: 1500 }, 1000)).toBe(0.5);
-    expect(weakness({ asked: 10, wrong: 0, ms: 5000 }, 1000)).toBe(1);
-    expect(weakness({ asked: 10, wrong: 2, ms: 900 }, 1000)).toBe(0.4);
-    expect(weakness({ asked: 10, wrong: 8, ms: 900 }, 1000)).toBe(1);
+    expect(weakness({ asked: 0, wrong: 0, ms: 0, total: 0 }, 1000)).toBeUndefined();
+    expect(weakness({ asked: 10, wrong: 0, ms: 900, total: 0 }, 1000)).toBe(0);
+    expect(weakness({ asked: 10, wrong: 0, ms: 1500, total: 0 }, 1000)).toBe(0.5);
+    expect(weakness({ asked: 10, wrong: 0, ms: 5000, total: 0 }, 1000)).toBe(1);
+    expect(weakness({ asked: 10, wrong: 2, ms: 900, total: 0 }, 1000)).toBe(0.4);
+    expect(weakness({ asked: 10, wrong: 8, ms: 900, total: 0 }, 1000)).toBe(1);
   });
 
   it('sums a drill up', () => {

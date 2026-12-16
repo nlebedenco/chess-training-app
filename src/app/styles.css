@@ -340,7 +340,10 @@ button.plus {
   margin: 0;
 }
 
-.verdict-row button {
+/* The button at the end of the row stands at its right. */
+.verdict-row .to-end,
+.verdict-row button:only-child,
+.verdict-row p + button {
   margin-left: auto;
 }
 
@@ -1437,6 +1440,11 @@ button.tiny {
 .heat figcaption {
   margin-bottom: 6px;
   font-size: 0.9rem;
+}
+
+/* The drill's figures, each on a line of its own under its name. */
+.heat figcaption span {
+  display: block;
 }
 
 .heat-board {

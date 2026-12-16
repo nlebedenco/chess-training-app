@@ -3,6 +3,11 @@
 // against par. Once the position has its result there is nothing more to do
 // with it here: no solution is shown and no move can be stepped through. An
 // ending is looked into in Practice.
+//
+// Hint is the way on for an ending that is not found. It makes the try a
+// failed one, and marks the piece of the move that mates soonest; asked for
+// again in the same position, the square it goes to as well. The ending can
+// then be played on with hints, and Next leaves it at any time.
 
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
@@ -12,12 +17,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { positionFromFen } from '../../core/chess/position.ts';
 import type { Routine } from '../../core/config/schema.ts';
-import { bestDefense, parOf, verdictOf } from '../../core/drills/ending.ts';
+import { bestAttack, bestDefense, parOf, verdictOf } from '../../core/drills/ending.ts';
 import { ENDING_GRADES, endingLimits, gradeEnding } from '../../core/drills/grading.ts';
 import type { EndingResult } from '../../core/drills/grading.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
+import type { Key } from '../Board.tsx';
 import { ENDING_NAMES, tryText } from './endingText.ts';
 import { AskedLine, PlayBoard, Stage, sideName, useKeys, useLasting } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
@@ -57,6 +63,12 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
   const [problem, setProblem] = useState<string>();
   const [moves, setMoves] = useState(0);
   const [outcome, setOutcome] = useState<EndingAnswer>();
+  /** A hint was asked for: the try has failed, and the ending is played on with hints. */
+  const [hinted, setHinted] = useState(false);
+  /** The hint for a position: the squares of its best move, and whether the square the piece goes to is shown too. */
+  const [hint, setHint] = useState<{ fen: string; from: Key; to: Key; whole: boolean }>();
+  /** Played on after a hint, the ending has come to its end: nothing more can be moved. */
+  const [ended, setEnded] = useState(false);
   const thinking = useRef({ since: performance.now(), ms: 0 });
   const retry = useRef<() => void>(undefined);
   const alive = useRef(true);
@@ -108,13 +120,15 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
   const slow = useLasting(busy);
 
   const finish = (result: EndingResult, count: number, note: string) => {
+    // Played on after a hint, the try has its result already: the ending only comes to its end.
+    if (outcome) return setEnded(true);
     const answer: EndingAnswer = { result, grade: ENDING_GRADES[result], moves: count, par: par ?? 0, ms: Math.round(thinking.current.ms), note };
     setOutcome(answer);
     onAnswer(answer);
   };
 
   const play = (move: NormalMove) => {
-    if (par === undefined || outcome || busy) return;
+    if (par === undefined || (outcome && !hinted) || ended || busy) return;
     thinking.current.ms += performance.now() - thinking.current.since;
     const count = moves + 1;
     const after = pos.clone();
@@ -123,7 +137,8 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
     setMoves(count);
     if (after.isCheckmate()) return finish(gradeEnding({ solved: true, moves: count, par, ms: thinking.current.ms }, rules), count, '');
     if (after.isEnd()) return finish('failed', count, after.isStalemate() ? 'stalemate' : 'draw');
-    if (count >= endingLimits(par, rules).slower) return finish('failed', count, 'too many moves');
+    // The number of moves counts for the try only, not for what is played after a hint.
+    if (!outcome && count >= endingLimits(par, rules).slower) return finish('failed', count, 'too many moves');
     ask(
       () => tablebase.probe(makeFen(after.toSetup())),
       (answer) => {
@@ -141,7 +156,28 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
     );
   };
 
-  const giveUp = () => finish('unknown', moves, '');
+  /**
+   * Marks the piece of the move that mates soonest in the position on the board. Asked for again in the same
+   * position, it marks the square the piece goes to as well. The first hint makes the try a failed one.
+   */
+  const giveHint = () => {
+    if (par === undefined || busy || ended || pos.isEnd()) return;
+    const fen = makeFen(pos.toSetup());
+    if (hint?.fen === fen) return setHint({ ...hint, whole: true });
+    if (!outcome) {
+      finish('unknown', moves, 'hint');
+      setHinted(true);
+    }
+    ask(
+      () => tablebase.probe(fen),
+      (answer) => {
+        const best = bestAttack(answer);
+        if (best) setHint({ fen, from: best.uci.slice(0, 2) as Key, to: best.uci.slice(2, 4) as Key, whole: false });
+      },
+    );
+  };
+  const shown = hint && !ended && hint.fen === makeFen(pos.toSetup()) ? hint : undefined;
+  const marks = shown && new Map<Key, string>(shown.whole ? [[shown.from, 'asked'], [shown.to, 'asked']] : [[shown.from, 'asked']]);
 
   useKeys((key) => {
     if (outcome && (key === 'Enter' || key === ' ') && !busy) onNext();
@@ -149,7 +185,7 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
 
   return (
     <Stage
-      board={<PlayBoard pos={pos} orientation={winner} canMove={!outcome && !busy && par !== undefined && !problem} onPlay={play} />}
+      board={<PlayBoard pos={pos} orientation={winner} canMove={(!outcome || (hinted && !ended)) && !busy && par !== undefined && !problem} marks={marks} onPlay={play} />}
       head={head?.(
         // Next stands at the right end of the line above, once the ending has its result.
         outcome && (
@@ -164,34 +200,34 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
       prompt={<AskedLine text="" />}
     >
       <section className="panel">
-        {!outcome && (
-          <>
-            {slow && <p className="muted">{par === undefined ? 'Asking the tablebase for the shortest mate…' : 'The tablebase is choosing the defense…'}</p>}
-            {problem && (
-              <div className="problem" role="alert">
-                <p>{problem}</p>
-                <div className="actions">
-                  <button type="button" onClick={() => retry.current?.()}>
-                    Try again
-                  </button>
-                </div>
-              </div>
-            )}
+        {/* Under the board: Skip, and then how it went, at the left; Hint at the right. */}
+        <div className="verdict-row">
+          {!outcome && (
+            <button type="button" className="quiet" onClick={onSkip}>
+              Skip
+            </button>
+          )}
+          {outcome && (
+            <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
+          )}
+          {(!outcome || (hinted && !ended && !pos.isEnd())) && (
+            <button type="button" className="quiet to-end" onClick={giveHint} disabled={par === undefined || busy || shown?.whole === true}>
+              Hint
+            </button>
+          )}
+        </div>
+        {outcome && <p className="digits">{tryText({ ...outcome, shortest: outcome.par })}</p>}
+        {slow && <p className="muted">{par === undefined ? 'Asking the tablebase for the shortest mate…' : 'Asking the tablebase…'}</p>}
+        {problem && (!outcome || hinted) && (
+          <div className="problem" role="alert">
+            <p>{problem}</p>
             <div className="actions">
-              <button type="button" className="quiet" onClick={giveUp} disabled={par === undefined || busy}>
-                I don&apos;t know
-              </button>
-              <button type="button" className="quiet" onClick={onSkip}>
-                Skip
+              <button type="button" onClick={() => retry.current?.()}>
+                Try again
               </button>
             </div>
-          </>
+          </div>
         )}
-        {/* How it went, under the board. */}
-        {outcome && (
-          <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
-        )}
-        {outcome && <p className="digits">{tryText({ ...outcome, shortest: outcome.par })}</p>}
       </section>
     </Stage>
   );
