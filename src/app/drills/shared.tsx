@@ -118,6 +118,15 @@ export function Stage({
   );
 }
 
+/**
+ * A few words for the line above a drill, after its count or its time: whose move it is, or how the answer
+ * went. `tone` is the class that colors a verdict.
+ */
+export interface HeadNote {
+  text: string;
+  tone?: string | undefined;
+}
+
 /** The most letters a line above the board has when it is set large: a longer one is set in the size of text, so that it stays on one line. */
 const LARGE_AT_MOST = 17;
 

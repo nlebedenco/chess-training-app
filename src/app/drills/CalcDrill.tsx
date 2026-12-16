@@ -22,6 +22,7 @@ import type { DrawShape, Key } from '../Board.tsx';
 import { useReplay } from './replay.ts';
 import { useMoveText } from '../moveText.ts';
 import { AskedLine, PlayBoard, Stage, clockText, sideName, useKeys, useTick } from './shared.tsx';
+import type { HeadNote } from './shared.tsx';
 import { Throbber } from '../Throbber.tsx';
 
 export interface CalcAnswer {
@@ -39,7 +40,7 @@ export interface CalcDrillProps {
   /** After this long a nudge to commit appears. */
   softLimitSeconds: number;
   /** What stands above the position, given the Next button for its right end. */
-  head?: (next: ReactNode) => ReactNode;
+  head?: (next: ReactNode, note?: HeadNote) => ReactNode;
   onAnswer: (answer: CalcAnswer) => void;
   onNext: () => void;
 }
@@ -383,23 +384,19 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   return (
     <Stage
       board={board}
-      head={head?.(nextButton)}
-      prompt={
-        phase === 'write' ? (
-          <AskedLine text={material ? `${sideName(turn)} wins material in ${moves} moves` : `${sideName(turn)} mates in ${moves}`} />
-        ) : phase === 'checking' ? (
-          <AskedLine text="The engine is checking your lines…" />
-        ) : phase === 'failed' ? (
-          <AskedLine text="No result" />
-        ) : phase === 'solution' && result ? (
-          <AskedLine
-            text={{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
-            tone={result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}
-          />
-        ) : (
-          <AskedLine text={material ? 'Find the move now' : 'Find the mate now'} />
-        )
-      }
+      // What is asked stands in the line above the drill, beside its count or time.
+      head={head?.(
+        nextButton,
+        phase === 'write' || phase === 'solution'
+          ? { text: material ? `${sideName(turn)} wins material in ${moves}` : `${sideName(turn)} mates in ${moves}` }
+          : phase === 'checking'
+            ? { text: 'Checking your lines…' }
+            : phase === 'failed'
+              ? { text: 'No result' }
+              : { text: material ? 'Find the move now' : 'Find the mate now' },
+      )}
+      // Nothing stands above the board: its room is kept, so that the board is where it is in the other drills.
+      prompt={<AskedLine text="" />}
     >
       {phase === 'write' && (
         <section className="panel">
@@ -448,6 +445,10 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       )}
       {phase === 'solution' && result && (
         <section className="panel">
+          {/* How it went, under the board. */}
+          <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
+            {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
+          </p>
           <p>{written(explain(result, check, moves, material !== undefined))}</p>
           <p className="moves solution">{written(solutionText(position))}</p>
           <p className="muted">{replay.done ? 'Played through.' : 'Play the full solution on the board.'}</p>

@@ -22,8 +22,9 @@ export function WaitingBlock({ block, controls, onStart }: { block: BlockProgres
     <Stage
       board={<Board fen={EMPTY_BOARD} orientation="white" coordinates={block.block !== 'knight'} />}
       head={<BlockHead title={BLOCK_NAMES[block.block]!} clock={clock} count={count} controls={controls} />}
-      // The line above the board has one place and one height in every drill.
-      prompt={<p className="asked square-name">–</p>}
+      // The room above the board is the same in every drill. Knight routes names its route there; the other
+      // drills leave it empty.
+      prompt={<p className="asked square-name">{block.block === 'knight' ? '–' : ''}</p>}
     >
       <div className="actions drill-start">
         <button type="button" onClick={onStart} autoFocus>

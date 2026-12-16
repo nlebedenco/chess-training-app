@@ -28,6 +28,7 @@ import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
 import { useMoveText } from '../moveText.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
 import { AskedLine, Navigator, PlayBoard, Stage, clockText, sideName, useKeys, useLasting, useTick } from './shared.tsx';
+import type { HeadNote } from './shared.tsx';
 
 export interface EndingPracticeProps {
   /** The position, with the winner to move. */
@@ -40,7 +41,7 @@ export interface EndingPracticeProps {
    * The line above the drill, given the position's clock (the time of the first try, which stops when the try
    * is over) and the button for its right end, which asks for the next position once the try is over.
    */
-  head?: (clock: string, controls: ReactNode) => ReactNode;
+  head?: (clock: string, controls: ReactNode, note?: HeadNote) => ReactNode;
   /** Called when the first try at the position has a result. */
   onResult: (result: EndingResult, ms: number) => void;
   /** Asks for another position. */
@@ -322,16 +323,14 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
             Next
           </button>
         ),
+        { text: `${sideName(winner)} to move` },
       )}
-      prompt={
-        outcome ? (
-          <AskedLine text={RESULT_NAMES[outcome.result]} tone={RESULT_TONES[outcome.result]} />
-        ) : (
-          <AskedLine text={`${sideName(winner)} to move`} />
-        )
-      }
+      // Nothing stands above the board: its room is kept, so that the board is where it is in the other drills.
+      prompt={<AskedLine text="" />}
     >
       <section className="panel">
+        {/* How it went, under the board. */}
+        {outcome && <p className={`prompt ${RESULT_TONES[outcome.result]}`}>{RESULT_NAMES[outcome.result]}</p>}
         {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
         {/* Where the try itself ended in mate or a draw, its result has said so already. */}
         {exploring && now.par !== undefined && !(ended && outcome?.end === node.fen) && <p className="digits">{standing}</p>}

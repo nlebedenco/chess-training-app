@@ -9,6 +9,7 @@
 
 import { useEffect, useReducer, useRef } from 'react';
 import type { ReactNode } from 'react';
+import type { HeadNote } from '../drills/shared.tsx';
 import { freshExtra } from '../../core/drills/ending.ts';
 import { tableMaterial } from '../../core/drills/endingTables.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
@@ -101,7 +102,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
 
   const done = run.current?.done ?? 0;
   const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
-  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.endings!} clock={clock} count={count} controls={controls} next={next} />;
+  const head = (next?: ReactNode, note?: HeadNote) => <BlockHead title={BLOCK_NAMES.endings!} clock={clock} count={count} note={note} controls={controls} next={next} />;
 
   if (offline) {
     return (

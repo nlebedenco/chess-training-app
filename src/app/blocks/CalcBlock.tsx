@@ -5,6 +5,7 @@
 
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
+import type { HeadNote } from '../drills/shared.tsx';
 import { CalcNew, MaterialNew, calcLevel, calcMoves, calcReturning, fetchSets, isMaterial, materialDue } from '../../core/training/queues.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
@@ -113,9 +114,9 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
 
   const done = run.current?.done ?? 0;
   const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
-  const head = (next?: ReactNode) => (
+  const head = (next?: ReactNode, note?: HeadNote) => (
     <>
-      <BlockHead title={run.current?.material ? `${BLOCK_NAMES.calc} · win material` : BLOCK_NAMES.calc!} clock={clock} count={count} controls={controls} next={next} />
+      <BlockHead title={run.current?.material ? `${BLOCK_NAMES.calc} · win material` : BLOCK_NAMES.calc!} clock={clock} count={count} note={note} controls={controls} next={next} />
       {run.current?.note && <p className="problem small">{run.current.note}</p>}
     </>
   );

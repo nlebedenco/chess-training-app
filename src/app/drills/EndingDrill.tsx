@@ -20,6 +20,7 @@ import type { Grade } from '../../core/schedule/scheduler.ts';
 import type { EndingItem } from '../../core/training/queues.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
 import { AskedLine, PlayBoard, Stage, sideName, useKeys, useLasting } from './shared.tsx';
+import type { HeadNote } from './shared.tsx';
 
 export interface EndingAnswer {
   result: EndingResult;
@@ -36,7 +37,7 @@ export interface EndingDrillProps {
   tablebase: Tablebase;
   rules: Routine['endings'];
   /** What stands above the position, given the Next button for its right end. */
-  head?: (next: ReactNode) => ReactNode;
+  head?: (next: ReactNode, note?: HeadNote) => ReactNode;
   /** Told whenever the drill starts or stops waiting for the tablebase: that time is not yours. */
   onWaiting?: (waiting: boolean) => void;
   onAnswer: (answer: EndingAnswer) => void;
@@ -156,14 +157,11 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
             Next
           </button>
         ),
+        // Whose move it is, beside the block's count or time.
+        { text: `${sideName(winner)} to move` },
       )}
-      prompt={
-        outcome ? (
-          <AskedLine text={RESULT_NAMES[outcome.result]} tone={outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'} />
-        ) : (
-          <AskedLine text={`${sideName(winner)} to move`} />
-        )
-      }
+      // Nothing stands above the board: its room is kept, so that the board is where it is in the other drills.
+      prompt={<AskedLine text="" />}
     >
       <section className="panel">
         {!outcome && (
@@ -188,6 +186,10 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
               </button>
             </div>
           </>
+        )}
+        {/* How it went, under the board. */}
+        {outcome && (
+          <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
         )}
         {outcome && <p className="digits">{tryText({ ...outcome, shortest: outcome.par })}</p>}
       </section>

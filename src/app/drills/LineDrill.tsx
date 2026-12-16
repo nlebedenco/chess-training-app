@@ -18,6 +18,7 @@ import type { PositionItem } from '../../core/training/queues.ts';
 import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
 import { AskedLine, PlayBoard, Stage, seconds, sideName, useKeys } from './shared.tsx';
+import type { HeadNote } from './shared.tsx';
 
 export interface LineAnswer {
   answer: Answer;
@@ -29,7 +30,7 @@ export interface LineAnswer {
 export interface LineDrillProps {
   item: PositionItem;
   /** What stands above the position, such as the block's name and clock. The drill has no Next button to give it: the next position comes by itself. */
-  head?: (next: ReactNode) => ReactNode;
+  head?: (next: ReactNode, note?: HeadNote) => ReactNode;
   /** Whether this is the ungraded second try of a position missed earlier. The screen does not say so. */
   retry?: boolean;
   /** Called once, the moment the answer is known. Returns what to show for it, such as the grade. */
@@ -159,27 +160,23 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
   return (
     <Stage
       board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} marks={marks} onPlay={play} />}
-      head={head?.(undefined)}
-      prompt={
-        // Only whose move it is: neither the theme nor a second try is named.
-        phase === 'solve' ? (
-          <AskedLine text={`${sideName(turn)} to move`} />
-        ) : phase === 'right' && outcome ? (
-          <AskedLine text={`Right · ${seconds(outcome.ms)}`} tone="verdict-right" />
-        ) : (
-          <AskedLine text="A miss" tone="verdict-wrong" />
-        )
-      }
+      // Whose move it is stands in the line above the drill, beside its count or time. Neither the theme nor a
+      // second try is named.
+      head={head?.(undefined, { text: `${sideName(turn)} to move` })}
+      // Nothing stands above the board: its room is kept, so that the board is where it is in the other drills.
+      prompt={<AskedLine text="" />}
     >
-      {(phase === 'solve' || hinted) && (
-        <section className="panel">
-          <div className="actions end">
+      {/* Under the board: how the answer went at the left, Hint at the right. The row is there from the start, so that nothing moves when the verdict comes. */}
+      <section className="panel">
+        <div className="verdict-row">
+          {phase === 'right' && outcome ? <p className="prompt verdict-right">Right · {seconds(outcome.ms)}</p> : phase !== 'solve' ? <p className="prompt verdict-wrong">A miss</p> : null}
+          {(phase === 'solve' || hinted) && (
             <button type="button" className="quiet" onClick={giveHint} disabled={waiting || whole}>
               Hint
             </button>
-          </div>
-        </section>
-      )}
+          )}
+        </div>
+      </section>
       {phase === 'right' && outcome?.shown && (
         <section className="panel">
           <p className="muted">{outcome.shown}</p>

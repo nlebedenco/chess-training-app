@@ -4,6 +4,7 @@
 
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
+import type { HeadNote } from '../drills/shared.tsx';
 import { gradeTimed } from '../../core/drills/grading.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import { mixedQueue, targetSecondsOf } from '../../core/training/queues.ts';
@@ -66,7 +67,7 @@ export function MixedBlock({ training, tablebase, limits, clock, paused, control
     );
   };
 
-  const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} count={limits.positions === undefined ? undefined : `${Math.min(at.current ?? (run.current?.done ?? 0) + 1, total)}/${total}`} controls={controls} next={next} />;
+  const head = (next?: ReactNode, note?: HeadNote) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} note={note} count={limits.positions === undefined ? undefined : `${Math.min(at.current ?? (run.current?.done ?? 0) + 1, total)}/${total}`} controls={controls} next={next} />;
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <Throbber label="Getting the next position" />}</BlockWait>;
 
   const shown = runner.current.item;

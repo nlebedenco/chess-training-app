@@ -3,6 +3,7 @@
 
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
+import type { HeadNote } from '../drills/shared.tsx';
 import { gradeTimed } from '../../core/drills/grading.ts';
 import { fetchSets, matesQueue, tacticsPlan, targetSecondsOf, themeName } from '../../core/training/queues.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
@@ -113,9 +114,9 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
   const done = run.current?.done ?? 0;
   const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
   const short = run.current?.short ?? [];
-  const head = (next?: ReactNode) => (
+  const head = (next?: ReactNode, note?: HeadNote) => (
     <>
-      <BlockHead title={title} clock={clock} count={runner.current?.item.retry ? 'second tries' : count} controls={controls} next={next} />
+      <BlockHead title={title} clock={clock} count={runner.current?.item.retry ? 'second tries' : count} note={note} controls={controls} next={next} />
       {short.length > 0 && (
         <p className="problem small">
           Too few unseen puzzles for {short.map(themeName).join(', ')}: add more with training import.

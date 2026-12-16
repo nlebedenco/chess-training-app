@@ -14,6 +14,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { clockText, useTick } from '../drills/shared.tsx';
+import type { HeadNote } from '../drills/shared.tsx';
 import type { BlockClock, EndedBy } from './clock.ts';
 
 export type Next<T> = { item: T } | { end: EndedBy };
@@ -117,10 +118,11 @@ export const HeadOver = createContext(false);
  * The line above a drill: the way back where there is one, the block, how far it is, and its buttons. How far it is
  * is told by the block's one limit: the time left, counting down, for a block limited by its time, and the
  * number of the position on screen of all, counting up from 1, for one limited by its positions. A block with neither shows the time
- * spent. A bare line leaves all of that out; a time given takes the place of the block's own. Next, where the
- * screen has one, is its last button, at the top right.
+ * spent. A note of the drill follows: whose move it is, or how the answer went. A bare line leaves all of that
+ * out; a time given takes the place of the block's own. Next, where the screen has one, is its last button, at
+ * the top right.
  */
-export function BlockHead({ title, clock, count, time, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
+export function BlockHead({ title, clock, count, time, note, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; note?: HeadNote | undefined; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
   useTick(500, !bare);
   const inherited = useContext(HeadBack);
   const over = useContext(HeadOver);
@@ -129,13 +131,19 @@ export function BlockHead({ title, clock, count, time, bare = false, back, contr
     <>
       <section className="panel block-head">
         {back ?? inherited}
-        <div>
+        <div className="block-title">
           <h2>{title}</h2>
           {!bare && (
             <p className="muted small digits">
               {[count, time ?? (Number.isFinite(left) ? (left > 0 ? clockText(left) : 'time is up') : count === undefined ? clockText(clock.usedSeconds()) : undefined)]
                 .filter((part) => part !== undefined)
                 .join(' · ')}
+              {note && (
+                <>
+                  {' · '}
+                  <span className={note.tone}>{note.text}</span>
+                </>
+              )}
             </p>
           )}
         </div>

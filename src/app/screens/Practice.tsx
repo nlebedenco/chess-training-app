@@ -34,7 +34,7 @@ import { ItemRun } from '../drills/ItemRun.tsx';
 import { KnightDrill } from '../drills/KnightDrill.tsx';
 import { LineDrill } from '../drills/LineDrill.tsx';
 import { SquareRun } from '../drills/SquareRun.tsx';
-import type { RunHead } from '../drills/shared.tsx';
+import type { HeadNote, RunHead } from '../drills/shared.tsx';
 import { Stage, clockText, seconds as secondsText, useTick } from '../drills/shared.tsx';
 import { engine } from '../engine/stockfish.ts';
 import { keepScreenOn, setSessionOpen } from '../session/sitting.ts';
@@ -606,12 +606,20 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   };
   const done = tally.current.answers;
   // An ending's clock is the position's own, and its positions are counted in the summary only.
-  const positionHead = (time: string, controls?: ReactNode) => (
+  const positionHead = (time: string, controls?: ReactNode, note?: HeadNote) => (
     <section className="panel block-head">
       <StopArrow onStop={() => end('stopped')} />
-      <div>
+      <div className="block-title">
         <h2>{tile.name}</h2>
-        <p className="muted small digits">Not recorded · {time}</p>
+        <p className="muted small digits">
+          Not recorded · {time}
+          {note && (
+            <>
+              {' · '}
+              <span className={note.tone}>{note.text}</span>
+            </>
+          )}
+        </p>
       </div>
       {/* A position practiced alone has no next one: the arrow is the way back. */}
       {controls && !choice.only && <div className="block-controls">{controls}</div>}
@@ -620,10 +628,11 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
   // Once the last position has its answer, Next would only end the run, which the back arrow does: it is left out.
   const over = clock.expired() || (limit.by === 'count' && done >= limit.value);
   /** The line above a set position, with Next at its right end once the position has its answer. */
-  const blockHead = (next?: ReactNode) => (
+  const blockHead = (next?: ReactNode, note?: HeadNote) => (
     <BlockHead
       title={tile.name}
       clock={clock}
+      note={note}
       count={choice.only ? 'Not recorded' : `Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`}
       back={<StopArrow onStop={() => end('stopped')} />}
       next={over ? undefined : next}
