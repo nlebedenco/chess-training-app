@@ -171,7 +171,13 @@ describe('a written line for a mate in 2', () => {
 
   it('is missed when a specific answer does not mate', () => {
     const plan: PlanNode = { move: hop('f6f7'), specific: [{ reply: hop('h8h7'), node: { move: hop('g1g2'), specific: [] } }] };
-    expect(checkPlan(quiet, plan, 2)).toMatchObject({ missed: true, why: 'line', path: ['Kf7', 'Kh7', 'Rg2'] });
+    const result = checkPlan(quiet, plan, 2);
+    expect(result).toMatchObject({ missed: true, why: 'line', path: ['Kf7', 'Kh7', 'Rg2'] });
+    // Where it went wrong, for the right move to be found: after the reply, with you to move and one move left.
+    expect(result.missed && result.repair).toMatchObject({ moves: 1, path: ['Kf7', 'Kh7'] });
+    // A wrong first move has no such place: the solution answers it.
+    const first = checkPlan(quiet, { move: hop('g1g7'), specific: [] }, 2);
+    expect(first.missed && first.repair).toBeUndefined();
   });
 });
 

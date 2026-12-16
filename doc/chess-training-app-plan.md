@@ -626,12 +626,17 @@ Each drill is one component used by both the session and Practice; Practice simp
 2. Add a line for a reply: tap the opponent's reply, then your answer. After your first move the editor waits for this, and after each line for the next one.
 3. Enter one general answer where it saves lines (the threat, or the mate that follows most replies): tap "any other reply", then your move. Its position is not known, since the reply is open, but the piece has to be one of yours: the other side's move is refused there.
 4. Commit, or press "I don't know" if you have no first move: that is Missed, and you go straight to the solution. A nudge appears at the soft limit (about 5 minutes).
-5. The app goes through every legal reply on the board:
+5. The app goes through every legal reply with its own mate solver, so any first move that forces the mate is right, not only the one the set gives:
    - a specific answer that mates: covered;
    - no specific answer and the general answer mates: covered;
    - neither: you are asked to find the mate now;
    - a specific answer that does not mate, or a wrong first move (the refuting reply is shown): Missed.
-6. Outcome: **Calculated** when every reply was covered; **Found** when at least one had to be found on sight; **Missed** otherwise. Then you play through the full solution.
+6. Outcome: **Calculated** when every reply was covered; **Found** when at least one had to be found on sight; **Missed** otherwise.
+7. What is played on the board after that is only what was wrong or left out:
+   - Calculated: nothing. Next is there at once.
+   - Lines left out: each of them, and nothing after them.
+   - A written line that does not work, or a wrong move while finding one: Missed, and the right move is then found on the board where it went wrong, a wrong try only going back. Lines still left out follow.
+   - A wrong first move, or "I don't know": the set's solution is played through.
 7. Returning positions (14 days after Found or Missed) come first, then new ones in the sequence of their set. While you are below the band, the next new one is the first in that sequence whose first move is a check; the ones passed over keep their place and are taken once you are back in the band.
 
 The app solves mates in 2 and 3 itself, so no engine is needed here.
@@ -685,7 +690,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
   - *Positions:* Lichess puzzles in which you play two moves (theme `short`: your move, a reply, your move) and win material without mating (theme `advantage` or `crushing`, not `mate`). About a third of the Lichess collection fits. They are imported with `import` into `sets/win-material/`, a rated set filed by rating range like the benchmark.
   - *Choice:* rated a set distance below your puzzle rating (a config value, starting at 250 as in Mix), taken in the file's sequence.
   - *Protocol:* the same as for mates: first move, an answer to every legal reply, commit.
-  - *Checking:* the first move must be the puzzle's, since a Lichess puzzle has one winning move at each step. Against the puzzle's own reply, the puzzle's second move is right. Against every other reply, an engine judges your answer: it holds if the engine still gives you at least the advantage set in the config, starting at two pawns' worth.
+  - *Checking:* the puzzle's first move is right, and so is any other first move after which the engine still gives you the advantage asked for, since a position may have more than one good start. Against the puzzle's own reply to its own first move, the puzzle's second move is right. Against every other reply, an engine judges your answer: it holds if the engine still gives you at least the advantage set in the config, starting at two pawns' worth.
   - *Outcome:* Calculated, Found or Missed as for mates, with "keeps the winning advantage" in place of "mates". The results have their own figure over the last 40, do not count toward a level's gate, and do not move your puzzle rating.
 - **The engine** is Stockfish built for browsers, under GPL v3 like the app. It is bundled with the app, so it works offline. It uses the single-threaded build, because GitHub Pages cannot send the headers the multi-threaded one needs. Each reply gets a fixed budget (a config value, starting at 0.3 seconds), so a position with 30 replies is checked in about 10 seconds while you play through the solution. Two drills use it: win material, to judge your answers, and drawn endings, to choose the attacking side's moves.
 
@@ -949,3 +954,4 @@ About the levels that open later:
 66. **A day has no length to choose,** at your request: the limits of every block are set in Settings, so a choice of 120, 90 or 60 minutes at the start of a day only scaled them once more. The choice left the Routine page, and the lengths and the short-day rules left the routine's settings. Mine: the `length` column of the session and history files stays and is written empty, so that the files keep their shape.
 67. **A deleted position leaves the schedule by a file of the record,** at your request: decision 26 said that it does, and nothing did it. Mine: the file names deleted positions as a standing fact, not as an event in time, so that an attempt recorded later by a device with the old set file cannot put the position back; `training fix` writes it, so that correcting a set by hand needs no new step; and `training check` refuses a push that deletes a record without it.
 68. **The order of a set's files is a number in their names, and names under sets/ are lower case with dashes,** at your request, in place of names chosen so that they happen to sort right. Mine: the rule holds for every set that is not filed by rating, the endings included, which had it already; a collection is named on screen without its number; and a theme keeps the name Lichess gives it in the config and in the records, with only its folder written in lower case.
+69. **Calculation makes you play only what was wrong or left out, and takes every good first move,** at your request. Mine: a line that fails is put right on the board where it failed, with a wrong try only going back, since the miss is already counted; a wrong first move is answered by the set's solution; and in win material another first move than the puzzle's is right when the engine still sees the advantage after it, which costs one more engine call.

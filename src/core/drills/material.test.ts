@@ -1,5 +1,5 @@
 import type { Position } from 'chessops/chess';
-import { parseFen } from 'chessops/fen';
+import { makeFen, parseFen } from 'chessops/fen';
 import { parseSquare } from 'chessops/util';
 import { describe, expect, it } from 'vitest';
 import { positionFromFen } from '../chess/position.ts';
@@ -75,10 +75,27 @@ describe('a written line that wins material', () => {
     expect(progress.at(-1)).toBe('6/6');
   });
 
-  it('is missed when the first move is not the puzzle\'s', async () => {
+  it('is missed when the first move does not keep the advantage', async () => {
     const check = await checkMaterial(start, { move: hop('a1', 'a8'), specific: [] }, LINE, countingEngine(), RULES);
     expect(check).toEqual({ missed: true, why: 'first', path: ['Ra8'] });
     expect(await checkMaterial(start, { specific: [] }, LINE, countingEngine(), RULES)).toEqual({ missed: true, why: 'first', path: [] });
+  });
+
+  it('takes another first move than the puzzle\'s when the engine says it keeps the advantage', async () => {
+    // An engine that sees the advantage kept everywhere: the other first move stands, and no reply is the puzzle's.
+    const kind = fixed({ cp: -300 });
+    const other = await checkMaterial(start, { move: hop('a1', 'a5'), specific: [] }, LINE, kind, RULES);
+    expect(other.missed).toBe(false);
+    if (other.missed) return;
+    expect(other.finds.length).toBeGreaterThan(0);
+    expect(other.finds.some((task) => task.puzzle)).toBe(false);
+    expect(other.finds.every((task) => task.path[0] === 'Ra5+')).toBe(true);
+    // The puzzle's own first move is not put to the engine; another one is, once.
+    const never: Engine = { evaluate: () => Promise.reject(new Error('the engine was asked')) };
+    expect((await checkMaterial(start, { move: hop('a1', 'd1'), specific: [] }, LINE, never, RULES)).missed).toBe(false);
+    const asked = countingEngine();
+    await checkMaterial(start, { move: hop('a1', 'a5'), specific: [] }, LINE, asked, RULES);
+    expect(asked.asked).toHaveLength(1);
   });
 
   it('leaves the replies without a working answer to be found on the board', async () => {
@@ -102,7 +119,10 @@ describe('a written line that wins material', () => {
       countingEngine(),
       RULES,
     );
-    expect(check).toEqual({ missed: true, why: 'line', path: ['Rd1+', 'Kc4', 'Kg2'] });
+    expect(check).toMatchObject({ missed: true, why: 'line', path: ['Rd1+', 'Kc4', 'Kg2'] });
+    // Where it went wrong, for the right answer to be found: after the reply, with you to move.
+    expect(check.missed && check.repair).toMatchObject({ moves: 1, path: ['Rd1+', 'Kc4'] });
+    expect(check.missed && check.repair && makeFen(check.repair.pos.toSetup()).split(' ')[1]).toBe('w');
   });
 
   it('takes only the puzzle\'s move against the puzzle\'s reply, and the engine\'s word against the others', async () => {

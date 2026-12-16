@@ -1,8 +1,10 @@
 // Win material: Calculation's written-line protocol on puzzles that win
-// material in two moves. The first move must be the puzzle's. Against the
-// puzzle's own reply the puzzle's second move is right; against every other
-// reply an engine judges the answer: it holds if you keep at least the
-// advantage the routine asks for.
+// material in two moves. The puzzle's first move is right, and so is any
+// other first move after which the engine still sees the advantage the
+// routine asks for: a position may have more than one good start. Against the
+// puzzle's own reply to its own move the puzzle's second move is right;
+// against every other reply an engine judges the answer: it holds if you keep
+// at least that advantage.
 
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
@@ -64,9 +66,11 @@ export async function checkMaterial(
   const first = plan.move && resolveHop(start, plan.move);
   if (!first) return { missed: true, why: 'first', path: [] };
   const firstSan = makeSan(start, first);
-  if (!same(first, line.first)) return { missed: true, why: 'first', path: [firstSan] };
   const after = start.clone();
   after.play(first);
+  // Another first move than the puzzle's is right when it keeps the advantage too.
+  const puzzleFirst = same(first, line.first);
+  if (!puzzleFirst && !(await holds(engine, after, rules))) return { missed: true, why: 'first', path: [firstSan] };
   const replies = legalMoves(after);
   const finds: FindTask[] = [];
   let done = 0;
@@ -75,15 +79,16 @@ export async function checkMaterial(
     const next = after.clone();
     next.play(reply);
     const path = [firstSan, makeSan(after, reply)];
-    const isPuzzleReply = same(reply, line.reply);
+    const isPuzzleReply = puzzleFirst && same(reply, line.reply);
     const own = plan.specific.find((item) => sameSquares(after, item.reply, reply));
     const written = own ? own.node.move : plan.general?.move;
     const answer = written && resolveHop(next, written);
     const ok = answer !== undefined && (await answerHolds(next, answer, isPuzzleReply, line, engine, rules));
     if (ok) continue;
     // An answer written for this reply has to work; a general answer that does not fit leaves the reply unanswered.
-    if (own) return { missed: true, why: 'line', path: answer ? [...path, makeSan(next, answer)] : path };
-    finds.push({ pos: next, moves: 1, path, ...(isPuzzleReply ? { puzzle: true } : {}) });
+    const task: FindTask = { pos: next, moves: 1, path, ...(isPuzzleReply ? { puzzle: true } : {}) };
+    if (own) return { missed: true, why: 'line', path: answer ? [...path, makeSan(next, answer)] : path, repair: task };
+    finds.push(task);
   }
   onProgress?.(replies.length, replies.length);
   return { missed: false, finds };

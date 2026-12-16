@@ -47,6 +47,8 @@ export type PlanCheck =
       path: string[];
       /** The reply that refutes it. */
       refutation?: string;
+      /** A written line that fails: the position where your move went wrong, with you to move, for the right one to be found. */
+      repair?: FindTask;
     }
   | { missed: false; finds: FindTask[] };
 
@@ -62,17 +64,19 @@ export const sameSquares = (pos: Position, hop: Hop, move: NormalMove): boolean 
   return meant.from === move.from && meant.to === move.to && (hop.promotion === undefined || move.promotion === undefined || hop.promotion === move.promotion);
 };
 
-type Walk = { ok: true; finds: FindTask[] } | { ok: false; atMove: boolean; path: string[]; refutation?: string };
+type Walk = { ok: true; finds: FindTask[] } | { ok: false; atMove: boolean; path: string[]; refutation?: string; at: FindTask };
 
 function walk(pos: Position, node: PlanNode, moves: number, path: string[]): Walk {
+  // Where this move is played, should it be the one that fails.
+  const at: FindTask = { pos, moves, path };
   const move = node.move && resolveHop(pos, node.move);
-  if (!move) return { ok: false, atMove: true, path };
+  if (!move) return { ok: false, atMove: true, path, at };
   const here = [...path, makeSan(pos, move)];
   const after = pos.clone();
   after.play(move);
   if (!matesWithin(pos, move, moves)) {
     const reply = refutation(after, moves - 1);
-    return { ok: false, atMove: true, path: here, ...(reply ? { refutation: makeSan(after, reply) } : {}) };
+    return { ok: false, atMove: true, path: here, at, ...(reply ? { refutation: makeSan(after, reply) } : {}) };
   }
   const finds: FindTask[] = [];
   for (const reply of legalMoves(after)) {
@@ -102,7 +106,14 @@ export function checkPlan(pos: Position, plan: PlanNode, moves: number): PlanChe
   if (result.ok) return { missed: false, finds: result.finds };
   // The first move itself failing is told apart from a line that fails further down.
   const first = result.atMove && result.path.length <= 1;
-  return { missed: true, why: first ? 'first' : 'line', path: result.path, ...(result.refutation === undefined ? {} : { refutation: result.refutation }) };
+  return {
+    missed: true,
+    why: first ? 'first' : 'line',
+    path: result.path,
+    ...(result.refutation === undefined ? {} : { refutation: result.refutation }),
+    // A wrong first move is answered by the solution; a line that fails further down is put right where it failed.
+    ...(first ? {} : { repair: result.at }),
+  };
 }
 
 /** For a mate found on the board: whether this move still mates in time, and the reply that resists if the mate is not there yet. */

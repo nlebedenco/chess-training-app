@@ -137,17 +137,35 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   // Mates left to find on the board, and where the one in hand stands.
   const [finds, setFinds] = useState<FindTask[]>([]);
   const [found, setFound] = useState<{ pos: Position; moves: number }>();
+  /** After a miss in a line: what was wrong or left out is being put right on the board, and no longer counts. */
+  const [repairing, setRepairing] = useState(false);
   const started = useRef(performance.now());
   const replay = useReplay(position);
+  /** Only a wrong first move, or none, is answered by playing the solution through. */
+  const mustReplay = (result === 'missed' || result === 'unknown') && !repairing;
   useTick(1000, phase === 'write');
   useKeys((key) => {
-    if ((key === 'Enter' || key === ' ') && phase === 'solution' && replay.done) onNext();
+    if ((key === 'Enter' || key === ' ') && phase === 'solution' && (!mustReplay || replay.done)) onNext();
   });
 
-  const finish = (outcome: CalcResult, note: string) => {
+  /** The result is known: it is recorded now, whatever is still played on the board after it. */
+  const record = (outcome: CalcResult, note: string) => {
     setResult(outcome);
-    setPhase('solution');
     onAnswer({ result: outcome, ms: Math.round(performance.now() - started.current), note });
+  };
+
+  /**
+   * The position has its result. A right answer leaves nothing to play. A written line that failed is put
+   * right on the board where it went wrong; a wrong first move, or none, is answered by the solution.
+   */
+  const finish = (outcome: CalcResult, note: string, repair?: FindTask) => {
+    record(outcome, note);
+    setHint(undefined);
+    if (!repair) return setPhase('solution');
+    setRepairing(true);
+    setFinds([repair]);
+    setFound({ pos: repair.pos, moves: repair.moves });
+    setPhase('find');
   };
 
   // Writing the line
@@ -249,7 +267,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
 
   const settle = (checked: PlanCheck) => {
     setCheck(checked);
-    if (checked.missed) return finish('missed', `${checked.path.join(' ')}${checked.refutation ? `; refuted by ${checked.refutation}` : ''}`);
+    if (checked.missed) return finish('missed', `${checked.path.join(' ')}${checked.refutation ? `; refuted by ${checked.refutation}` : ''}`, checked.repair);
     if (checked.finds.length === 0) return finish('calculated', '');
     setFinds(checked.finds);
     setFound({ pos: checked.finds[0]!.pos, moves: checked.finds[0]!.moves });
@@ -260,33 +278,44 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
 
   const first = plan.move ? moveText(start, plan.move) : '';
   const playFind = (move: NormalMove) => {
-    if (!found || !check || check.missed || judging) return;
+    if (!found || judging) return;
     const task = finds[0]!;
+    const open = check && !check.missed ? check.finds.length : 0;
+    /** The line in hand is done: the next one, or the end. */
+    const nextTask = () => {
+      const rest = finds.slice(1);
+      setFinds(rest);
+      setHint(undefined);
+      if (rest.length > 0) return setFound({ pos: rest[0]!.pos, moves: rest[0]!.moves });
+      // Lines put right after a miss change nothing of the result; lines found without one make it Found.
+      if (repairing) return setPhase('solution');
+      finish('found', `${first}; ${open} ${open === 1 ? 'reply' : 'replies'} unanswered`);
+    };
+    /** A wrong move on the board: a miss the first time. The line stays to be put right, and from then on a wrong move only goes back. */
+    const wrong = (san: string, why: string) => {
+      setHint(`${san} ${why}.`);
+      if (repairing) return;
+      record('missed', `${[...task.path, san].join(' ')}; ${why}`);
+      setRepairing(true);
+    };
     if (material && puzzle) {
       // One move answers the reply; whether it keeps the advantage is the engine's to say.
       const san = makeSan(found.pos, move);
       setJudging(true);
       answerHolds(found.pos, move, task.puzzle === true, puzzle, material.engine, material).then((ok) => {
         setJudging(false);
-        if (!ok) return finish('missed', `${[...task.path, san].join(' ')}; does not keep the advantage`);
-        const rest = finds.slice(1);
-        setFinds(rest);
-        if (rest.length === 0) return finish('found', `${first}; ${check.finds.length} ${check.finds.length === 1 ? 'reply' : 'replies'} unanswered`);
-        setFound({ pos: rest[0]!.pos, moves: rest[0]!.moves });
+        if (ok) nextTask();
+        else wrong(san, 'does not keep the advantage');
       }, fail);
       return;
     }
     const step = findStep(found.pos, move, found.moves);
-    if (!step.ok) return finish('missed', `${[...task.path, makeSan(found.pos, move)].join(' ')}; does not mate`);
+    if (!step.ok) return wrong(makeSan(found.pos, move), 'does not mate in time');
     const after = found.pos.clone();
     after.play(move);
-    if (step.mate || !step.reply) {
-      const rest = finds.slice(1);
-      setFinds(rest);
-      if (rest.length === 0) return finish('found', `${first}; ${check.finds.length} ${check.finds.length === 1 ? 'reply' : 'replies'} unanswered`);
-      return setFound({ pos: rest[0]!.pos, moves: rest[0]!.moves });
-    }
+    if (step.mate || !step.reply) return nextTask();
     after.play(step.reply);
+    setHint(undefined);
     setFound({ pos: after, moves: found.moves - 1 });
   };
 
@@ -377,20 +406,21 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       </div>
     ) : phase === 'find' && found ? (
       <PlayBoard pos={found.pos} orientation={turn} canMove={!judging} onPlay={playFind} />
-    ) : phase === 'checking' || phase === 'failed' ? (
+    ) : phase === 'checking' || phase === 'failed' || !mustReplay ? (
+      // Nothing to play: while the engine checks, and once the answer was right or its lines were put right.
       <Board fen={makeFen(start.toSetup())} orientation={turn} turn={turn} check={start.isCheck()} />
     ) : (
       <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} onPlay={replay.play} />
     );
 
-  // Next stands at the right end of the line above: once the position has its result it waits for the solution to be played.
+  // Next stands at the right end of the line above once the position has its result. It waits only where the solution has to be played.
   const nextButton =
     phase === 'failed' ? (
       <button type="button" onClick={onNext}>
         Next
       </button>
     ) : phase === 'solution' && result ? (
-      <button type="button" onClick={onNext} disabled={!replay.done}>
+      <button type="button" onClick={onNext} disabled={mustReplay && !replay.done}>
         Next
       </button>
     ) : undefined;
@@ -445,16 +475,21 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           <p className="muted">It is set aside without a result and comes back.</p>
         </section>
       )}
-      {phase === 'find' && task && found && check && !check.missed && (
+      {phase === 'find' && task && found && (
         <section className="panel">
+          {/* After a miss: why, and the line is put right on the board. */}
+          {result && <p className="prompt verdict-wrong">Missed</p>}
+          {result && check?.missed && <p>{written(explain(result, check, moves, material !== undefined))}</p>}
           <p>
-            After <span className="moves">{written(task.path.join(' '))}</span>{' '}
-            {material ? `nothing you wrote keeps the advantage. ${sideName(turn)} to move.` : `nothing you wrote mates. ${sideName(turn)} to move and mate in ${found.moves}.`}
+            After <span className="moves">{written(task.path.join(' '))}</span>: {material ? `${sideName(turn)} to move.` : `${sideName(turn)} to move and mate in ${found.moves}.`}
             {judging && ' The engine is judging your move…'}
           </p>
-          <p className="muted small">
-            {check.finds.length - finds.length + 1} of {check.finds.length} unanswered {check.finds.length === 1 ? 'reply' : 'replies'}.
-          </p>
+          {hint && <p className="problem">{written(hint)}</p>}
+          {check && !check.missed && check.finds.length > 1 && (
+            <p className="muted small">
+              {check.finds.length - finds.length + 1} of {check.finds.length} replies left open.
+            </p>
+          )}
         </section>
       )}
       {phase === 'solution' && result && (
@@ -463,9 +498,14 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
             {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
           </p>
-          <p>{written(explain(result, check, moves, material !== undefined))}</p>
-          <p className="moves solution">{written(solutionText(position))}</p>
-          <p className="muted">{replay.done ? 'Played through.' : 'Play the full solution on the board.'}</p>
+          {/* A right answer, and one whose lines were put right, leave nothing to play. */}
+          {mustReplay && (
+            <>
+              <p>{written(explain(result, check, moves, material !== undefined))}</p>
+              <p className="moves solution">{written(solutionText(position))}</p>
+              <p className="muted">{replay.done ? 'Played through.' : 'Play the solution on the board.'}</p>
+            </>
+          )}
         </section>
       )}
     </Stage>
