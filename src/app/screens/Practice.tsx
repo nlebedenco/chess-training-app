@@ -488,7 +488,7 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       </div>
     </section>
   );
-  if (!runner.current) return <BlockWait head={head()}><Throbber label="Getting the next position" /></BlockWait>;
+  if (!runner.current) return <BlockWait head={head()} coordinates={false}><Throbber label="Getting the next position" /></BlockWait>;
   const { key } = runner.current;
   return (
     <KnightDrill

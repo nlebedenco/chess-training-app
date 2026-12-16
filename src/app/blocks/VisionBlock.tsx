@@ -154,12 +154,12 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
 
   if (!runner.current || runner.loading) {
     // Paused: the session says so above this line, and there is nothing to add to it.
-    if (paused) return <div className="page drill-page">{head}</div>;
+    if (paused) return <BlockWait head={head} coordinates={false} />;
     const done = plan.findIndex((entry) => !entry.done);
     const coming = plan[done];
     if (coming && go) return show({ run: coming.run, reason: coming.reason, number: done + 1, seconds: secondsOf(coming), gate: false }, `waiting ${done}`, { onStart: () => go('start') });
     return (
-      <BlockWait head={head}>
+      <BlockWait head={head} coordinates={false}>
         <Throbber label="Getting the next run" />
       </BlockWait>
     );

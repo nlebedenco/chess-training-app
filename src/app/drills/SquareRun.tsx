@@ -5,7 +5,7 @@
 // vibration say that the run is over.
 //
 // A run that waits to be started is drawn by the same component, with every
-// part in its place and a dash where the square's name will be, so that
+// part in its place and nothing yet where the square's name will be, so that
 // nothing on the screen moves when one run ends and the next waits. The line
 // above the run holds its name with the side and its time, and Start stands
 // under everything else, so nothing stands under the board during a run but
@@ -190,8 +190,10 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const name = makeSquare(asked);
   const marks = new Map(flash?.marks ?? []);
   if (run.drill === 'name' && live) marks.set(name, 'asked');
-  /** The square's name, or a dash while none is asked: the place keeps its size either way. */
-  const shownName = live ? name : '–';
+  /** What stands where nothing is asked: nothing before Start, and a dash once the run is over. The place keeps its size either way. */
+  const idle = ready ? '\u00a0' : '–';
+  /** The square's name while one is asked. */
+  const shownName = live ? name : idle;
 
   const top = head?.({
     title: runTitle(run),
@@ -250,7 +252,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
         run.drill === 'find' ? (
           <p className="asked square-name">{shownName}</p>
         ) : (
-          <p className="asked square-name">{live && file ? file : live && note ? <span className="square-note verdict-wrong">{note}</span> : '–'}</p>
+          <p className="asked square-name">{live && file ? file : live && note ? <span className="square-note verdict-wrong">{note}</span> : live ? '–' : idle}</p>
         )
       }
     >

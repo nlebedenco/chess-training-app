@@ -215,6 +215,9 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
     }
   });
 
+  /** What stands where nothing is asked: nothing before Start, and a dash once the run is over. The place keeps its size either way. */
+  const idle = ready ? '\u00a0' : '–';
+
   const top = head?.({
     title: runTitle(run),
     time: seconds === undefined ? undefined : clockText(ready ? seconds : live ? Math.max(0, left) : 0),
@@ -242,7 +245,7 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
         head={top}
         prompt={
           <>
-            <p className="asked">{live ? `${makeSquare(line.squares[0]!)} to ${makeSquare(line.squares.at(-1)!)}` : '–'}</p>
+            <p className="asked">{live ? `${makeSquare(line.squares[0]!)} to ${makeSquare(line.squares.at(-1)!)}` : idle}</p>
             <p className="muted">Tap its squares in order.</p>
           </>
         }
@@ -260,12 +263,12 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
         {top}
         <section className="panel piece-list">
           <p>
-            <span className="line-lead">White</span> <span className="moves">{live ? written(question.white) : '–'}</span>
+            <span className="line-lead">White</span> <span className="moves">{live ? written(question.white) : idle}</span>
           </p>
           <p>
-            <span className="line-lead">Black</span> <span className="moves">{live ? written(question.black) : '–'}</span>
+            <span className="line-lead">Black</span> <span className="moves">{live ? written(question.black) : idle}</span>
           </p>
-          <p className="prompt">{live ? question.question : '–'}</p>
+          <p className="prompt">{live ? question.question : idle}</p>
         </section>
         <div className="answers two">
           <button type="button" onClick={() => yesNo(true)} disabled={!live}>
@@ -285,9 +288,9 @@ export function ItemRun({ run, seconds, number, gate, weights, minDiagonal, piec
   return (
     <div className="page drill-page">
       {top}
-      <p className="asked">{live ? `${makeSquare(route.from)} → ${makeSquare(route.to)}` : '–'}</p>
+      <p className="asked">{live ? `${makeSquare(route.from)} → ${makeSquare(route.to)}` : idle}</p>
       <section className="panel">
-        <p className="moves">{live ? `${makeSquare(route.from)} ${names(squares)} ${file ?? '·'}` : '·'}</p>
+        <p className="moves">{live ? `${makeSquare(route.from)} ${names(squares)} ${file ?? '·'}` : ready ? '\u00a0' : '·'}</p>
         <p className="muted small">Key in each square the knight jumps to, by its file and its rank.</p>
         <div className="answers eight">
           {FILES.map((letter) => (
