@@ -68,7 +68,7 @@ The checkpoint can always be worked out again from the record, so the record is 
 - **Every start.** The device keeps the current state in its own storage and applies only the lines that are new. The cost does not grow with the years.
 - **A new device.** It reads the checkpoint and the record lines written after it, at most a day or two. It also fetches the last 30 days of record files, which the 30-day figures and the Vision heat maps need. That is about 70 small files, the same after ten years as after one month.
 - **Older record files** are fetched only if you open them, or for a rebuild.
-- **Rebuild.** A command in Settings, and `training rebuild` on the PC, replays the whole record and rewrites the checkpoint. It is needed only after you correct an old line by hand, or if the checkpoint is ever in doubt.
+- **Rebuild.** `training rebuild` on the PC replays the whole record and rewrites the checkpoint. It is needed only after you correct an old line by hand, or if the checkpoint is ever in doubt. The app offers the same on the Routine page, and only when the store has a record and no checkpoint, since no training can start then.
 - **Kept honest.** Once a day `training check` (section 3) replays the record on GitHub and reports any difference from the checkpoint.
 
 What this design buys:
@@ -882,7 +882,7 @@ None of these came from you, except where an item says so. Items 1 to 37 were ac
 3. **Ending extras.** Fresh extras are graded and logged and not counted in the 80% gate. A solved one never comes back; a failed one is scheduled (decision 58). "Near-maximum par" is a config value, proposed at 80% of the ending's longest par.
 4. **Pause.** Pausing during a timed item voids it and it returns later.
 5. **Record files per day.** Attempt and Vision records are one file per training day instead of one per month, so that per-step pushes stay small.
-6. **Checkpoint.** `state/` is committed once per session. A new device starts from it instead of replaying the record, and you can read review dates and gates in the repo. After correcting an old record line by hand you must run Rebuild; `training check` reminds you if you forget.
+6. **Checkpoint.** `state/` is committed once per session. A new device starts from it instead of replaying the record, and you can read review dates and gates in the repo. After correcting an old record line by hand you must run `training rebuild`; `training check` reminds you if you forget.
 7. **Vision record.** Every Vision answer is a line in the log (about 300 a day), rather than a summary per run.
 8. **Theme.** Dark only.
 9. **Coordinates.** Hidden on the board in Vision and Knight routes; a setting elsewhere.
@@ -969,3 +969,4 @@ About the levels that open later:
 78. **A running drill does not say that it is not recorded,** at your request, neither in Practice nor in a repeat: you chose it yourself, and knowing it changes nothing while you play. It is said before that: on the Practice page and beside Repeat.
 79. **A Practice drill waits for Start like a drill of the routine,** at your request: the options end in Continue, and the board is seen before the clock runs. Mine: a position opened from Misses still comes up at once, since it has no options and no limit.
 80. **The record can be reset from the app,** at your request, at the bottom of the Progress page and behind a typed confirmation. Mine: the word to type; the game ratings stay, since no training made them; and answers another device had not sent by then are dropped with the rest. At your request a session open on another device stops when that device learns of the reset.
+81. **Rebuilding the checkpoint is no longer in Settings,** at your request: it is a repair, not a setting. The Routine page offers it when the store has a record and no checkpoint, and only then. After a correction by hand, which is made on the PC, `training rebuild` does it there.

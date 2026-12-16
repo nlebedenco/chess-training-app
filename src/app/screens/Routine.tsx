@@ -185,11 +185,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
           {storeState.notice}
         </p>
       )}
-      {training.needsRebuild && (
-        <p className="problem" role="alert">
-          The data store has a record but no checkpoint, so review dates and gates are incomplete here. Rebuild the checkpoint in Settings before training.
-        </p>
-      )}
+      {training.needsRebuild && <RebuildCheckpoint training={training} />}
 
       <section className="panel">
         {/* Where the day's session stands is a tag beside its number, in the same words every day. */}
@@ -281,6 +277,43 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
       {/* The version of the app, so that an update can be told at a glance. */}
       <p className="app-version muted digits">Version {__APP_VERSION__}</p>
     </div>
+  );
+}
+
+/** Shown while the data store has a record but no checkpoint, which no training can start without. It is gone once the checkpoint is there again. */
+function RebuildCheckpoint({ training }: { training: Training }) {
+  const [running, setRunning] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const rebuild = async () => {
+    setRunning(true);
+    setProblem(undefined);
+    try {
+      await training.rebuild();
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRunning(false);
+    }
+  };
+  return (
+    <section className="panel">
+      <h2>Checkpoint missing</h2>
+      <p>Levels, review dates and the session count have to be worked out from the record again before you can train.</p>
+      {running ? (
+        <Throbber label="Rebuilding the checkpoint" />
+      ) : (
+        <div className="actions">
+          <button type="button" onClick={() => void rebuild()}>
+            Rebuild
+          </button>
+        </div>
+      )}
+      {problem !== undefined && (
+        <p className="problem" role="alert">
+          The rebuild did not finish: {problem}
+        </p>
+      )}
+    </section>
   );
 }
 
