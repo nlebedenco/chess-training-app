@@ -724,7 +724,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - Vision: each drill's progress toward passing (days passed out of 3) and what a day counts at, knight routes likewise, then a board-shaped heat map of slow and missed squares for each drill and side. Above each map, one figure to a line: the drill as its screen names it ("Find square: White"), the answers, the success rate, the average answer time (an answer counting as the cap at most, as in the gate) and the target answer time asked for now. For the later levels: each drill's step (pieces or moves)
 - Mate in 1: the new positions played (the last 100 at most) and the success rate on them, then how many new positions a session brings at that rate
 - Tactics: what opens it; once it is open, your puzzle rating and each theme's rating and phase
-- Calculation: share calculated over the last 40 new positions, split into calculated, found and missed, one figure to a line; what opens the next level; win-material results apart from the mate levels
+- Calculation: share calculated over the last 40 new positions, split into calculated, found and missed, as a bar and as three numbers in the bar's colors, "Positions: 20 (15/3/2)"; what opens the next level; win-material results apart from the mate levels
 - Endings: one line per ending with how many of its positions are played and how many stand at each result (Good, Fair, Slow, Failed); the one in hand and the ones passed are marked
 - Review load for the next 7 days per block, against the backlog guard
 - Mixed test (rolling over the last 4 cycles), the benchmark score, game rating, with a screen to add, change and remove its entries (a date and a rating each), kept in `ratings.csv`

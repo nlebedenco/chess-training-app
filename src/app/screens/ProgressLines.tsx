@@ -109,9 +109,9 @@ export function Mates1Lines({ training }: { training: Training }) {
         <p>None played yet</p>
       ) : (
         <p className="digits">
-          positions: {results < routine.tactics.start.last ? results : `last ${results}`}
+          Positions: {results < routine.tactics.start.last ? results : `last ${results}`}
           <br />
-          success rate: {percent(share)}
+          Success rate: {percent(share)}
         </p>
       )}
       <p className="muted small">

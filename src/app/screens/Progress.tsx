@@ -489,25 +489,28 @@ const ENDING_GRADES = [
 /** The latest new Calculation positions as one bar, by their results as the drill names them. */
 function Split({ split }: { split: CalcSplit }) {
   if (split.results === 0) return null;
-  const parts: [string, number, string][] = [
-    ['correct', split.calculated, 'split-right'],
-    ['found on the board', split.found, 'split-found'],
-    ['wrong', split.missed, 'split-wrong'],
+  /** Each result with its count, its part of the bar and the same color for its number. */
+  const parts: [name: string, count: number, bar: string, text: string][] = [
+    ['correct', split.calculated, 'split-right', 'verdict-right'],
+    ['found on the board', split.found, 'split-found', 'verdict-found'],
+    ['wrong', split.missed, 'split-wrong', 'verdict-wrong'],
   ];
   return (
     <>
       <div className="split" role="img" aria-label={parts.map(([name, count]) => `${count} ${name}`).join(', ')}>
         {parts.map(([name, count, tone]) => (count === 0 ? null : <span key={name} className={tone} style={{ flexGrow: count }} title={`${count} ${name}`} />))}
       </div>
-      {/* One figure to a line. */}
       <p className="digits small">
-        positions: {split.results}
-        {parts.map(([name, count]) => (
+        Positions: {split.results} (
+        {parts.map(([name, count, , text], index) => (
           <Fragment key={name}>
-            <br />
-            {name}: {count}
+            {index > 0 && '/'}
+            <span className={text} title={name}>
+              {count}
+            </span>
           </Fragment>
         ))}
+        )
       </p>
     </>
   );
@@ -524,7 +527,7 @@ function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; t
       <figure className="heat">
         <figcaption>
           {name}
-          <span className="muted">no answers yet</span>
+          <span className="muted">No answers yet</span>
         </figcaption>
       </figure>
     );
@@ -545,10 +548,10 @@ function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; t
       {/* One figure to a line. */}
       <figcaption>
         {name}
-        <span className="muted digits">answers: {asked}</span>
-        <span className="muted digits">success rate: {percent((asked - wrong) / asked)}</span>
-        <span className="muted digits">average answer time: {secs(average)}</span>
-        <span className="muted digits">target answer time: {targetMs / 1000} s</span>
+        <span className="muted digits">Answers: {asked}</span>
+        <span className="muted digits">Success rate: {percent((asked - wrong) / asked)}</span>
+        <span className="muted digits">Average answer time: {secs(average)}</span>
+        <span className="muted digits">Target answer time: {targetMs / 1000} s</span>
       </figcaption>
       <div className="heat-board" role="img" aria-label={`${name}: slow and missed squares`}>
         {order.map((square) => {
