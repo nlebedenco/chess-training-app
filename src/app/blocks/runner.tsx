@@ -106,6 +106,12 @@ export function useRunner<T>(options: { clock: BlockClock; paused: boolean; next
 }
 
 /**
+ * The number of the position on screen of all that the block has today, for the line above a drill; nothing for
+ * a block that is not limited by its positions.
+ */
+export const countText = (at: number, total: number | undefined): string | undefined => (total === undefined ? undefined : `${Math.min(at, total)}/${total}`);
+
+/**
  * The way back that the line above a drill shows when the drill gives it none of its own. The session sets it, so
  * that every screen of a session has the arrow in the same place whichever block is on it.
  */
@@ -175,6 +181,8 @@ export { BLOCK_NAMES } from './names.ts';
 export interface BlockProps {
   /** Seconds and positions the block may take; a limit left out does not apply. */
   limits: { seconds?: number | undefined; positions?: number | undefined };
+  /** How many positions the block has today, where its limit is their number and the day holds fewer. */
+  total?: number | undefined;
   reviewsOnly?: boolean | undefined;
   clock: BlockClock;
   paused: boolean;

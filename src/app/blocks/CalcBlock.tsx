@@ -12,7 +12,7 @@ import type { Training } from '../../core/training/training.ts';
 import { CalcDrill } from '../drills/CalcDrill.tsx';
 import type { CalcAnswer } from '../drills/CalcDrill.tsx';
 import { engine } from '../engine/stockfish.ts';
-import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import { BLOCK_NAMES, BlockHead, BlockWait, countText, useRunner } from './runner.tsx';
 import { Throbber } from '../Throbber.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
@@ -26,7 +26,7 @@ interface Run {
   note?: string;
 }
 
-export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: BlockProps & { training: Training }) {
+export function CalcBlock({ training, limits, total, clock, paused, controls, onEnd }: BlockProps & { training: Training }) {
   const routine = training.config!.routine;
   const run = useRef<Run | undefined>(undefined);
 
@@ -113,7 +113,7 @@ export function CalcBlock({ training, limits, clock, paused, controls, onEnd }: 
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
+  const count = limits.positions === undefined ? undefined : countText(at.current ?? done + 1, total ?? limits.positions);
   const head = (next?: ReactNode, note?: HeadNote) => (
     <>
       <BlockHead title={run.current?.material ? `${BLOCK_NAMES.calc} · win material` : BLOCK_NAMES.calc!} clock={clock} count={count} note={note} controls={controls} next={next} />

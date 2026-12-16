@@ -163,6 +163,15 @@ export async function matesQueue(training: Training, options: PatternOptions): P
   return [...reviews, ...(await newQueue(training, routine.mates1.set, left))];
 }
 
+/** Today's new theme puzzles still to come: as many as fit the block next to what comes before them, within the routine's daily band, after the guards. */
+export function puzzlesPerDay(training: Training, room: number, newLimit?: number): number {
+  const { per_day } = training.config!.routine.tactics.mix;
+  const cap = newLimit ?? per_day.max;
+  const perDay = Math.min(cap, Math.max(Math.min(per_day.min, cap), Math.min(per_day.max, room)));
+  const today = training.today();
+  return perDay - training.attempts.filter((line) => line.day === today && line.kind === 'new' && line.set.startsWith('tactics/')).length;
+}
+
 export interface TacticsPlan {
   queue: PositionItem[];
   /** Themes that need more puzzles than the store has near the wanted rating. */
@@ -215,12 +224,7 @@ export async function tacticsPlan(training: Training, options: PatternOptions): 
     probes.push(...(await take(theme, probe.below_rating, probe.puzzles - done, 'probe', false)));
   }
 
-  // New puzzles: as many as fit the block next to the reviews, within the routine's daily band, after the guards.
-  const cap = options.newLimit ?? mix.per_day.max;
-  const room = options.max - reviews.length - probes.length - own.length;
-  const perDay = Math.min(cap, Math.max(Math.min(mix.per_day.min, cap), Math.min(mix.per_day.max, room)));
-  const doneToday = training.attempts.filter((line) => line.day === today && line.kind === 'new' && line.set.startsWith('tactics/')).length;
-  let left = perDay - doneToday;
+  let left = puzzlesPerDay(training, options.max - reviews.length - probes.length - own.length, options.newLimit);
 
   const learning: PositionItem[] = [];
   for (const theme of tactics.themes) {

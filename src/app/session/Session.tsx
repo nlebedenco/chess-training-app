@@ -23,10 +23,9 @@ import type { ReactNode } from 'react';
 import type { BlockName } from '../../core/config/schema.ts';
 import type { Tablebase } from '../../core/drills/tablebase.ts';
 import type { SessionLine } from '../../core/record/files.ts';
-import { guardedLimit, guardsOn } from '../../core/session/guards.ts';
 import { closeLine, holding, openLine } from '../../core/session/session.ts';
 import type { BlockProgress, SessionView } from '../../core/session/session.ts';
-import { matesNewPerDay } from '../../core/training/queues.ts';
+import { blockRules } from '../../core/training/totals.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BackArrow } from '../BackArrow.tsx';
 import { CalcBlock } from '../blocks/CalcBlock.tsx';
@@ -46,6 +45,7 @@ import { drillDone } from '../feedback.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { DayContext } from './DayPanel.tsx';
+import { useDayTotals } from './dayTotals.ts';
 import { forgetSitting, keepScreenOn, saveSitting, setSessionOpen } from './sitting.ts';
 
 /** The sitting in progress on a block. */
@@ -90,13 +90,13 @@ export interface SessionProps {
 export function Session({ training, tablebase, view, claim, onLeave }: SessionProps) {
   const { store, unrecorded } = training;
   const { state: storeState } = useStore();
-  const config = training.config!;
-  const { routine } = config;
   const [sitting, setSitting] = useState<Sitting>();
   const [stage, setStage] = useState<'claiming' | 'between' | 'block'>(claim ? 'claiming' : 'between');
   const live = useRef<Sitting | undefined>(undefined);
   const latest = useRef({ view, onLeave });
   latest.current = { view, onLeave };
+  // How many positions each block has today: worked out as each block comes up.
+  const totals = useDayTotals(training, view, `${stage} ${view.current?.block}`);
   useTick(500);
 
   const set = (next: Sitting | undefined) => {
@@ -104,7 +104,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
     setSitting(next);
   };
 
-  /** Writes the end of the open sitting. */
+  /** Writes the end of the open sitting. Done once this device has it: the data store gets it meanwhile, and nothing on screen waits for that. */
   const close = (by: string): Promise<void> => {
     const now = live.current;
     if (!now || now.closed) return Promise.resolve();
@@ -117,21 +117,16 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
         () => closeLine(now.line, { ended, activeSeconds, items: training.itemsSince(now.block, now.line.day, now.line.started), endedBy: by }),
         `#${now.line.session} ${BLOCK_NAMES[now.block]}: ${by === 'pause' ? 'paused' : by === 'moved' ? 'continued on another device' : by === 'midnight' ? 'closed at midnight' : ENDED[by]}`,
       )
-      .then(() => store.push());
+      .then(() => void store.push());
   };
 
   const open = (block: BlockProgress, clock: BlockClock, usedBefore: number): Sitting => {
     const now = latest.current.view;
-    const guards = guardsOn(training.state, training.attempts, now.day, routine, Object.fromEntries(now.blocks.map((entry) => [entry.block, entry])));
-    const guarded = block.block === 'mates1' || block.block === 'tactics' || block.block === 'endings' ? guards.backlog[block.block].active : false;
     const line = openLine(now, block, { started: new Date().toISOString(), device: training.label, app: __APP_VERSION__ });
     const next: Sitting = {
       block: block.block,
       limits: { seconds: block.seconds, ...(block.positions === undefined ? {} : { positions: block.positions }) },
-      // A block under its backlog guard takes no new items until the backlog clears.
-      reviewsOnly: block.reviewsOnly === true || guarded,
-      ...(block.block === 'mates1' ? { newLimit: guardedLimit(matesNewPerDay(training.state, routine), guards, routine) } : {}),
-      ...(block.block === 'tactics' ? { newLimit: guardedLimit(routine.tactics.mix.per_day.max, guards, routine) } : {}),
+      ...blockRules(training, now, block),
       line,
       clock,
       usedBefore,
@@ -168,6 +163,15 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   const leave = (why: { finished?: boolean; message?: string }) => {
     set(undefined);
     latest.current.onLeave(why);
+  };
+
+  /**
+   * Leaves once the end of the open sitting is written. Not before: the Routine page takes a sitting without an
+   * end for one cut off by a killed app, and closes it with no time.
+   */
+  const closeAndLeave = (by: string, why: { finished?: boolean; message?: string }) => {
+    const go = () => leave(why);
+    void close(by).then(go, go);
   };
 
   /** The writing of the end of the block that is over. */
@@ -275,18 +279,16 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
   const midnight = training.today() !== view.day;
   useEffect(() => {
     if (midnight) {
-      void close('midnight');
-      leave({ message: 'Midnight closed the session as it stood. The next one starts from its first block.' });
+      closeAndLeave('midnight', { message: 'Midnight closed the session as it stood. The next one starts from its first block.' });
     } else if (takenBy !== undefined) {
-      void close('moved');
-      leave({ message: `The session was continued on ${takenBy}, so it stopped here.` });
+      closeAndLeave('moved', { message: `The session was continued on ${takenBy}, so it stopped here.` });
     }
   }, [midnight, takenBy]);
 
   const daySeconds = sitting && !sitting.closed ? sitting.clock.usedSeconds() - sitting.usedBefore : 0;
   const day = useMemo(
-    () => ({ view, training, ...(sitting && !sitting.closed ? { running: { block: sitting.block, seconds: daySeconds } } : {}) }),
-    [view, training, sitting, Math.floor(daySeconds / 10)],
+    () => ({ view, training, totals, ...(sitting && !sitting.closed ? { running: { block: sitting.block, seconds: daySeconds } } : {}) }),
+    [view, training, totals, sitting, Math.floor(daySeconds / 10)],
   );
 
   if (stage === 'claiming') {
@@ -322,11 +324,8 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
       </>
     );
     /** The back arrow: leaves the session as it stands, the open sitting closed as a pause. */
-    const leaveBlock = () => {
-      void close('pause');
-      leave({});
-    };
-    const props: BlockProps = { limits: sitting.limits, reviewsOnly: sitting.reviewsOnly, clock: sitting.clock, paused: sitting.paused, controls, onEnd: blockEnded };
+    const leaveBlock = () => closeAndLeave('pause', {});
+    const props: BlockProps = { limits: sitting.limits, total: totals?.get(sitting.block), reviewsOnly: sitting.reviewsOnly, clock: sitting.clock, paused: sitting.paused, controls, onEnd: blockEnded };
     let block: ReactNode = null;
     switch (sitting.block) {
       case 'vision':
@@ -396,6 +395,7 @@ export function Session({ training, tablebase, view, claim, onLeave }: SessionPr
       <DayContext.Provider value={day}>
         <WaitingBlock
           block={current}
+          total={totals?.get(current.block)}
           // Skip is all that tells a repeat from the day's session.
           controls={
             unrecorded && (

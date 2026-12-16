@@ -7,12 +7,11 @@ import { guardsOn } from '../../core/session/guards.ts';
 import type { Guards } from '../../core/session/guards.ts';
 import { closeLine, holding, openLines, sessionView } from '../../core/session/session.ts';
 import type { SessionView } from '../../core/session/session.ts';
-import { dueItems } from '../../core/state/state.ts';
-import type { Drill } from '../../core/state/state.ts';
 import { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { useTick } from '../drills/shared.tsx';
 import { CycleReview } from '../session/CycleReview.tsx';
+import { useDayTotals } from '../session/dayTotals.ts';
 import { guardNotes } from '../session/GuardNotes.tsx';
 import { Session } from '../session/Session.tsx';
 import { savedSitting } from '../session/sitting.ts';
@@ -22,7 +21,6 @@ import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 
-const DRILLS: Record<string, Drill> = { mates1: 'mates1', tactics: 'tactics', calc: 'calc', endings: 'endings' };
 const timeOf = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export function Routine() {
@@ -74,6 +72,8 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
     [config, today, revision, training],
   );
   const held = holding(view, training.label);
+  // Not while a session is on screen: it works them out itself.
+  const totals = useDayTotals(training, view, running || repeat ? undefined : view);
   const guards: Guards = useMemo(
     () => guardsOn(training.state, training.attempts, today, routine, Object.fromEntries(view.blocks.map((block) => [block.block, block]))),
     [today, revision, view, routine, training],
@@ -219,7 +219,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
               <th>Block</th>
               <th>Minutes</th>
               <th>Positions</th>
-              <th>Due</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -232,12 +232,12 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
                     <td>{row.name}</td>
                     <td className="digits">{view.started ? `${row.usedSeconds / 60}/${row.seconds / 60}` : row.seconds / 60}</td>
                     <td className="digits">–</td>
-                    <td className="digits">{block.ended === 'skipped' ? 'skipped' : row.over ? 'done' : ''}</td>
+                    <td className="digits"><Status over={row.over} skipped={block.ended === 'skipped'} /></td>
                   </tr>
                 ));
               }
-              const drill = DRILLS[block.block];
-              const due = drill ? dueItems(training.state, drill, today).length : undefined;
+              // The positions it has today, which can be fewer than its limit.
+              const total = totals?.get(block.block) ?? '';
               const used = Math.floor(block.usedSeconds / 60);
               // A block has its minutes or its positions; the other column stays empty.
               const planned = block.seconds === undefined ? undefined : Math.round((block.seconds / 60) * 10) / 10;
@@ -248,8 +248,8 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
                     {block.reviewsOnly ? <span className="muted"> · reviews only</span> : null}
                   </td>
                   <td className="digits">{planned === undefined ? '–' : view.started ? `${used}/${planned}` : planned}</td>
-                  <td className="digits">{block.positions === undefined ? '–' : view.started ? `${block.items}/${block.positions}` : block.positions}</td>
-                  <td className="digits">{block.ended ? (block.ended === 'skipped' ? 'skipped' : 'done') : (due ?? '')}</td>
+                  <td className="digits">{block.positions === undefined ? '–' : view.started && total !== '' ? `${block.items}/${total}` : total}</td>
+                  <td className="digits"><Status over={block.ended !== undefined} skipped={block.ended === 'skipped'} /></td>
                 </tr>,
               ];
             })}
@@ -280,6 +280,18 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
       {/* The version of the app, so that an update can be told at a glance. */}
       <p className="app-version muted digits">Version {__APP_VERSION__}</p>
     </div>
+  );
+}
+
+/** The last column of the day's table: a check mark once a block is done, and nothing while it is still to come. */
+function Status({ over, skipped }: { over: boolean; skipped: boolean }) {
+  if (!over) return null;
+  return skipped ? (
+    <>skipped</>
+  ) : (
+    <span role="img" aria-label="done">
+      ✓
+    </span>
   );
 }
 

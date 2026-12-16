@@ -91,6 +91,8 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
       if (over.current) return;
       over.current = true;
       setEnded(true);
+      // What was being keyed in goes with the run: no key stays marked.
+      setFile(undefined);
       drillDone();
       done.current(answers.current);
     }, Math.max(0, seconds * 1000 - (performance.now() - started.current)));
@@ -190,8 +192,8 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
   const name = makeSquare(asked);
   const marks = new Map(flash?.marks ?? []);
   if (run.drill === 'name' && live) marks.set(name, 'asked');
-  /** What stands where nothing is asked: nothing before Start, and a dash once the run is over. The place keeps its size either way. */
-  const idle = ready ? '\u00a0' : '–';
+  /** What stands where nothing is asked, before Start and once the run is over: nothing. The place keeps its size. */
+  const idle = '\u00a0';
   /** The square's name while one is asked. */
   const shownName = live ? name : idle;
 
@@ -260,7 +262,7 @@ export function SquareRun({ run, seconds, number, gate, weights, random, head, o
         <section className="panel keys">
           <div className="answers eight">
             {FILES.map((letter) => (
-              <button type="button" key={letter} className={file === letter ? 'chosen' : undefined} onClick={() => setFile(letter)} disabled={!live}>
+              <button type="button" key={letter} className={file === letter ? 'chosen' : undefined} onClick={() => !over.current && setFile(letter)} disabled={!live}>
                 {letter}
               </button>
             ))}

@@ -21,7 +21,7 @@ import { Board } from '../Board.tsx';
 import type { DrawShape, Key } from '../Board.tsx';
 import { useReplay } from './replay.ts';
 import { useMoveText } from '../moveText.ts';
-import { AskedLine, PlayBoard, Stage, clockText, sideName, useKeys, useTick } from './shared.tsx';
+import { AskedLine, PlayBoard, Stage, hintDrawing, sideName, useKeys, useTick } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
 import { Throbber } from '../Throbber.tsx';
 
@@ -106,6 +106,8 @@ const moveText = (pos: Position | undefined, hop: Hop): string => {
   const move = pos && resolveHop(pos, hop);
   return pos && move ? makeSan(pos, move) : squares(hop);
 };
+/** The same while the line is being written: whether a move mates is yours to see, so a mate is written as the check it is. */
+const enteredText = (pos: Position | undefined, hop: Hop): string => moveText(pos, hop).replace('#', '+');
 
 const PIECES: [Role, string][] = [
   ['queen', 'Queen'],
@@ -138,9 +140,9 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const [finds, setFinds] = useState<FindTask[]>([]);
   const [found, setFound] = useState<{ pos: Position; moves: number }>();
   /**
-   * A hint was asked for: the position is a miss, and the solution is played on the board with the piece that
-   * moves marked. Asked for again at the same move, the square it goes to is marked too. `step` is the move
-   * of the solution the second hint was given at.
+   * A hint was asked for: the position is a miss, and the solution is played on the board. At each of its moves
+   * the first press of Hint marks the piece, the second shows the move as an arrow, and the third makes it.
+   * `step` is the move of the solution the last hint was given at.
    */
   const [hinted, setHinted] = useState<{ step: number; whole: boolean }>();
   /** After a miss in a line: what was wrong or left out is being put right on the board, and no longer counts. */
@@ -287,12 +289,15 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     if (!found || judging) return;
     const task = finds[0]!;
     const open = check && !check.missed ? check.finds.length : 0;
-    /** The line in hand is done: the next one, or the end. */
+    const after = found.pos.clone();
+    after.play(move);
+    /** The line in hand is done: the next one, or the end, which leaves the board as it stands. */
     const nextTask = () => {
       const rest = finds.slice(1);
       setFinds(rest);
       setHint(undefined);
       if (rest.length > 0) return setFound({ pos: rest[0]!.pos, moves: rest[0]!.moves });
+      setFound({ pos: after, moves: 0 });
       // Lines put right after a miss change nothing of the result; lines found without one make it Found.
       if (repairing) return setPhase('solution');
       finish('found', `${first}; ${open} ${open === 1 ? 'reply' : 'replies'} unanswered`);
@@ -317,8 +322,6 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     }
     const step = findStep(found.pos, move, found.moves);
     if (!step.ok) return wrong(makeSan(found.pos, move), 'does not mate in time');
-    const after = found.pos.clone();
-    after.play(move);
     if (step.mate || !step.reply) return nextTask();
     after.play(step.reply);
     setHint(undefined);
@@ -352,7 +355,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     return (
       <>
         <button type="button" className={`slot${sameSlot(slot, moveSlot) ? ' active' : ''}`} onClick={() => choose(moveSlot)}>
-          {node?.move ? written(moveText(where, node.move)) : 'tap two squares'}
+          {node?.move ? written(enteredText(where, node.move)) : 'tap two squares'}
         </button>
         {depth > 1 && node?.move && (
           <ul className="lines">
@@ -367,7 +370,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             </li>
             {node.specific.map((entry, index) => (
               <li key={`${entry.reply.from}-${entry.reply.to}`}>
-                <span className="line-lead">…{written(moveText(after, entry.reply))}</span>
+                <span className="line-lead">…{written(enteredText(after, entry.reply))}</span>
                 {lines([...path, index], depth - 1)}
                 <button type="button" className="quiet tiny" onClick={() => remove(path, index)} aria-label="Remove this line">
                   ×
@@ -376,7 +379,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             ))}
             <li>
               <button type="button" className={`slot${sameSlot(slot, replySlot) ? ' active' : ''}`} onClick={() => choose(replySlot)}>
-                {sameSlot(slot, replySlot) && reply ? `…${written(moveText(after, reply))}: now your answer` : sameSlot(slot, replySlot) ? "the other side's reply: tap two squares" : '+ a line for one reply'}
+                {sameSlot(slot, replySlot) && reply ? `…${written(enteredText(after, reply))}: now your answer` : sameSlot(slot, replySlot) ? "the other side's reply: tap two squares" : '+ a line for one reply'}
               </button>
             </li>
           </ul>
@@ -389,12 +392,14 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const elapsed = (performance.now() - started.current) / 1000;
   const task = finds[0];
 
-  /** Whether the hint for the move to play shows the whole move. */
-  const hintWhole = hinted !== undefined && hinted.whole && hinted.step === replay.step;
-  const hintMarks =
-    hinted && replay.next && !replay.waiting
-      ? new Map<Key, string>(hintWhole ? [[makeSquare(replay.next.from), 'asked'], [makeSquare(replay.next.to), 'asked']] : [[makeSquare(replay.next.from), 'asked']])
-      : undefined;
+  /** The move a hint was given for, as long as it is the one to play: each new position starts without one. */
+  const hintMove = hinted?.step === replay.step && !replay.waiting ? replay.next : undefined;
+  /** Hint while the solution is played: the piece, then the move, then the move is made and the other side replies. */
+  const nextHint = () => {
+    if (!hintMove) setHinted({ step: replay.step, whole: false });
+    else if (!hinted?.whole) setHinted({ step: replay.step, whole: true });
+    else replay.play(hintMove);
+  };
 
   const board =
     phase === 'write' ? (
@@ -417,13 +422,14 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           </div>
         )}
       </div>
-    ) : phase === 'find' && found ? (
-      <PlayBoard pos={found.pos} orientation={turn} canMove={!judging} onPlay={playFind} />
+    ) : found && (phase === 'find' || (phase === 'solution' && !mustReplay)) ? (
+      // Once the last line was found the board stays as it stands, with nothing more to play.
+      <PlayBoard pos={found.pos} orientation={turn} canMove={phase === 'find' && !judging} onPlay={playFind} />
     ) : phase === 'checking' || phase === 'failed' || !mustReplay ? (
-      // Nothing to play: while the engine checks, and once the answer was right or its lines were put right.
+      // Nothing to play: while the engine checks, and once the written lines held.
       <Board fen={makeFen(start.toSetup())} orientation={turn} turn={turn} check={start.isCheck()} />
     ) : (
-      <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} marks={hintMarks} onPlay={replay.play} />
+      <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} {...hintDrawing(hintMove, hinted?.whole === true)} onPlay={replay.play} />
     );
 
   // Next stands at the right end of the line above once the position has its result. It waits only where the solution has to be played.
@@ -457,12 +463,11 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     >
       {phase === 'write' && (
         <section className="panel">
-          {/* Right under the board, as in every drill: Hint at the right. The time spent stands at the left of it. */}
+          {/* Right under the board, as in every drill: Hint at the right. Commit stands at the left of it. */}
           <div className="verdict-row">
-            <p className="clock digits">
-              {clockText(elapsed)}
-              {elapsed > softLimitSeconds && <span className="nudge"> · time to commit, even if unsure</span>}
-            </p>
+            <button type="button" onClick={commit} disabled={!plan.move}>
+              Commit
+            </button>
             {/* The way on without a first move: a miss, and the solution is played with the piece to move marked. */}
             <button
               type="button"
@@ -475,17 +480,16 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
               Hint
             </button>
           </div>
-          <p className="muted small">The board is locked. Tap two squares to write a move; tap a line to change it.</p>
+          {elapsed > softLimitSeconds ? (
+            <p className="small nudge">Time to commit, even if unsure.</p>
+          ) : (
+            <p className="muted small">The board is locked. Tap two squares to write a move; tap a line to change it.</p>
+          )}
           <div className="plan">
             <span className="line-lead">your first move</span>
             {lines([], moves)}
           </div>
           {hint && <p className="problem">{hint}</p>}
-          <div className="actions">
-            <button type="button" onClick={commit} disabled={!plan.move}>
-              Commit
-            </button>
-          </div>
         </section>
       )}
       {phase === 'checking' && (
@@ -523,9 +527,9 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
               {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
             </p>
-            {/* After a hint: once more for the square the piece goes to. */}
+            {/* After a hint: more of it, move by move to the end of the solution. */}
             {hinted && !replay.done && (
-              <button type="button" className="quiet" onClick={() => setHinted({ step: replay.step, whole: true })} disabled={replay.waiting || hintWhole}>
+              <button type="button" className="quiet" onClick={nextHint} disabled={replay.waiting}>
                 Hint
               </button>
             )}

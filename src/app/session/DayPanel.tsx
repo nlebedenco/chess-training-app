@@ -2,6 +2,7 @@
 // wide screen, where there is room for what a phone has to hide.
 
 import { createContext, useContext } from 'react';
+import type { BlockName } from '../../core/config/schema.ts';
 import type { SessionView } from '../../core/session/session.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
@@ -11,6 +12,8 @@ export interface DayNow {
   view: SessionView;
   /** The training the session runs on: the device's own, or the one of a repeat. */
   training: Training;
+  /** How many positions each block has today, once that is worked out. */
+  totals?: ReadonlyMap<BlockName, number> | undefined;
   /** The block in progress and the seconds of its open sitting, which the record does not have yet. */
   running?: { block: string; seconds: number };
 }
@@ -22,7 +25,7 @@ const minutes = (seconds: number): string => String(Math.floor(seconds / 60));
 export function DayPanel() {
   const day = useContext(DayContext);
   if (!day) return null;
-  const { view, running, training } = day;
+  const { view, running, training, totals } = day;
   return (
     <section className="panel day-panel" aria-label="Today's blocks">
       <h2>
@@ -50,7 +53,7 @@ export function DayPanel() {
               <span>{BLOCK_NAMES[block.block]}</span>
               <span className="digits">
                 {/* A block is told by its one limit: minutes used of its minutes, or positions done of its positions. */}
-                {block.seconds === undefined ? `${block.items}/${block.positions ?? '–'}` : `${minutes(used)}/${minutes(block.seconds)}`}
+                {block.seconds === undefined ? `${block.items}/${totals?.get(block.block) ?? block.positions ?? '–'}` : `${minutes(used)}/${minutes(block.seconds)}`}
                 {block.ended ? ' ✓' : ''}
               </span>
             </li>,

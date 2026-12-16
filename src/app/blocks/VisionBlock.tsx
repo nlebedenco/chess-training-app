@@ -6,8 +6,10 @@
 // A run ends when its time is up, and stays on screen as it stood, with Next at the top right: nothing changes
 // place until that is tapped. Then the next run is on screen, drawn as it will be and waiting for Start, off the
 // clock. In a repeat a run can be skipped, running or waiting. Nothing is said about the run that ended: Progress has its figures.
+// After the last run there is nothing to show: what was on screen stays until the session has gone on.
 
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { SQUARE_DRILLS, squareWeights } from '../../core/drills/squares.ts';
 import type { VisionRun as SquaresRun } from '../../core/drills/squares.ts';
 import { RUN_NAMES, drillMinutes, itemWeights, planVision, reachPieces, runKey, runsOn, targetSeconds, visionSeconds } from '../../core/drills/vision.ts';
@@ -18,7 +20,6 @@ import type { Training, VisionFields } from '../../core/training/training.ts';
 import { ItemRun } from '../drills/ItemRun.tsx';
 import { SquareRun } from '../drills/SquareRun.tsx';
 import type { RunHead } from '../drills/shared.tsx';
-import { Throbber } from '../Throbber.tsx';
 import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
@@ -73,6 +74,8 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
   const runner = useRunner<Planned>({ clock, paused, next, onEnd });
   /** The keeping of the last run's answers. */
   const saved = useRef<Promise<unknown>>(undefined);
+  /** What is on screen: it stays there after the last run. */
+  const last = useRef<ReactNode>(null);
   /** The run whose time is up: it stays on screen until Next is tapped. */
   const [over, setOver] = useState<number>();
 
@@ -152,17 +155,13 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
     );
   };
 
-  if (!runner.current || runner.loading) {
-    // Paused: the session says so above this line, and there is nothing to add to it.
-    if (paused) return <BlockWait head={head} />;
+  // Paused: the session says so above this line, and there is nothing to add to it.
+  if (paused) return <BlockWait head={head} />;
+  if (runner.current && !runner.loading) last.current = show(runner.current.item, runner.current.key);
+  else {
     const done = plan.findIndex((entry) => !entry.done);
     const coming = plan[done];
-    if (coming && go) return show({ run: coming.run, reason: coming.reason, number: done + 1, seconds: secondsOf(coming), gate: false }, `waiting ${done}`, { onStart: () => go('start') });
-    return (
-      <BlockWait head={head}>
-        <Throbber label="Getting the next run" />
-      </BlockWait>
-    );
+    if (coming) last.current = show({ run: coming.run, reason: coming.reason, number: done + 1, seconds: secondsOf(coming), gate: false }, `waiting ${done}`, { onStart: () => go?.('start') });
   }
-  return show(runner.current.item, runner.current.key);
+  return last.current;
 }

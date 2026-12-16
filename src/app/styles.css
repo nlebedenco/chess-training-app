@@ -340,6 +340,11 @@ button.plus {
   margin: 0;
 }
 
+/* Text under the row keeps its distance from the buttons. */
+.verdict-row + p {
+  margin-top: 10px;
+}
+
 /* The button at the end of the row stands at its right. */
 .verdict-row .to-end,
 .verdict-row button:only-child,
@@ -730,15 +735,7 @@ input[type='checkbox'] {
   background: rgb(0 0 0 / 55%);
 }
 
-.clock {
-  font-size: 1.5rem;
-  font-weight: 650;
-  margin: 2px 0 6px;
-}
-
 .nudge {
-  font-size: 0.95rem;
-  font-weight: 500;
   color: var(--accent);
 }
 
@@ -1269,11 +1266,11 @@ button.tiny {
 }
 
 .day-table th:nth-child(3) {
-  width: 27%;
+  width: 25%;
 }
 
 .day-table:not(.figures) th:nth-child(4) {
-  width: 13%;
+  width: 15%;
   padding-right: 0;
 }
 

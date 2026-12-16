@@ -2,22 +2,20 @@
 // from when the position appears, and not shown; one wrong move is a miss.
 // After a miss the solution is shown and played once on the board.
 //
-// Hint is the way on for a position that is not found: it is a miss too, and
-// marks the piece that moves; asked for again, the square it goes to as well.
-// The move is then played on the board, and the solution is not written out
-// until it was.
+// Hint is the way on for a position that is not found: it is a miss too. At
+// each move of the line the first press marks the piece that moves, the second
+// shows the move as an arrow, and the third makes it. The solution is not
+// written out until it was played.
 
 import { makeSan } from 'chessops/san';
 import type { NormalMove } from 'chessops/types';
-import { makeSquare } from 'chessops/util';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Answer } from '../../core/drills/grading.ts';
 import { acceptsMove, mainLine, solutionText, startOf } from '../../core/sets/solution.ts';
 import type { PositionItem } from '../../core/training/queues.ts';
-import type { Key } from '../Board.tsx';
 import { useMoveText } from '../moveText.ts';
-import { AskedLine, PlayBoard, Stage, seconds, sideName, useKeys } from './shared.tsx';
+import { AskedLine, PlayBoard, Stage, hintDrawing, seconds, sideName, useKeys } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
 
 export interface LineAnswer {
@@ -58,7 +56,7 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
   const [pos, setPos] = useState(start);
   const [waiting, setWaiting] = useState(false);
   const [outcome, setOutcome] = useState<{ answer: Answer; ms: number; shown: string | undefined }>();
-  /** The hint asked for: at which move of the line it was asked for last, and whether the square the piece goes to is shown too. */
+  /** The hint asked for: at which move of the line it was asked for last, and whether the whole move is shown. */
   const [hint, setHint] = useState<{ step: number; whole: boolean }>();
   const started = useRef(performance.now());
   const timers = useRef<number[]>([]);
@@ -120,7 +118,7 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
         const after = pos.clone();
         after.play(move);
         setPos(after);
-            answer('wrong', san);
+        answer('wrong', san);
       } else if (advance(move, step)) answer('right');
     } else if (phase === 'replay') {
       // Only the solution's own move is taken; anything else goes back.
@@ -135,14 +133,16 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
     if ((key === 'Enter' || key === ' ') && (phase === 'replayed' || phase === 'right')) next();
   });
 
-  /** Hint: the first one makes the position a miss and marks the piece that moves; asked for again at the same move, it marks where the piece goes. */
+  /** Hint: the first one makes the position a miss. At each move: the piece, then the move as an arrow, then the move is made. */
   const giveHint = () => {
     if (waiting) return;
     if (phase === 'solve') {
       setHint({ step: 0, whole: false });
       answer('unknown', 'hint');
     } else if (phase === 'replay' && hint) {
-      setHint({ step, whole: true });
+      if (hint.step !== step) setHint({ step, whole: false });
+      else if (!hint.whole) setHint({ step, whole: true });
+      else if (expected) play(expected);
     }
   };
 
@@ -150,16 +150,12 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
   const missed = outcome !== undefined && outcome.answer !== 'right';
   const hinted = hint !== undefined && (phase === 'missed' || phase === 'replay');
   const expected = line[step]?.move;
-  /** Whether the hint for the move to play shows the whole move. */
-  const whole = hint !== undefined && hint.whole && hint.step === step;
-  const marks =
-    hinted && phase === 'replay' && expected && !waiting
-      ? new Map<Key, string>(whole ? [[makeSquare(expected.from), 'asked'], [makeSquare(expected.to), 'asked']] : [[makeSquare(expected.from), 'asked']])
-      : undefined;
+  /** The move the hint was given for, as long as it is the one to play: each new position starts without one. */
+  const hintMove = phase === 'replay' && hint?.step === step && !waiting ? expected : undefined;
 
   return (
     <Stage
-      board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} marks={marks} onPlay={play} />}
+      board={<PlayBoard pos={pos} orientation={turn} canMove={(phase === 'solve' || phase === 'replay') && !waiting} {...hintDrawing(hintMove, hint?.whole === true)} onPlay={play} />}
       // Whose move it is stands in the line above the drill, beside its count or time. Neither the theme nor a
       // second try is named.
       head={head?.(undefined, { text: `${sideName(turn)} to move` })}
@@ -171,7 +167,7 @@ export function LineDrill({ item, head, onAnswer, onNext, onAuto }: LineDrillPro
         <div className="verdict-row">
           {phase === 'right' && outcome ? <p className="prompt verdict-right">Right · {seconds(outcome.ms)}</p> : phase !== 'solve' ? <p className="prompt verdict-wrong">A miss</p> : null}
           {(phase === 'solve' || hinted) && (
-            <button type="button" className="quiet" onClick={giveHint} disabled={waiting || whole}>
+            <button type="button" className="quiet" onClick={giveHint} disabled={waiting}>
               Hint
             </button>
           )}

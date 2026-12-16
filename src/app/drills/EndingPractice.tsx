@@ -9,12 +9,11 @@
 // either side can be given another move. A move of yours is still answered:
 // by the reply already on the line, or else by the best defense. Nothing is
 // recorded, so there is nothing to give up or skip. A hint can be asked for
-// in any position: it marks the piece of the best move, and asked for again
-// the square the piece goes to. Asked for before the try has its result, it
-// makes the try a failed one. The next position can be asked for once the try
+// in any position: it marks the piece of the best move, asked for again it
+// shows the move as an arrow, and a third time it makes the move. Asked for
+// before the try has its result, it makes the try a failed one. The next position can be asked for once the try
 // is over.
 
-import type { Key } from '../Board.tsx';
 import type { NormalMove } from 'chessops/types';
 import { makeUci, parseUci } from 'chessops/util';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
@@ -27,7 +26,7 @@ import { Line } from '../../core/drills/line.ts';
 import type { TableAnswer, Tablebase } from '../../core/drills/tablebase.ts';
 import { useMoveText } from '../moveText.ts';
 import { ENDING_NAMES, tryText } from './endingText.ts';
-import { AskedLine, Navigator, PlayBoard, Stage, clockText, sideName, useKeys, useLasting, useTick } from './shared.tsx';
+import { AskedLine, Navigator, PlayBoard, Stage, clockText, hintDrawing, sideName, useKeys, useLasting, useTick } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
 
 export interface EndingPracticeProps {
@@ -70,8 +69,8 @@ interface Play {
   /** The moves made in a try that a hint was asked for. */
   triedMoves?: number;
   outcome?: Outcome;
-  /** The hint given for a position: the squares of its best move, and whether the square the piece goes to is shown too. */
-  hint?: { fen: string; from: Key; to: Key; whole: boolean };
+  /** The hint given for a position: its best move, and whether the whole move is shown. */
+  hint?: { fen: string; move: NormalMove; whole: boolean };
   /** What the tablebase is being asked for; nothing when it is not being asked. */
   waiting?: string;
   problem?: string;
@@ -228,14 +227,15 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
 
   /**
    * Marks the piece of the best move in the position on the board: the move that mates soonest, or for the
-   * defender the one that resists longest. Asked for again in the same position, it marks the square the
-   * piece goes to as well. Asked for before the try has its result, it makes the try a failed one.
+   * defender the one that resists longest. Asked for again in the same position, it shows the move
+   * as an arrow, and after that it makes the move. Asked for before the try has its result, it makes the try a failed one.
    */
   const giveHint = () => {
     const at = line.node(now.at);
     const pos = line.position(at.id);
     if (now.par === undefined || now.waiting !== undefined || pos.isEnd()) return;
     if (now.hint?.fen === at.fen) {
+      if (now.hint.whole) return move(now.hint.move);
       now.hint.whole = true;
       return redraw();
     }
@@ -249,7 +249,8 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       () => probe(at.fen),
       (answer) => {
         const best = pos.turn === winner ? bestAttack(answer) : bestDefense(answer);
-        if (best) now.hint = { fen: at.fen, from: best.uci.slice(0, 2) as Key, to: best.uci.slice(2, 4) as Key, whole: false };
+        const bestMove = best && (parseUci(best.uci) as NormalMove | undefined);
+        if (bestMove) now.hint = { fen: at.fen, move: bestMove, whole: false };
       },
     );
   };
@@ -299,7 +300,6 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
   const tokens = line.text();
   // A hint is for the position on the board, as long as there is a move to make in it.
   const hint = now.hint?.fen === node.fen ? now.hint : undefined;
-  const marks = hint && new Map<Key, string>(hint.whole ? [[hint.from, 'asked'], [hint.to, 'asked']] : [[hint.from, 'asked']]);
   const offered = !ended && (now.par !== undefined || now.waiting === 'par');
 
   return (
@@ -309,7 +309,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
           pos={shown}
           orientation={winner}
           canMove={!busy && now.par !== undefined && !ended && !(now.trying && now.problem !== undefined)}
-          marks={marks}
+          {...hintDrawing(hint?.move, hint?.whole === true)}
           onPlay={move}
         />
       }
@@ -331,7 +331,7 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
         <div className="verdict-row">
           <Navigator atStart={node.id === 0} atEnd={node.id === line.end} disabled={busy} onBack={() => step(-1)} onForward={() => step(1)} />
           {offered && (
-            <button type="button" className="quiet to-end" onClick={giveHint} disabled={busy || now.par === undefined || hint?.whole === true}>
+            <button type="button" className="quiet to-end" onClick={giveHint} disabled={busy || now.par === undefined}>
               Hint
             </button>
           )}

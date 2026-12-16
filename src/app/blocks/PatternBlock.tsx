@@ -10,7 +10,7 @@ import type { PositionItem } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { LineDrill } from '../drills/LineDrill.tsx';
 import type { LineAnswer } from '../drills/LineDrill.tsx';
-import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import { BLOCK_NAMES, BlockHead, BlockWait, countText, useRunner } from './runner.tsx';
 import { Throbber } from '../Throbber.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
@@ -31,10 +31,10 @@ const READ_AHEAD = 200;
 
 const GRADE_NAMES = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' } as const;
 
-export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, clock, paused, controls, onEnd }: PatternBlockProps) {
+export function PatternBlock({ training, block, limits, total, reviewsOnly, newLimit, clock, paused, controls, onEnd }: PatternBlockProps) {
   const routine = training.config!.routine;
   const title = BLOCK_NAMES[block]!;
-  const run = useRef<{ queue: PositionItem[]; retries: PositionItem[]; done: number; short: string[] } | undefined>(undefined);
+  const run = useRef<{ queue: PositionItem[]; retries: PositionItem[]; done: number; /** The positions the block has today, those done included. */ total: number; short: string[] } | undefined>(undefined);
 
   const next = async (): Promise<Next<Shown>> => {
     if (!run.current) {
@@ -55,7 +55,7 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
         const position = await training.store.position(line.item);
         if (position) retries.push({ id: line.item, set: line.set, kind: 'review', form: '', position });
       }
-      run.current = { queue, retries, done, short };
+      run.current = { queue, retries, done, total: done + queue.length, short };
     }
     const now = run.current;
     if (clock.expired()) return { end: 'time' };
@@ -112,7 +112,7 @@ export function PatternBlock({ training, block, limits, reviewsOnly, newLimit, c
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
+  const count = limits.positions === undefined ? undefined : countText(at.current ?? done + 1, run.current?.total ?? total ?? limits.positions);
   const short = run.current?.short ?? [];
   const head = (next?: ReactNode, note?: HeadNote) => (
     <>

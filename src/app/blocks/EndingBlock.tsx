@@ -19,13 +19,13 @@ import type { EndingItem } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { EndingDrill } from '../drills/EndingDrill.tsx';
 import type { EndingAnswer } from '../drills/EndingDrill.tsx';
-import { BLOCK_NAMES, BlockHead, BlockWait, useRunner } from './runner.tsx';
+import { BLOCK_NAMES, BlockHead, BlockWait, countText, useRunner } from './runner.tsx';
 import { Throbber } from '../Throbber.tsx';
 import type { BlockProps, Next } from './runner.tsx';
 
-export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, paused, controls, onEnd }: BlockProps & { training: Training; tablebase: Tablebase }) {
+export function EndingBlock({ training, tablebase, limits, total, reviewsOnly, clock, paused, controls, onEnd }: BlockProps & { training: Training; tablebase: Tablebase }) {
   const routine = training.config!.routine;
-  const run = useRef<{ items: EndingItem[]; extras: number; example?: string; set?: string; done: number } | undefined>(undefined);
+  const run = useRef<{ items: EndingItem[]; extras: number; example?: string; set?: string; done: number; total: number } | undefined>(undefined);
   const [, lookAgain] = useReducer((count: number) => count + 1, 0);
 
   const next = async (): Promise<Next<EndingItem>> => {
@@ -41,6 +41,7 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
         ...(example === undefined ? {} : { example }),
         ...(plan.current?.set === undefined ? {} : { set: plan.current.set }),
         done: mine.length,
+        total: Math.min(limits.positions ?? Infinity, mine.length + plan.items.length + plan.extras),
       };
     }
     const now = run.current;
@@ -101,7 +102,9 @@ export function EndingBlock({ training, tablebase, limits, reviewsOnly, clock, p
   };
 
   const done = run.current?.done ?? 0;
-  const count = limits.positions === undefined ? undefined : `${Math.min(at.current ?? done + 1, limits.positions)}/${limits.positions}`;
+  // The fresh extras that are still to come are counted with the positions.
+  const all = run.current?.total ?? total ?? limits.positions;
+  const count = limits.positions === undefined ? undefined : countText(at.current ?? done + 1, all);
   const head = (next?: ReactNode, note?: HeadNote) => <BlockHead title={BLOCK_NAMES.endings!} clock={clock} count={count} note={note} controls={controls} next={next} />;
 
   if (offline) {

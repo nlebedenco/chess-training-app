@@ -5,7 +5,7 @@ import type { Position } from 'chessops/chess';
 import { chessgroundDests } from 'chessops/compat';
 import { makeFen } from 'chessops/fen';
 import type { NormalMove, Role } from 'chessops/types';
-import { parseSquare } from 'chessops/util';
+import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { moveFromSquares } from '../../core/chess/position.ts';
@@ -152,6 +152,17 @@ export function Navigator({ atStart, atEnd, disabled = false, onBack, onForward 
       </button>
     </div>
   );
+}
+
+/**
+ * What a hint draws on the board, the same in every drill. Its first step marks the piece that moves, and the
+ * second shows the move as an arrow. The third makes the move, so it draws nothing; after it, and after any
+ * other move, Hint starts over with the piece.
+ */
+export function hintDrawing(move: { from: number; to: number } | undefined, whole: boolean): { marks?: Map<Key, string>; shapes?: DrawShape[] } {
+  if (!move) return {};
+  const from = makeSquare(move.from);
+  return { marks: new Map([[from, 'asked']]), ...(whole ? { shapes: [{ orig: from, dest: makeSquare(move.to), brush: 'green' }] } : {}) };
 }
 
 const PROMOTIONS: [Role, string][] = [

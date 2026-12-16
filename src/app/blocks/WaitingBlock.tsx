@@ -10,14 +10,14 @@ import type { BlockProgress } from '../../core/session/session.ts';
 import { Board, EMPTY_BOARD } from '../Board.tsx';
 import { Stage } from '../drills/shared.tsx';
 import { BlockClock } from './clock.ts';
-import { BLOCK_NAMES, BlockHead } from './runner.tsx';
+import { BLOCK_NAMES, BlockHead, countText } from './runner.tsx';
 
-export function WaitingBlock({ block, controls, onStart }: { block: BlockProgress; controls?: ReactNode; onStart: () => void }) {
+export function WaitingBlock({ block, total, controls, onStart }: { block: BlockProgress; /** How many positions the block has today; nothing while that is being worked out. */ total: number | undefined; controls?: ReactNode; onStart: () => void }) {
   // A clock that stands still: the line above shows what the block has left.
   const clock = useMemo(() => new BlockClock(block.seconds, block.usedSeconds), [block.seconds, block.usedSeconds]);
   // Before Start the count says how many positions are done, 0 of all at first, as a block limited by time shows
   // the time it has. Once a position is on screen the count is its number.
-  const count = block.positions === undefined ? undefined : `${Math.min(block.items, block.positions)}/${block.positions}`;
+  const count = block.positions === undefined ? undefined : total === undefined ? '' : countText(block.items, total);
   return (
     <Stage
       board={<Board fen={EMPTY_BOARD} orientation="white" coordinates={block.block !== 'knight'} />}
