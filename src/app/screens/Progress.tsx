@@ -569,10 +569,10 @@ function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; t
       </div>
       <p className="small digits">
         <span className="muted">Slowest: </span>
-        {slowest.length === 0 ? 'none over the target' : slowest.map((stat) => `${squareName(stat.square)} ${secs(stat.ms)}`).join(', ')}
+        {slowest.length === 0 ? 'none over the target' : slowest.map((stat) => `${squareName(stat.square)} (${secs(stat.ms)})`).join(', ')}
         <br />
         <span className="muted">Most missed: </span>
-        {missed.length === 0 ? 'none' : missed.map((stat) => `${squareName(stat.square)} ${stat.wrong} of ${stat.asked}`).join(', ')}
+        {missed.length === 0 ? 'none' : missed.map((stat) => `${squareName(stat.square)} (${stat.wrong} of ${stat.asked})`).join(', ')}
       </p>
     </figure>
   );
