@@ -123,12 +123,12 @@ export const HeadOver = createContext(false);
 /**
  * The line above a drill: the way back where there is one, the block, how far it is, and its buttons. How far it is
  * is told by the block's one limit: the time left, counting down, for a block limited by its time, and the
- * number of the position on screen of all, counting up from 1, for one limited by its positions. A block with neither shows the time
- * spent. A note of the drill follows: whose move it is, or how the answer went. A bare line leaves all of that
+ * number of the position on screen of all, counting up from 1, for one limited by its positions. A run
+ * with neither, in Practice, shows none. A note of the drill follows: whose move it is, or how the answer went. A bare line leaves all of that
  * out; a time given takes the place of the block's own. Next, where the screen has one, is its last button, at
  * the top right.
  */
-export function BlockHead({ title, clock, count, time, note, tag, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; note?: HeadNote | undefined; /** A tag that leads the line under the title, such as Practice's "not recorded". */ tag?: ReactNode; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
+export function BlockHead({ title, clock, count, time, note, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; note?: HeadNote | undefined; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
   useTick(500, !bare);
   const inherited = useContext(HeadBack);
   const over = useContext(HeadOver);
@@ -141,14 +141,12 @@ export function BlockHead({ title, clock, count, time, note, tag, bare = false, 
           <h2>{title}</h2>
           {!bare && (
             <p className="muted small digits">
-              {tag}
-              {/* A block with neither a count nor a time limit shows the time spent, unless a tag says all there is to say. */}
-              {[count, time ?? (Number.isFinite(left) ? (left > 0 ? clockText(left) : 'time is up') : count === undefined && tag === undefined ? clockText(clock.usedSeconds()) : undefined)]
+              {[count, time ?? (Number.isFinite(left) ? (left > 0 ? clockText(left) : 'time is up') : undefined)]
                 .filter((part) => part !== undefined)
                 .join(' · ')}
               {note && (
                 <>
-                  {(count !== undefined || time !== undefined || Number.isFinite(left) || tag === undefined) && ' · '}
+                  {(count !== undefined || time !== undefined || Number.isFinite(left)) && ' · '}
                   <span className={note.tone}>{note.text}</span>
                 </>
               )}

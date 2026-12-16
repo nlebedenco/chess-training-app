@@ -1,10 +1,10 @@
 // Practice: a tile per drill. A tile opens the drill's own screen, which holds
 // its options (a count, a duration or no limit, the side, the collection or
-// theme) and Start; they give way to the drill once it runs. Set positions come
-// only from those the routine has already shown. An ending is practiced on
-// fresh positions made from its pieces, one after the other until it is
-// stopped, each open to exploring. Nothing is recorded; a summary is shown at
-// the end and then dropped.
+// theme) and Continue; they give way to the drill, which waits for Start as it
+// does in the routine. Set positions come only from those the routine has
+// already shown. An ending is practiced on fresh positions made from its
+// pieces, one after the other until it is stopped, each open to exploring.
+// Nothing is recorded; a summary is shown at the end and then dropped.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -117,9 +117,13 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
   const [positionMinutes, setPositionMinutes] = useState<number>();
   const [source, setSource] = useState('');
   const [side, setSide] = useState<'white' | 'black'>('white');
-  const [running, setRunning] = useState<{ choice: Choice; key: number }>();
+  /** The run chosen with Continue. It has a key once Start is tapped, and waits for that until then. */
+  const [running, setRunning] = useState<{ choice: Choice; key?: number }>();
   const [summary, setSummary] = useState<Summary>();
 
+  if (running && running.key === undefined) {
+    return <WaitingRun training={training} choice={running.choice} onStart={() => setRunning({ choice: running.choice, key: Date.now() })} onBack={() => setRunning(undefined)} />;
+  }
   if (running) {
     return (
       <PracticeRun
@@ -143,7 +147,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
           <h1>Practice</h1>
           <SyncStatus />
         </header>
-        <p className="muted">Choose a drill for free practice. Results will not affect the training routine.</p>
+        <p className="muted">Choose a drill for free practice. Results are not recorded and will not affect the training routine.</p>
         {GROUPS.map((group) => {
           const mine = tiles.filter((item) => item.group === group);
           if (mine.length === 0) return null;
@@ -177,7 +181,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
     );
   }
 
-  // The drill's own screen: its options and Start, which give way to the drill once it runs, and the last run's result.
+  // The drill's own screen: its options and Continue, which give way to the drill, and the last run's result.
   const isVision = tile.kind === 'vision';
   const minuteChoices = isVision ? MINUTES.vision : MINUTES.other;
   const chosenMinutes = minutes !== undefined && minuteChoices.includes(minutes) ? minutes : minuteChoices[1]!;
@@ -207,9 +211,6 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
       />
       <div>
         <h2>{tile.name}</h2>
-        <p className="muted small digits">
-          <NotRecorded />
-        </p>
       </div>
     </section>
   );
@@ -303,38 +304,27 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
         </div>
       )}
       {tile.kind !== 'vision' && tile.kind !== 'knight' && !tile.ending && <p className="muted small">{plural(positions, 'position')} to draw from, in mixed order, each once.</p>}
-      <div className="actions">
-        <button
-          type="button"
-          autoFocus
-          onClick={() => {
-            setSummary(undefined);
-            setRunning({ choice, key: Date.now() });
-          }}
-        >
-          Start
-        </button>
-      </div>
     </section>
+  );
+
+  /** Continue stands where Start comes after it: at the bottom of a phone's screen, as wide as the drill. */
+  const onward = (
+    <div className="actions drill-start">
+      <button type="button" autoFocus onClick={() => setRunning({ choice })}>
+        Continue
+      </button>
+    </div>
   );
 
   // A drill with a board keeps its place on the screen: on a wide screen the board is there before the drill starts.
   const boarded = tile.kind === 'vision' ? BOARD_RUNS.includes(run!.drill) : true;
-  if (boarded) {
-    const bare = tile.kind === 'vision' || tile.kind === 'knight';
-    return (
-      <Stage result board={<Board fen={EMPTY_BOARD} orientation={sided ? side : 'white'} coordinates={!bare} />} head={head}>
-        {result}
-        {options}
-      </Stage>
-    );
-  }
+  const bare = tile.kind === 'vision' || tile.kind === 'knight';
   return (
-    <div className="page drill-page">
-      {head}
+    <Stage result board={boarded ? <Board fen={EMPTY_BOARD} orientation={sided ? side : 'white'} coordinates={!bare} /> : undefined} head={head}>
       {result}
       {options}
-    </div>
+      {onward}
+    </Stage>
   );
 }
 
@@ -378,6 +368,32 @@ class Tally {
   }
 }
 
+/**
+ * A run that waits for Start, off the clock: drawn as the drill will be, as in the routine, so that nothing moves
+ * when Start is tapped. The way back leads to the options.
+ */
+function WaitingRun({ training, choice, onStart, onBack }: { training: Training; choice: Choice; onStart: () => void; onBack: () => void }) {
+  const { tile, limit } = choice;
+  // A clock that stands still: the line above shows what the run has.
+  const clock = useMemo(() => new BlockClock(limitSeconds(limit)), [limit]);
+  if (tile.kind === 'vision') return <VisionPractice training={training} choice={choice} waiting={{ onStart, onBack }} onEnd={onBack} />;
+  // The line is the one the drill begins with: Knight routes shows no count, and an ending the time of its position.
+  const count = tile.kind === 'knight' || tile.ending ? undefined : limit.by === 'count' ? `0/${limit.value}` : '0 done';
+  return (
+    <Stage
+      board={<Board fen={EMPTY_BOARD} orientation="white" coordinates={tile.kind !== 'knight'} />}
+      head={<BlockHead title={tile.name} clock={clock} count={count} time={tile.ending ? clockText(choice.positionSeconds ?? 0) : undefined} back={<BackArrow label="Back to the options" onBack={onBack} />} />}
+      prompt={<p className="asked square-name" />}
+    >
+      <div className="actions drill-start">
+        <button type="button" onClick={onStart} autoFocus>
+          Start
+        </button>
+      </div>
+    </Stage>
+  );
+}
+
 /** A practice run: the drill's own component, with the answers counted here instead of recorded. */
 export function PracticeRun({ training, tablebase, choice, onEnd }: RunProps) {
   // While a drill runs, the navigation gives way on a phone, the screen stays on, and the app does not update itself.
@@ -403,17 +419,19 @@ function StopArrow({ onStop }: { onStop: () => void }) {
   return <BackArrow label="Stop" onBack={onStop} />;
 }
 
-function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>) {
+function VisionPractice({ training, choice, waiting, onEnd }: Omit<RunProps, 'tablebase'> & { /** Given while the run waits for Start. */ waiting?: { onStart: () => void; onBack: () => void } }) {
   const routine = training.config!.routine;
   const run = choice.run!;
   // Without a limit the run goes on until it is stopped.
   const total = limitSeconds(choice.limit);
   const clock = useMemo(() => new BlockClock(total), [total]);
   const tally = useRef(new Tally(['Right', 'Wrong']));
+  const held = waiting !== undefined;
   useEffect(() => {
+    if (held) return;
     clock.start();
     return () => clock.stop();
-  }, [clock]);
+  }, [clock, held]);
 
   const end = (by: EndedBy) => {
     clock.stop();
@@ -421,25 +439,22 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   };
   const count = (answer: VisionFields) => tally.current.add(answer.ok === '1' ? 'Right' : 'Wrong', Number(answer.ms));
   /**
-   * The line above a run: its name with the side, and the time beside the "not recorded" tag. It has no Next: a run's Next
+   * The line above a run: its name with the side, and the time. It has no Next: a run's Next
    * comes only when the run is over, and would lead where the back arrow leads.
    */
   const runHead = ({ title, time }: RunHead) => (
     <section className="panel block-head">
-      <StopArrow onStop={() => end('stopped')} />
+      {waiting ? <BackArrow label="Back to the options" onBack={waiting.onBack} /> : <StopArrow onStop={() => end('stopped')} />}
       <div>
         <h2>{title}</h2>
-        <p className="muted small digits">
-          <NotRecorded />
-          {time}
-        </p>
+        <p className="muted small digits">{time}</p>
       </div>
     </section>
   );
   const targetMs = targetSeconds(run.drill, routine, askedStep(training.state, runKey(run), routine)) * 1000;
   // The weak items come more often, as in the routine's later runs of a day.
   if (isSquares(run)) {
-    return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={runHead} onAnswer={count} onDone={() => end('time')} />;
+    return <SquareRun run={run} seconds={total} number={1} gate={false} weights={squareWeights(training.vision, run, targetMs)} random={training.random} head={runHead} onAnswer={count} onDone={() => end('time')} preview={waiting} />;
   }
   return (
     <ItemRun
@@ -455,12 +470,10 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       head={runHead}
       onAnswer={count}
       onDone={() => end('time')}
+      preview={waiting}
     />
   );
 }
-
-/** The tag that tells a Practice drill from the routine's: nothing of it is recorded. */
-const NotRecorded = () => <span className="chip">not recorded</span>;
 
 /** The time a run has left, counting down by itself. */
 function Countdown({ clock }: { clock: BlockClock }) {
@@ -492,7 +505,6 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       <div>
         <h2>Knight routes</h2>
         <p className="muted small digits">
-          <NotRecorded />
           {limit.by === 'minutes' && <Countdown clock={clock} />}
         </p>
       </div>
@@ -636,11 +648,10 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       <div className="block-title">
         <h2>{tile.name}</h2>
         <p className="muted small digits">
-          <NotRecorded />
           {time}
           {note && (
             <>
-              {' · '}
+              {time && ' · '}
               <span className={note.tone}>{note.text}</span>
             </>
           )}
@@ -658,7 +669,6 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       title={tile.name}
       clock={clock}
       note={note}
-      tag={<NotRecorded />}
       count={choice.only ? undefined : limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}
       back={<StopArrow onStop={() => end('stopped')} />}
       next={over ? undefined : next}

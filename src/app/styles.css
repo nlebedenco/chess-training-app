@@ -836,9 +836,9 @@ input[type='checkbox'] {
   margin: 0;
 }
 
-/* A tag that leads the line under the title keeps its distance from what follows. */
-.block-head p .chip {
-  margin-right: 6px;
+/* The line under the title keeps its height while there is nothing to say in it. */
+.block-head p:empty::before {
+  content: '\a0';
 }
 
 /* The block's name and the line under it take the room between the arrow and the buttons. The line stays on
@@ -975,7 +975,7 @@ input[type='checkbox'] {
 
   /* A drill without a board: its two keys stand in the middle of the room under the name, as much room above
      them as under them. What a wrong answer was is said right under them, and Start stands at the bottom. */
-  .stage.boardless .stage-tail {
+  .stage.boardless:not(.result) .stage-tail {
     display: grid;
     grid-template-columns: 1fr;
     grid-template-rows: 1fr auto 1fr;
