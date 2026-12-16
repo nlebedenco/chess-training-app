@@ -157,7 +157,6 @@ Every mate-in-1 and ending position gets a grade after each attempt, and a space
 | Ending | Failed, or "I don't know" | Slow | Fair | Good |
 
 - "I don't know" is graded like a wrong answer, and the record keeps the two apart.
-- A skipped ending position gets no grade and stays in the queue. Skipping sets a position aside untried; "I don't know" gives it up as Failed.
 - A tactics puzzle solved first try within its target is retired; only missed or slow puzzles are scheduled. Mates in 1, own-game positions and an ending's own positions are scheduled from their first showing; an extra ending position only when it is failed.
 - **A mastered position leaves the schedule,** whatever its drill, so that the schedule cannot grow without end. It is mastered when its last 3 attempts were right within target time (endings: Fair or better) and its next review would be at least 30 days away. It stays counted as mastered. If it comes up in the mixed test and is missed or slow, it goes back on the schedule.
 - Calculation positions are not graded this way: each is used until calculated, coming back 14 days after a found or missed result.

@@ -48,7 +48,7 @@ export interface EndingDrillProps {
   /** Told whenever the drill starts or stops waiting for the tablebase: that time is not yours. */
   onWaiting?: (waiting: boolean) => void;
   onAnswer: (answer: EndingAnswer) => void;
-  /** Sets the position aside untried: no grade, and it stays in the queue. */
+  /** Sets the position aside where the tablebase could not be asked: no grade, and it stays in the queue. */
   onSkip: () => void;
   onNext: () => void;
 }
@@ -203,13 +203,8 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
       prompt={<AskedLine text="" />}
     >
       <section className="panel">
-        {/* Under the board: Skip, and then how it went, at the left; Hint at the right. */}
+        {/* Under the board: how it went at the left, Hint at the right. */}
         <div className="verdict-row">
-          {!outcome && (
-            <button type="button" className="quiet" onClick={onSkip}>
-              Skip
-            </button>
-          )}
           {outcome && (
             <p className={`prompt ${outcome.result === 'easy' || outcome.result === 'good' ? 'verdict-right' : outcome.result === 'slower' ? 'verdict-found' : 'verdict-wrong'}`}>{RESULT_NAMES[outcome.result]}</p>
           )}
@@ -228,6 +223,12 @@ export function EndingDrill({ item, tablebase, rules, head, onWaiting, onAnswer,
               <button type="button" onClick={() => retry.current?.()}>
                 Try again
               </button>
+              {/* The only way on from a position that cannot be played; one that has its result has Next. */}
+              {!outcome && (
+                <button type="button" className="quiet" onClick={onSkip}>
+                  Skip
+                </button>
+              )}
             </div>
           </div>
         )}
