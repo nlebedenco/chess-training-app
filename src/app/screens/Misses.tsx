@@ -205,7 +205,7 @@ function MissList({ training, tablebase }: { training: Training; tablebase: Tabl
     const count = miss.moves !== undefined && miss.par !== undefined && miss.moves > 0 ? `${miss.moves} moves, shortest mate ${miss.par}` : '';
     return [capital(miss.note), count].filter((part) => part !== '').join(' · ');
   };
-  const narrowed = drill !== '' || from !== wholeFrom || to !== today;
+  const narrowed = drill !== '' || from > wholeFrom || to !== today;
 
   return (
     <div className="page" ref={page}>
@@ -228,13 +228,15 @@ function MissList({ training, tablebase }: { training: Training; tablebase: Tabl
               ))}
             </select>
           </label>
+          {/* From is never later than To. The calendar offers no such day, and one that gets past it, typed for
+              instance, becomes the other date when the field is left: while it is typed it may be anything. */}
           <label className="option">
             <span>From</span>
-            <input type="date" value={from} min={wholeFrom} max={to} onChange={(event) => narrow(setFrom)(event.target.value || undefined)} />
+            <input type="date" value={from} max={to} onChange={(event) => narrow(setFrom)(event.target.value || undefined)} onBlur={() => from > to && setFrom(to)} />
           </label>
           <label className="option">
             <span>To</span>
-            <input type="date" value={to} min={from} max={today} onChange={(event) => narrow(setTo)(event.target.value || undefined)} />
+            <input type="date" value={to} min={from} max={today} onChange={(event) => narrow(setTo)(event.target.value || undefined)} onBlur={() => (to < from ? setTo(from) : to > today && setTo(undefined))} />
           </label>
         </div>
 
