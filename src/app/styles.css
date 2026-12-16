@@ -451,7 +451,7 @@ button.back-arrow {
   overflow-wrap: anywhere;
 }
 
-button.danger {
+button.danger:not(:disabled) {
   color: #fff;
   background: var(--wrong);
 }

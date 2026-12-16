@@ -58,7 +58,8 @@ export class GitHubProvider implements Provider {
     const tree = (await (
       await this.call('POST', '/git/trees', {
         base_tree: base.root,
-        tree: files.map((file) => ({ path: file.path, mode: '100644', type: 'blob', content: file.text })),
+        // A file named with no blob is taken out of the tree.
+        tree: files.map((file) => ({ path: file.path, mode: '100644', type: 'blob', ...(file.text === undefined ? { sha: null } : { content: file.text }) })),
       })
     ).json()) as { sha: string };
     const date = new Date().toISOString();

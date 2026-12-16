@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addRating, changeRating, removeRating } from '../progress/ratings.ts';
-import { attemptsPath, formatLine, ATTEMPT_COLUMNS, RATINGS_PATH, sessionsPath, SESSION_COLUMNS } from '../record/files.ts';
+import { attemptsPath, formatLine, ATTEMPT_COLUMNS, RATINGS_PATH, RESET_PATH, sessionsPath, SESSION_COLUMNS } from '../record/files.ts';
 import type { AttemptLine, SessionLine } from '../record/files.ts';
 import { checkStore, freeLabel, guessLabel, labelProblem } from './connect.ts';
 import { DataStore } from './dataStore.ts';
@@ -126,7 +126,9 @@ describe('the data store', () => {
     const files = sampleFiles();
     files['sets/mates-in-1/1-sample.pgn'] = files['sets/mates-in-1/1-sample.pgn']!.replace(/\[FEN "[^"]*"\]/, '[FEN "not a position"]');
     files['sets/notes.txt'] = 'not a set';
-    const store = open(new MemoryProvider(files));
+    const provider = new MemoryProvider(files);
+    const device = new MemoryDevice();
+    const store = open(provider, 'PC', device);
     await store.sync();
     const findings = await store.findings();
     expect(findings.map((finding) => finding.path)).toContain('sets/notes.txt');
@@ -320,6 +322,79 @@ describe('the data store', () => {
     expect(provider.files.has('log/attempts/2026-12/07.csv')).toBe(true);
   });
 
+  it('erases the record and the checkpoint in one commit, and nothing else', async () => {
+    const provider = new MemoryProvider({
+      ...sampleFiles(),
+      [attemptsPath('2025-03-04')]: 'an old day the device does not hold\n',
+      'state/status.yaml': 'version: 1\n',
+      'state/schedule/mates-in-1/1-sample.csv': 'item\n',
+      [RATINGS_PATH]: 'date,rating,note\n2026-06-01,1480,\n',
+      'log/removed.csv': 'day,item,set\n2026-12-01,x,mates-in-1/1-sample.pgn\n',
+    });
+    const kept = Object.keys(sampleFiles()).concat(RATINGS_PATH, 'log/removed.csv');
+    const pc = open(provider);
+    await pc.open();
+    await pc.sync();
+    await pc.addLine(attemptsPath(DAY), attempt('2026-12-07T17:00:00.000Z', 'a', 'PC'), 'one');
+    await pc.push();
+    await pc.addLine(attemptsPath(DAY), attempt('2026-12-07T17:01:00.000Z', 'b', 'PC'), 'not sent yet');
+    const commits = provider.commits.length;
+
+    await pc.resetRecord('Record reset');
+    expect(pc.state).toMatchObject({ problem: undefined, waiting: 0 });
+    expect(provider.commits).toHaveLength(commits + 1);
+    expect([...provider.files.keys()].sort()).toEqual([...kept, RESET_PATH].sort());
+    expect(provider.files.get(RESET_PATH)).toBe(`time,device\n${NOW.toISOString()},PC\n`);
+    expect(await pc.read(attemptsPath(DAY))).toBeUndefined();
+    expect(await pc.files('state')).toEqual([]);
+    expect(await pc.recordMonths()).toEqual([]);
+
+    // The record goes on from there, and a later sync does not erase it again.
+    await pc.addLine(attemptsPath(DAY), attempt('2026-12-07T18:00:00.000Z', 'c', 'PC'), 'after');
+    await pc.sync();
+    expect(provider.files.get(attemptsPath(DAY))!.trim().split('\n')).toHaveLength(2);
+    expect(await pc.read(attemptsPath(DAY))).toContain(',c,');
+  });
+
+  it('erases nothing while the store cannot be reached', async () => {
+    const provider = new MemoryProvider(sampleFiles());
+    const pc = open(provider);
+    await pc.open();
+    await pc.sync();
+    await pc.addLine(attemptsPath(DAY), attempt('2026-12-07T17:00:00.000Z', 'a', 'PC'), 'one');
+    provider.offline = true;
+    await pc.resetRecord('Record reset');
+    expect(pc.state).toMatchObject({ problem: 'offline', waiting: 1 });
+    expect(await pc.read(attemptsPath(DAY))).toContain(',a,');
+  });
+
+  it('does not let another device bring the erased record back', async () => {
+    const provider = new MemoryProvider(sampleFiles());
+    const pc = open(provider);
+    const phone = open(provider, 'iPhone');
+    for (const device of [pc, phone]) {
+      await device.open();
+      await device.sync();
+    }
+    await phone.addLine(attemptsPath(DAY), attempt('2026-12-07T17:00:00.000Z', 'a', 'iPhone'), 'sent');
+    await phone.push();
+    await phone.addLine(attemptsPath(DAY), attempt('2026-12-07T17:01:00.000Z', 'b', 'iPhone'), 'not sent');
+    await phone.writeFile('state/status.yaml', 'old\n', 'checkpoint');
+    const limits = `${provider.files.get('config/blocks.yaml')!}# a change\n`;
+    await phone.writeFile('config/blocks.yaml', limits, 'limits');
+    await pc.resetRecord('Record reset');
+    await pc.addLine(attemptsPath(DAY), attempt('2026-12-07T18:00:00.000Z', 'c', 'PC'), 'after');
+    await pc.push();
+
+    // The push is refused, the device finds the reset, and only its change to the config goes.
+    await phone.push();
+    expect(phone.state).toMatchObject({ problem: undefined, waiting: 0 });
+    expect(provider.files.get(attemptsPath(DAY))!.trim().split('\n')).toHaveLength(2);
+    expect(await phone.read(attemptsPath(DAY))).toBe(provider.files.get(attemptsPath(DAY)));
+    expect(provider.files.has('state/status.yaml')).toBe(false);
+    expect(provider.files.get('config/blocks.yaml')).toBe(limits);
+  });
+
   it('lists a file it created itself all the while: waiting, pushed, and after the next pull', async () => {
     const path = 'state/schedule/mates-in-1/1-sample.csv';
     for (const how of ['push', 'sync'] as const) {
@@ -473,6 +548,17 @@ describe('the GitHub store', () => {
     expect(tree!.body).toEqual({ base_tree: 't1', tree: [{ path: 'log/a.csv', mode: '100644', type: 'blob', content: 'x\n' }] });
     expect(commit!.body).toMatchObject({ message: 'a message', tree: 't9', parents: ['c1'], author: { name: 'Chess Training (PC)', email: 'app@chess-training.invalid' } });
     expect(ref!.body).toEqual({ sha: 'c9', force: false });
+  });
+
+  it('deletes a file by naming it without content', async () => {
+    const { provider, calls } = fake({
+      'GET ': { body: repo },
+      'POST /git/trees': { status: 201, body: { sha: 't9' } },
+      'POST /git/commits': { status: 201, body: { sha: 'c9' } },
+      'PATCH /git/refs/heads/main': { body: {} },
+    });
+    await provider.commit({ commit: 'c1', root: 't1', date: '' }, [{ path: 'log/a.csv', text: undefined }], 'm', { name: 'n', email: 'e' });
+    expect(calls[1]!.body).toEqual({ base_tree: 't1', tree: [{ path: 'log/a.csv', mode: '100644', type: 'blob', sha: null }] });
   });
 
   it('says when a commit was refused, the token rejected or the repo missing', async () => {

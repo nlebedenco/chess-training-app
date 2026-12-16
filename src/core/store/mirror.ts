@@ -171,6 +171,31 @@ export class Mirror {
     await this.device.put('meta', 'head', head);
   }
 
+  /** Every file under the folders as the store has them at `head`, asked of the store itself: the device may not know all. */
+  async filesAt(head: Head, folders: readonly string[]): Promise<string[]> {
+    const found: string[] = [];
+    const walk = async (path: string, fingerprint: string): Promise<void> => {
+      for (const entry of await this.provider.list(fingerprint)) {
+        const full = join(path, entry.name);
+        const inside = folders.some((folder) => full.startsWith(`${folder}/`));
+        if (!entry.folder) {
+          if (inside) found.push(full);
+        } else if (inside || folders.some((folder) => folder === full || folder.startsWith(`${full}/`))) {
+          await walk(full, entry.fingerprint);
+        }
+      }
+    };
+    await walk('', head.root);
+    return found.sort();
+  }
+
+  /** Forgets a folder with everything the device holds and knows of it. */
+  async forgetFolder(path: string): Promise<void> {
+    await this.device.deletePrefix('files', `${path}/`);
+    await this.device.deletePrefix('folders', `${path}/`);
+    await this.device.delete('folders', path);
+  }
+
   /** Forgets that a file was downloaded, so that the next pull fetches it again. */
   async forget(path: string): Promise<void> {
     await this.device.delete('files', path);

@@ -423,12 +423,25 @@ export class Training {
       }
       const files = checkpointFiles(recordLines(texts), config, this.now().toISOString(), this.removed);
       const message = `${this.today()} Checkpoint rebuilt from the record`;
-      // A schedule file whose set has no position left in the record is emptied, since the app deletes no files.
+      // A schedule file whose set has no position left in the record is emptied, since a push from here deletes no files.
       for (const path of await this.store.files(SCHEDULE_FOLDER)) if (!files.has(path)) files.set(path, scheduleText([]));
       for (const [path, text] of files) await this.store.writeFile(path, text, message);
       await this.read();
     });
     await this.store.push();
+  }
+
+  /**
+   * Erases the record and the checkpoint, here and in the data store, so that the routine starts from scratch.
+   * It needs a connection: without one nothing is erased.
+   */
+  async reset(): Promise<void> {
+    if (this.unrecorded) throw new Error('a repeat has no record');
+    await this.inTurn(async () => {
+      await this.store.resetRecord(`${this.today()} Record reset: the routine starts from scratch`);
+      if (this.store.state.problem) throw new Error(this.store.state.problemText ?? 'the data store could not be reached');
+      await this.read();
+    });
   }
 
   private currentRules(): Rules | undefined {

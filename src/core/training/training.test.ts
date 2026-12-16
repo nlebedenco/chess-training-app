@@ -294,6 +294,28 @@ describe('training against a data store', () => {
     expect(await matesQueue(other.training, { max: 3 })).toHaveLength(3);
   });
 
+  it('starts from scratch after a reset', async () => {
+    const { provider, training } = await open();
+    const [first] = await matesQueue(training, { max: 30 });
+    await training.attempt(right(first!, 'mates1'), 'Mate in 1: no. 1 right');
+    await training.checkpoint('session done');
+    await training.store.push();
+    expect(provider.files.has('state/status.yaml')).toBe(true);
+
+    await training.reset();
+    expect(training.state.items.size).toBe(0);
+    expect(training.attempts).toEqual([]);
+    expect(training.history()).toEqual([]);
+    expect(training.sessionOn(DAY).number).toBe(1);
+    expect((await matesQueue(training, { max: 30 })).map((item) => [item.kind, item.position.number])[0]).toEqual(['new', 1]);
+
+    const other = await open(provider, addDays(DAY, 1), new MemoryDevice(), 'iPad');
+    expect(other.training.state.items.size).toBe(0);
+
+    provider.offline = true;
+    await expect(training.reset()).rejects.toThrow('the store cannot be reached');
+  });
+
   it('shows a review in a form the position allows, with its solution transformed', async () => {
     const { provider, training } = await open();
     const [first] = await matesQueue(training, { max: 30 });

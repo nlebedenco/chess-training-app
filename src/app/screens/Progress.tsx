@@ -27,6 +27,7 @@ import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
 import { duration, measured, toTheMinute } from '../units.ts';
 import { Ratings } from './Ratings.tsx';
+import { ResetRecord } from './ResetRecord.tsx';
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
 /** A share in words where it has a plain name, as "two thirds"; a percentage otherwise. */
@@ -472,6 +473,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
         </p>
       </Card>
 
+      <ResetRecord training={training} />
     </div>
   );
 }

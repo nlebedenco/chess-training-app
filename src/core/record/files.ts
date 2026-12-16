@@ -97,6 +97,22 @@ export const sessionsPath = (day: string): string => `log/sessions/${day.slice(0
 export const RATINGS_PATH = 'log/ratings.csv';
 
 /**
+ * When the record was reset, one line each time: the time and the device that did it. A device that finds a
+ * line it has not seen drops its copy of the record and whatever of it was still waiting to be sent.
+ */
+export const RESET_PATH = 'log/reset.csv';
+const RESET_COLUMNS = ['time', 'device'] as const;
+
+/** The file with one more reset. */
+export const withReset = (text: string | undefined, line: { time: string; device: string }): string => formatTable(RESET_COLUMNS, [...linesOf(text ?? '').slice(1), formatLine(RESET_COLUMNS, line)]);
+
+/**
+ * What a reset erases: the record of the training and the checkpoint made from it. The other files under log/ stay:
+ * the game ratings, which no training made, and the positions deleted from the sets.
+ */
+export const RECORD_FOLDERS = ['log/attempts', 'log/vision', 'log/sessions', 'state'] as const;
+
+/**
  * The positions deleted from the sets, one line each: the day it was noted, the position's Id and the set
  * file it was in. A position named here is on no schedule, whatever the record says of it: its attempts stay
  * in the record, and it never comes back for review. `training fix` writes the file when a record is gone

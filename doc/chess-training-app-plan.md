@@ -60,7 +60,7 @@ Checked from this machine: `api.github.com` and the Lichess tablebase both accep
 
 The data store holds two things about your training:
 
-- **The record** (`log/`): what happened, one line per attempt, only ever appended.
+- **The record** (`log/`): what happened, one line per attempt, only ever appended, until it is reset.
 - **The checkpoint** (`state/`): where everything stands as of the last finished session. Next review date and scheduler state per position, current levels and gates, the session count, and one line of headline figures per session for the long-range charts.
 
 The checkpoint can always be worked out again from the record, so the record is the truth. But the app does not work it out again in normal use:
@@ -103,6 +103,7 @@ chess-training-data/
     vision/2026-12/07.csv   one file per training day; one line per Vision or Knight-route answer
     sessions/2026-12.csv    one file per month; one line per block per sitting
     ratings.csv             game rating every 3 months, entered on the Progress screen or by hand
+    reset.csv               one line each time the record was reset: when, and on which device
   state/                    the checkpoint: written by the app at the end of each session
     schedule/               next review date and scheduler state per position,
       mates-in-1/polgar.csv   one file per set file, so a session rewrites only the files it touched
@@ -438,6 +439,7 @@ The app never asks git to merge. When a push is refused it fetches the current f
 | Sets, `routine.yaml`, `profile.yaml` | Only you | The app never writes them | No |
 | `config/scheduler.yaml` | The Action when it tunes, or you with `training tune` | The app never writes it | No |
 
+- **A reset of the record.** It needs a connection. One commit deletes `log/attempts`, `log/vision`, `log/sessions` and `state/`, and adds a line to `log/reset.csv`; sets, config, game ratings and `log/removed.csv` stay. A device that finds a line there it has not seen drops its copy of the record and any answers it had not sent, so that nothing of the old record comes back. The old record stays in the repo's git history.
 - **Device labels must differ.** The rules rely on each device having its own label; at setup the app refuses a label already present in the record.
 - **Clocks.** Lines from two devices are ordered by each device's own clock. A difference of a second or two can only change which of two overlapping answers counts as the first.
 - **Your own pushes.** Your clone falls behind while you train, so `git pull` comes first. The app's commits touch `log/` and `state/`, yours touch `sets/` and `config/`, so git combines them without asking. Git can stop on a conflict only if you edit a file the app also writes: today's record file while a session is running, `config/blocks.yaml`, or `state/` after a rebuild on a clone that was not up to date. Pull before a rebuild, and correct past days, not the current one.
@@ -729,6 +731,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - Review load for the next 7 days per block, against the backlog guard
 - Mixed test (rolling over the last 4 cycles), the benchmark score, game rating, with a screen to add, change and remove its entries (a date and a rating each), kept in `ratings.csv`
 - Guards: whether a backlog or recall guard is active and what today's new-item limits are
+- Start over, last on the page: erases the record, so that the routine starts from scratch. The button opens a confirmation in its place, which says how many sessions and positions are erased and what stays, and the word "reset" has to be typed before the red button works
 
 **Misses** lists the misses of the routine's position drills, one line for each: Mate in 1, Tactics (own-game positions included), Calculation and Endings, with their positions of the mixed test. A miss is a graded attempt that was answered wrong, given up or failed, or a Calculation position found on the board: the exercise was to calculate it, and that failed. A slow answer is none, nor is a skipped ending or the second try of a day. A line shows the date and time, the drill, the collection, what the record noted (the move played, the line that failed, how the ending was lost) and the time taken.
 
@@ -865,7 +868,7 @@ Almost everything can open within the first four weeks, so there is no small cor
 
 - **By default, after release 2.** Every level of the routine then exists before your first session, so no gate can open onto something unbuilt, whatever your pace or mine.
 - **Release 1 is complete for sessions 1 to 12, on one condition.** Pawn endings open when the queen and rook endings are passed, and how soon that can happen depends on how many start positions those two files hold. With more than 100 between them it cannot happen before session 13. You could then start on release 1; release 2 would have to be published before your 13th session, which is a deadline, where the default is a guarantee.
-- **Trying things earlier.** Each stage is published when it is done, so you can try it. Before your real first session the trial is wiped by emptying `log/` and `state/` in the data repo.
+- **Trying things earlier.** Each stage is published when it is done, so you can try it. Before your real first session the trial is wiped with the reset at the bottom of the Progress page.
 - **Your positions.** Before the first session you add your mates in 1, 2 and 3 and your endings with `training add`, before session 7 at the earliest the first tactics and win-material puzzles with `training import`, and before session 13 at the earliest the opening lines. The app's Sets screen and `training check` both say when a set that a coming block needs is empty.
 
 Not part of the routine's levels, and in neither release: a light theme, and data store providers other than GitHub.
@@ -965,3 +968,4 @@ About the levels that open later:
 77. **A position has no time limit, not even an advised one,** at your request: the reminder to commit after about 5 minutes in Calculation is gone from the app, the routine and the config. It read like a limit that had run out, and a line cut short says nothing about whether it could have been calculated.
 78. **A running drill does not say that it is not recorded,** at your request, neither in Practice nor in a repeat: you chose it yourself, and knowing it changes nothing while you play. It is said before that: on the Practice page and beside Repeat.
 79. **A Practice drill waits for Start like a drill of the routine,** at your request: the options end in Continue, and the board is seen before the clock runs. Mine: a position opened from Misses still comes up at once, since it has no options and no limit.
+80. **The record can be reset from the app,** at your request, at the bottom of the Progress page and behind a typed confirmation. Mine: the word to type; the game ratings stay, since no training made them; and answers another device had not sent by then are dropped with the rest.

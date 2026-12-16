@@ -72,7 +72,10 @@ export class MemoryProvider implements Provider {
     if (this.readOnly) throw new StoreError('no-write', 'the token may not write to this store');
     const head = this.current ?? (this.files.size > 0 ? await this.snapshot() : undefined);
     if (head && head.commit !== base.commit) throw new StoreError('refused', 'the store changed in between');
-    for (const file of files) this.files.set(file.path, file.text);
+    for (const file of files) {
+      if (file.text === undefined) this.files.delete(file.path);
+      else this.files.set(file.path, file.text);
+    }
     this.commits.push({ message, author, paths: files.map((file) => file.path) });
     this.current = await this.snapshot();
     this.onChange?.();

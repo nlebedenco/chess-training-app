@@ -25,7 +25,8 @@ export interface Entry {
 export interface FileChange {
   /** Path in the store, with forward slashes. */
   path: string;
-  text: string;
+  /** The file's whole text; undefined to delete the file, which has to be there. */
+  text: string | undefined;
 }
 
 export interface Author {
@@ -72,7 +73,7 @@ export interface Provider {
   /** The text of the file with this fingerprint. */
   fetch(file: string): Promise<string>;
   /**
-   * Writes the files in one commit on top of `base`. Fails with a `refused`
+   * Writes and deletes the files in one commit on top of `base`. Fails with a `refused`
    * error, and writes nothing, when the store is no longer at `base`.
    */
   commit(base: Head, files: readonly FileChange[], message: string, author: Author): Promise<Head>;

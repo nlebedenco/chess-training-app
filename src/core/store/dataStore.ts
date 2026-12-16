@@ -12,7 +12,7 @@ import { CONFIG_FILES, DATA_FORMAT } from '../config/schema.ts';
 import type { Config } from '../config/schema.ts';
 import type { Finding } from '../finding.ts';
 import { mergeRatings } from '../progress/ratings.ts';
-import { RATINGS_PATH, REMOVED_PATH, addDays, dayOf, mergeRecord, recordFile } from '../record/files.ts';
+import { RATINGS_PATH, RECORD_FOLDERS, REMOVED_PATH, RESET_PATH, addDays, dayOf, mergeRecord, recordFile, withReset } from '../record/files.ts';
 import type { SetRules } from '../sets/checkRecord.ts';
 import { SetsChecker } from '../sets/checkStore.ts';
 import { STATUS_PATH, statusDay } from '../state/checkpoint.ts';
@@ -20,8 +20,9 @@ import { readSetFile } from '../sets/readSet.ts';
 import type { SetFileRead, StoredPosition } from '../sets/readSet.ts';
 import type { Device } from './device.ts';
 import { Mirror } from './mirror.ts';
-import { isStoreError } from './provider.ts';
-import type { Author, FileChange, Provider, StoreErrorKind, StoreInfo } from './provider.ts';
+import type { PullOptions } from './mirror.ts';
+import { StoreError, isStoreError } from './provider.ts';
+import type { Author, Provider, StoreErrorKind, StoreInfo } from './provider.ts';
 
 /** A change waiting to be pushed. */
 interface Waiting {
@@ -177,6 +178,45 @@ export class DataStore {
         this.change({ synced });
       }
     });
+  }
+
+  /**
+   * Erases the record and the checkpoint in the store, in one commit, and on this device. Nothing is erased
+   * unless the store can be reached; as with a sync, a problem reaching it ends up in `state.problem`. Every
+   * other device drops its copy at its next sync.
+   */
+  resetRecord(message: string): Promise<void> {
+    return this.run(async () => {
+      for (let attempt = 0; attempt < PUSH_ATTEMPTS; attempt++) {
+        await this.pull('none');
+        if (this.state.format !== 'ok') throw new Error('the config of the data store could not be read');
+        const head = (await this.mirror.head())!;
+        const mark = { path: RESET_PATH, text: withReset(await this.mirror.read(RESET_PATH), { time: this.now().toISOString(), device: this.label }) };
+        const erased = (await this.mirror.filesAt(head, RECORD_FOLDERS)).map((path) => ({ path, text: undefined }));
+        try {
+          await this.mirror.wrote(await this.provider.commit(head, [...erased, mark], message, this.author()), [mark]);
+        } catch (error) {
+          // Someone pushed first: what they wrote is erased with the rest.
+          if (isStoreError(error, 'refused')) continue;
+          throw error;
+        }
+        await this.dropRecord(mark.text);
+        this.change({ synced: this.now().toISOString(), pulls: this.state.pulls + 1 });
+        await this.device.put('meta', 'synced', this.state.synced);
+        return;
+      }
+      throw new StoreError('refused', 'the data store kept changing');
+    });
+  }
+
+  /** Forgets this device's copy of the record and what of it was waiting to be sent: it is from before the reset. */
+  private async dropRecord(mark: string): Promise<void> {
+    for (const folder of RECORD_FOLDERS) await this.mirror.forgetFolder(folder);
+    for (const [key, item] of await this.device.entries<Waiting>('outbox')) {
+      if (RECORD_FOLDERS.some((folder) => item.path.startsWith(`${folder}/`))) await this.device.delete('outbox', key);
+    }
+    await this.device.put('meta', 'reset', mark);
+    this.change({ waiting: (await this.device.keys('outbox')).length });
   }
 
   /** Pushes what is waiting, without pulling first. */
@@ -335,14 +375,23 @@ export class DataStore {
     const monthFolder = /^log\/(?:attempts|vision)\/(\d{4}-\d{2})$/;
 
     // First everything but the sets: the config says how set files are to be read.
-    await this.mirror.pull({
+    const recordAndConfig: PullOptions = {
       folder: (path) => {
         if (path === 'sets' || path.startsWith('sets/')) return false;
         const month = monthFolder.exec(path);
         return month ? month[1]! >= firstDay.slice(0, 7) || [...waitingPaths].some((waiting) => waiting.startsWith(`${path}/`)) : true;
       },
-      file: (path) => waitingPaths.has(path) || path.startsWith('config/') || path.startsWith('state/') || path === RATINGS_PATH || path === REMOVED_PATH || recordWanted(path),
-    });
+      file: (path) => waitingPaths.has(path) || path.startsWith('config/') || path.startsWith('state/') || path === RATINGS_PATH || path === REMOVED_PATH || path === RESET_PATH || recordWanted(path),
+    };
+    const firstPull = (await this.mirror.head()) === undefined;
+    await this.mirror.pull(recordAndConfig);
+    const mark = await this.mirror.read(RESET_PATH);
+    if (firstPull) await this.device.put('meta', 'reset', mark);
+    else if (mark !== undefined && mark !== (await this.device.get<string>('meta', 'reset'))) {
+      // The record was reset since this device last looked: its copy goes, and what was written after that is fetched.
+      await this.dropRecord(mark);
+      await this.mirror.pull(recordAndConfig);
+    }
     await this.loadConfig();
     this.change({ pulls: this.state.pulls + 1 });
     if (this.state.format === 'app-older') return;
@@ -383,7 +432,7 @@ export class DataStore {
 
       const byPath = new Map<string, Waiting[]>();
       for (const [, item] of waiting) byPath.set(item.path, [...(byPath.get(item.path) ?? []), item]);
-      const files: FileChange[] = [];
+      const files: { path: string; text: string }[] = [];
       const conflicts: string[] = [];
       for (const [path, items] of byPath) {
         const stored = await this.mirror.read(path);
