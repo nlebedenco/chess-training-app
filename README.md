@@ -88,4 +88,4 @@ The app includes work by others:
 | [chessops](https://github.com/niklasf/chessops), the rules of chess | Niklas Fiekas | GPL-3.0-or-later |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs), the review schedule | Open Spaced Repetition | MIT |
 | [Stockfish.js](https://github.com/nmrugg/stockfish.js), the Stockfish engine built for browsers | The Stockfish developers; built by Nathan Rugg | GPL-3.0 |
-| Merida pieces (`src/app/assets/piece/merida/`), as shipped by Lichess | Armando Hernandez Marroquin | GPL-2.0-or-later |
+| Merida pieces (`src/app/assets/piece/merida/`), as shipped by Lichess, and the font of notation symbols made from them (`figurines.woff2`) | Armando Hernandez Marroquin | GPL-2.0-or-later |

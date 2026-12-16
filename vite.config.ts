@@ -102,7 +102,7 @@ export default defineConfig({
       },
       workbox: {
         // Everything the app is made of is kept on the device, so that it starts and trains without a connection.
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
         cleanupOutdatedCaches: true,
       },
     }),
