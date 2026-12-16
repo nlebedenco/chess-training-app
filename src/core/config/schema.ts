@@ -58,11 +58,6 @@ export const routineSchema = z
     version,
 
     session: z.strictObject({
-      lengths: z.array(whole).min(1).refine(noRepeats, { error: 'a length is listed twice' }),
-      standard_length: whole,
-      short_day_at_most: whole,
-      short_day_priority: z.array(z.enum(BLOCKS)).min(1).refine(noRepeats, { error: 'a block is listed twice' }),
-      short_day_drop_below_share: share,
       counts_after_minutes: whole,
       consolidation_every: whole,
       calculation_max_minutes: whole,
@@ -177,9 +172,6 @@ export const routineSchema = z
   .superRefine((routine, context) => {
     const issue = (path: (string | number)[], message: string) => context.addIssue({ code: 'custom', path, message });
 
-    if (!routine.session.lengths.includes(routine.session.standard_length)) {
-      issue(['session', 'standard_length'], 'must be one of session.lengths');
-    }
     if (routine.mates1.new_per_day.drop_below > routine.mates1.new_per_day.raise_at) {
       issue(['mates1', 'new_per_day', 'drop_below'], 'must not be above raise_at');
     }

@@ -1,6 +1,5 @@
-// Routine: the day's session. The screen says what today is, offers the day
-// lengths, and starts or continues the session; while it runs, the session
-// has the screen.
+// Routine: the day's session. The screen says what today is and starts or
+// continues the session; while it runs, the session has the screen.
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { planOptions, runsOn } from '../../core/drills/vision.ts';
@@ -60,7 +59,6 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   const { sync, state: storeState } = useStore();
   const config = training.config!;
   const { routine } = config;
-  const [length, setLength] = useState(routine.session.standard_length);
   const [running, setRunning] = useState<{ claim: boolean }>();
   /** A repeat of today's completed session: a training of its own, of which nothing is recorded. */
   const [repeat, setRepeat] = useState<Training>();
@@ -72,8 +70,8 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   const { revision } = training;
 
   const view: SessionView = useMemo(
-    () => sessionView(config, today, training.sessionsOf(today), { ...training.sessionOn(today), length }, planOptions(training.standing, config, today, runsOn(training.vision, today))),
-    [config, today, length, revision, training],
+    () => sessionView(config, today, training.sessionsOf(today), training.sessionOn(today), planOptions(training.standing, config, today, runsOn(training.vision, today))),
+    [config, today, revision, training],
   );
   const held = holding(view, training.label);
   const guards: Guards = useMemo(
@@ -109,7 +107,6 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
       <Repeat
         training={repeat}
         tablebase={tablebase}
-        length={view.length}
         onLeave={(note) => {
           setRepeat(undefined);
           setMessage(note);
@@ -213,16 +210,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
             </p>
           )
         ) : (
-          <>
-            {view.type === 'consolidation' && <p className="muted">No new pattern or ending material today: reviews, the mixed test, and a look back at the cycle.</p>}
-            <div className="choices" role="radiogroup" aria-label="Day length in minutes">
-              {routine.session.lengths.map((minutes) => (
-                <button type="button" key={minutes} role="radio" aria-checked={minutes === length} className={minutes === length ? 'chosen' : 'quiet'} onClick={() => setLength(minutes)}>
-                  {minutes} min
-                </button>
-              ))}
-            </div>
-          </>
+          view.type === 'consolidation' && <p className="muted">No new pattern or ending material today: reviews, the mixed test, and a look back at the cycle.</p>
         )}
 
         <table className="day-table">
@@ -300,7 +288,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
  * training that stands where the day began and writes nothing, so progress is as if it never happened.
  * Leaving it, by any way, drops it.
  */
-function Repeat({ training, tablebase, length, onLeave }: { training: Training; tablebase: ReturnType<typeof useTraining>['tablebase']; length: number; onLeave: (note?: string) => void }) {
+function Repeat({ training, tablebase, onLeave }: { training: Training; tablebase: ReturnType<typeof useTraining>['tablebase']; onLeave: (note?: string) => void }) {
   useSyncExternalStore(
     (listener) => training.subscribe(listener),
     () => training.revision,
@@ -310,8 +298,8 @@ function Repeat({ training, tablebase, length, onLeave }: { training: Training; 
   const day = useRef(training.today()).current;
   const { revision } = training;
   const view: SessionView = useMemo(
-    () => sessionView(config, day, training.sessionsOf(day), { ...training.sessionOn(day), length }, planOptions(training.standing, config, day, runsOn(training.vision, day))),
-    [config, day, length, revision, training],
+    () => sessionView(config, day, training.sessionsOf(day), training.sessionOn(day), planOptions(training.standing, config, day, runsOn(training.vision, day))),
+    [config, day, revision, training],
   );
   // The repeat is of one day's session: it does not go on into the next day.
   const midnight = training.today() !== day;

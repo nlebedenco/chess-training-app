@@ -116,7 +116,7 @@ export interface PlannedRun {
   run: VisionRun;
   /** Why it is in today's block: the current level, a check of a passed drill, or a drill that slipped at its check. */
   reason: 'level' | 'check' | 'slipped';
-  /** How long the run lasts on a day of the standard length: the minutes of its drill. */
+  /** How long the run lasts: the minutes of its drill. */
   minutes: number;
   /** Whether it was made already. */
   done: boolean;
@@ -172,7 +172,7 @@ export function planVision(state: TrainingState, routine: Routine, minutes: Read
   return plan;
 }
 
-/** How long the day's Vision block is on a day of the standard length, in seconds. */
+/** How long the day's Vision block is, in seconds. */
 export const visionSeconds = (plan: readonly PlannedRun[]): number => plan.reduce((sum, entry) => sum + entry.minutes, 0) * 60;
 
 /** What the day's plan takes from where the training stands; `done` are the Vision runs already made on `day`. */

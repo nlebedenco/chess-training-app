@@ -25,8 +25,6 @@ export interface SessionView {
   day: string;
   number: number;
   type: SessionType;
-  /** The day length chosen, in minutes. */
-  length: number;
   /** Whether any sitting was started today. */
   started: boolean;
   blocks: BlockProgress[];
@@ -65,16 +63,15 @@ export function sessionView(
   config: Config,
   day: string,
   lines: readonly SessionLine[],
-  otherwise: { number: number; type: SessionType; length: number },
+  otherwise: { number: number; type: SessionType },
   options: PlanOptions,
 ): SessionView {
   const today = byStart(lines.filter((line) => line.day === day));
   const first = today[0];
   const number = first ? Number(first.session) : otherwise.number;
   const type: SessionType = first ? (first.type === 'consolidation' ? 'consolidation' : 'standard') : otherwise.type;
-  const length = first ? Number(first.length) : otherwise.length;
 
-  const blocks: BlockProgress[] = planDay(config, type, length, options).map((planned) => {
+  const blocks: BlockProgress[] = planDay(config, type, options).map((planned) => {
     const mine = today.filter((line) => line.block === planned.block);
     const started = mine[0];
     // A block that was started keeps the limits it was started with, whatever the config says now.
@@ -104,7 +101,6 @@ export function sessionView(
     day,
     number,
     type,
-    length,
     started: today.length > 0,
     blocks,
     ...(current ? { current } : {}),
@@ -134,7 +130,8 @@ export function openLine(view: SessionView, block: BlockProgress, facts: { start
     day: view.day,
     session: String(view.number),
     type: view.type,
-    length: String(view.length),
+    // Earlier versions wrote the day length here; a day has none any more, and the column stays for the file's sake.
+    length: '',
     block: block.block,
     planned_s: block.seconds === undefined ? '' : String(block.seconds),
     planned_items: block.positions === undefined ? '' : String(block.positions),

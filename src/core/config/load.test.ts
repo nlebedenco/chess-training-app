@@ -45,7 +45,8 @@ test('a value of the wrong kind is reported on its line', () => {
 
 test('values that contradict each other are reported', () => {
   const messages = (text: string) => readConfigFile('routine', text).findings.map((finding) => finding.message);
-  expect(messages(sample('routine').replace('standard_length: 120', 'standard_length: 100'))).toEqual(['session.standard_length: must be one of session.lengths']);
+  // A day has no length of its own any more: a key for one is refused like any unknown key.
+  expect(messages(sample('routine').replace('  counts_after_minutes: 30', '  standard_length: 120\n  counts_after_minutes: 30')).some((message) => message.includes('standard_length'))).toBe(true);
   expect(messages(sample('routine').replace('[fork, pin, skewer, discoveredAttack]', '[fork, pin, skewer, forks]'))).toEqual([
     'tactics.waves.0.themes.3: forks is not among sets.themes',
   ]);

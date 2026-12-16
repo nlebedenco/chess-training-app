@@ -40,7 +40,7 @@ export function VisionBlock({ training, limits, sessionType = 'standard', clock,
   /** The runs skipped in a repeat: they count as made for as long as this block is on screen. */
   const skipped = useRef(new Set<string>());
 
-  /** The day's runs, those made first, and how long one lasts today: the block's time is that of the day's length. */
+  /** The day's runs, those made first, and how long one lasts today: a block already started keeps the time it began with, and its runs are longer or shorter in step. */
   const dayPlan = (): { plan: PlannedRun[]; secondsOf: (entry: PlannedRun) => number } => {
     const today = training.today();
     const plan = planVision(training.state, routine, drillMinutes(training.config!.blocks, sessionType), sessionType, today, runsOn(training.vision, today)).map((entry) =>

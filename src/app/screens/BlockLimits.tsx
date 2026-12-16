@@ -88,7 +88,7 @@ export function BlockLimits() {
     <section className="panel">
       <h2>Block limits</h2>
       <p className="muted small">
-A block has one limit: its minutes, or its number of positions. The figures are for a day of standard length; other lengths scale them.
+A block has one limit: its minutes, or its number of positions.
       </p>
       {TYPES.map(([type, title]) => (
         <table className="limits" key={type}>

@@ -35,74 +35,46 @@ const FIRST = { visionSeconds: () => 600 };
 const minutes = (blocks: { block: string; seconds?: number; positions?: number }[]) => blocks.map((block) => [block.block, block.seconds === undefined ? `${block.positions}p` : block.seconds / 60]);
 
 describe('the day plan', () => {
-  it('is the block list of the config on a day of the standard length', () => {
-    const plan = planDay(config, 'standard', 120, FIRST);
+  it('is the block list of the config, each block with its one limit', () => {
+    const plan = planDay(config, 'standard', FIRST);
     expect(minutes(plan)).toEqual([['vision', 10], ['knight', 5], ['mates1', 15], ['tactics', 25], ['calc', 30], ['endings', '10p']]);
     expect(plan.find((block) => block.block === 'mates1')).toEqual({ block: 'mates1', seconds: 900 });
     expect(plan.find((block) => block.block === 'endings')).toEqual({ block: 'endings', positions: 10 });
     expect(plan.find((block) => block.block === 'vision')!.positions).toBeUndefined();
   });
 
-  it('scales minutes and positions for other lengths', () => {
-    const long = planDay(config, 'standard', 150, FIRST);
-    expect(minutes(long)).toEqual([['vision', 12.5], ['knight', 6.25], ['mates1', 18.75], ['tactics', 31.25], ['calc', 37.5], ['endings', '13p']]);
-    const shorter = planDay(config, 'standard', 90, FIRST);
-    expect(shorter.find((block) => block.block === 'calc')).toEqual({ block: 'calc', seconds: 1350 });
-    expect(shorter.find((block) => block.block === 'endings')).toEqual({ block: 'endings', positions: 8 });
-  });
-
-  it('fills a short day by priority, with reviews only', () => {
-    const hour = planDay(config, 'standard', 60, FIRST);
-    expect(minutes(hour)).toEqual([['mates1', 15], ['tactics', 25], ['calc', 20]]);
-    expect(hour[0]).toMatchObject({ reviewsOnly: true });
-    expect(hour[1]).toMatchObject({ reviewsOnly: true });
-    // Tactics would get 15 of its 25 minutes: more than half, so it stays.
-    expect(minutes(planDay(config, 'standard', 30, FIRST))).toEqual([['mates1', 15], ['tactics', 15]]);
-  });
-
-  it('gives a block limited by its positions its share of them on a short day, at no cost in time', () => {
-    // An hour without Tactics: Mate in 1 15 and Calculation 30 leave 15 minutes, which Vision and Knight routes take.
-    // The endings come before those two in the priority, and take none of the time.
-    const hour = planDay(config, 'standard', 60, { ...FIRST, tacticsClosed: true });
-    expect(minutes(hour)).toEqual([['vision', 10], ['knight', 5], ['mates1', 15], ['calc', 30], ['endings', '5p']]);
-    // Once the time is used up, nothing more is given, whatever limits it.
-    expect(minutes(planDay(config, 'standard', 45, { ...FIRST, tacticsClosed: true }))).toEqual([['mates1', 15], ['calc', 30]]);
-  });
-
-  it('drops a block that would get less than half its minutes and gives its time to the one before', () => {
-    const tight = structuredClone(config);
-    tight.routine.session.short_day_at_most = 60;
-    // 50 minutes: Mate in 1 15, Tactics 25, and 10 of Calculation's 30, which is too little.
-    expect(minutes(planDay(tight, 'standard', 50, FIRST))).toEqual([['mates1', 15], ['tactics', 35]]);
-  });
-
   it('makes Vision as long as its runs of the day together, where its first drill is listed', () => {
     const asked: string[] = [];
     const options = { visionSeconds: (type: string) => (asked.push(type), 360) };
-    expect(planDay(config, 'standard', 120, options)[0]).toEqual({ block: 'vision', seconds: 360 });
-    expect(planDay(config, 'consolidation', 150, options)[0]).toEqual({ block: 'vision', seconds: 450 });
+    expect(planDay(config, 'standard', options)[0]).toEqual({ block: 'vision', seconds: 360 });
+    expect(planDay(config, 'consolidation', options)[0]).toEqual({ block: 'vision', seconds: 360 });
     expect(asked).toEqual(['standard', 'consolidation']);
     // The limits of the made-up store: with nothing passed, five runs of 2 minutes.
-    expect(planDay(config, 'standard', 120, planOptions(emptyState(), config, DAY))[0]).toEqual({ block: 'vision', seconds: 600 });
+    expect(planDay(config, 'standard', planOptions(emptyState(), config, DAY))[0]).toEqual({ block: 'vision', seconds: 600 });
   });
 
   it('has the mixed test on a consolidation day, and no Knight routes block once it has retired', () => {
-    expect(planDay(config, 'consolidation', 120, FIRST).map((block) => block.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'mixed', 'calc', 'endings']);
-    expect(minutes(planDay(config, 'standard', 120, { visionSeconds: () => 900, knightRetired: true })).slice(0, 2)).toEqual([['vision', 15], ['mates1', 15]]);
+    expect(planDay(config, 'consolidation', FIRST).map((block) => block.block)).toEqual(['vision', 'knight', 'mates1', 'tactics', 'mixed', 'calc', 'endings']);
+    expect(minutes(planDay(config, 'standard', { visionSeconds: () => 900, knightRetired: true })).slice(0, 2)).toEqual([['vision', 15], ['mates1', 15]]);
   });
 
   it('leaves Tactics out until it opens, and gives its minutes to Calculation up to the cap', () => {
     const closed = { ...FIRST, tacticsClosed: true };
     // A standard day: Calculation's 30 minutes and the 25 of Tactics, held at the cap of 45.
-    expect(minutes(planDay(config, 'standard', 120, closed)).slice(2)).toEqual([['mates1', 15], ['calc', 45], ['endings', '10p']]);
+    expect(minutes(planDay(config, 'standard', closed)).slice(2)).toEqual([['mates1', 15], ['calc', 45], ['endings', '10p']]);
     // A consolidation day: 30 and 15.
-    expect(minutes(planDay(config, 'consolidation', 120, closed)).slice(2)).toEqual([['mates1', 10], ['mixed', '20p'], ['calc', 45], ['endings', '8p']]);
-    // A short day goes by the priority, without it.
-    const tight = structuredClone(config);
-    tight.routine.session.short_day_at_most = 60;
-    expect(minutes(planDay(tight, 'standard', 45, closed))).toEqual([['mates1', 15], ['calc', 30]]);
+    expect(minutes(planDay(config, 'consolidation', closed)).slice(2)).toEqual([['mates1', 10], ['mixed', '20p'], ['calc', 45], ['endings', '8p']]);
+    // Blocks limited by their positions have no minutes to give or to take.
+    const counted = structuredClone(config);
+    for (const entry of counted.blocks.standard) {
+      if (entry.block === 'tactics' || entry.block === 'calc') {
+        delete entry.minutes;
+        entry.positions = 10;
+      }
+    }
+    expect(minutes(planDay(counted, 'standard', closed)).slice(2)).toEqual([['mates1', 15], ['calc', '10p'], ['endings', '10p']]);
     // With nothing played, Tactics is closed.
-    expect(planDay(config, 'standard', 120, planOptions(emptyState(), config, DAY)).some((block) => block.block === 'tactics')).toBe(false);
+    expect(planDay(config, 'standard', planOptions(emptyState(), config, DAY)).some((block) => block.block === 'tactics')).toBe(false);
   });
 
   it('makes every sixth counted session a consolidation session', () => {
@@ -114,7 +86,7 @@ describe('the day plan', () => {
 });
 
 describe('the session as its lines tell it', () => {
-  const start = sessionView(config, DAY, [], { number: 3, type: 'standard', length: 120 }, FIRST);
+  const start = sessionView(config, DAY, [], { number: 3, type: 'standard' }, FIRST);
   const sitting = (block: string, device: string, started: string, part: Partial<SessionLine> = {}): SessionLine => ({
     ...openLine(start, start.blocks.find((entry) => entry.block === block)!, { started: `${DAY}T${started}.000Z`, device, app: '0.4.0' }),
     ...part,
@@ -123,7 +95,7 @@ describe('the session as its lines tell it', () => {
     closeLine(line, { ended: new Date(Date.parse(line.started) + activeSeconds * 1000).toISOString(), activeSeconds, items, endedBy });
 
   it('starts with the first block and nobody holding it', () => {
-    expect(start).toMatchObject({ number: 3, type: 'standard', length: 120, started: false, activeSeconds: 0 });
+    expect(start).toMatchObject({ number: 3, type: 'standard', started: false, activeSeconds: 0 });
     expect(start.current!.block).toBe('vision');
     expect(holding(start, 'PC')).toEqual({ by: 'nobody' });
   });
@@ -135,9 +107,9 @@ describe('the session as its lines tell it', () => {
       done(sitting('knight', 'PC', '18:20:00'), 180, 'time', 14),
       sitting('mates1', 'PC', '18:24:00'),
     ];
-    const view = sessionView(config, DAY, lines, { number: 9, type: 'consolidation', length: 30 }, FIRST);
+    const view = sessionView(config, DAY, lines, { number: 9, type: 'consolidation' }, FIRST);
     // What the session is was settled by its first line.
-    expect(view).toMatchObject({ number: 3, type: 'standard', length: 120, started: true, activeSeconds: 900 });
+    expect(view).toMatchObject({ number: 3, type: 'standard', started: true, activeSeconds: 900 });
     expect(view.blocks[1]).toMatchObject({ block: 'knight', usedSeconds: 300, items: 23, ended: 'time' });
     expect(view.current!.block).toBe('mates1');
     expect(holding(view, 'PC')).toMatchObject({ by: 'this', open: true });
@@ -253,7 +225,7 @@ describe('the checkpoint', () => {
   });
   const sittingOf = async (training: Training, tick: () => Date, activeSeconds: number) => {
     const day = training.today();
-    const view = sessionView(training.config!, day, training.sessionsOf(day), { ...training.sessionOn(day), length: 120 }, FIRST);
+    const view = sessionView(training.config!, day, training.sessionsOf(day), training.sessionOn(day), FIRST);
     const line = openLine(view, view.current!, { started: tick().toISOString(), device: training.label, app: 'test' });
     await training.sessionLine(closeLine(line, { ended: tick().toISOString(), activeSeconds, items: 3, endedBy: 'pause' }), 'Vision paused');
   };
