@@ -18,7 +18,8 @@ import { acceptsMove, mainLine, solutionText, startOf } from '../../core/sets/so
 import type { PositionItem } from '../../core/training/queues.ts';
 import { positionSolved } from '../feedback.ts';
 import { useMoveText } from '../moveText.ts';
-import { AskedLine, PlayBoard, Stage, hintDrawing, seconds, sideName, useKeys } from './shared.tsx';
+import { measured } from '../units.ts';
+import { AskedLine, PlayBoard, Stage, hintDrawing, sideName, useKeys } from './shared.tsx';
 import type { HeadNote } from './shared.tsx';
 
 export interface LineAnswer {
@@ -170,7 +171,7 @@ export function LineDrill({ item, head, onAnswer, onSolved, onDone, onNext }: Li
       {/* Under the board: how the answer went at the left, Hint at the right. The row is there from the start, so that nothing moves when the verdict comes. */}
       <section className="panel">
         <div className="verdict-row">
-          {phase === 'right' && outcome ? <p className="prompt verdict-right">Right · {seconds(outcome.ms)}</p> : phase !== 'solve' ? <p className="prompt verdict-wrong">A miss</p> : null}
+          {phase === 'right' && outcome ? <p className="prompt verdict-right">Right · {measured(outcome.ms)}</p> : phase !== 'solve' ? <p className="prompt verdict-wrong">A miss</p> : null}
           {(phase === 'solve' || hinted) && (
             <button type="button" className="quiet" onClick={giveHint} disabled={waiting}>
               Hint

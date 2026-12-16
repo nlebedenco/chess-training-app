@@ -6,7 +6,7 @@ import type { Routine } from '../../core/config/schema.ts';
 import type { Guards } from '../../core/session/guards.ts';
 import { GUARDED_DRILLS } from '../../core/state/state.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
-import { withUnit } from '../units.ts';
+import { toTheMinute } from '../units.ts';
 
 /** One list item per guard that is active; none when all is well. */
 export function guardNotes(guards: Guards, routine: Routine): ReactNode[] {
@@ -23,7 +23,7 @@ export function guardNotes(guards: Guards, routine: Routine): ReactNode[] {
     if (!backlog.active) continue;
     notes.push(
       <li key={drill}>
-        Backlog guard, {BLOCK_NAMES[drill]}: {backlog.unfinished ? `due reviews were left unfinished ${routine.guards.backlog.unfinished_days} days running` : backlog.limitReviews > 0 ? `${backlog.due} reviews are due` : `${backlog.due} reviews due would take about ${withUnit(Math.round(backlog.estimateSeconds / 60), 'minutes')}`}. No new items until the backlog clears.
+        Backlog guard, {BLOCK_NAMES[drill]}: {backlog.unfinished ? `due reviews were left unfinished ${routine.guards.backlog.unfinished_days} days running` : backlog.limitReviews > 0 ? `${backlog.due} reviews are due` : `${backlog.due} reviews due would take about ${toTheMinute(backlog.estimateSeconds / 60)}`}. No new items until the backlog clears.
       </li>,
     );
   }

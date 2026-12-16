@@ -20,6 +20,7 @@ import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
+import { toTheMinute } from '../units.ts';
 
 const timeOf = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -200,7 +201,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
         </div>
         {/* Text is added only for what the table below does not show: a session that does not count, another device. */}
         {finished ? (
-          !counted && <p>It does not count, since it stayed under {routine.session.counts_after_minutes} active minutes: the next session has the same number.</p>
+          !counted && <p>It does not count, since it stayed under {toTheMinute(routine.session.counts_after_minutes)} of active time: the next session has the same number.</p>
         ) : view.started ? (
           held.by === 'other' && (
             <p>

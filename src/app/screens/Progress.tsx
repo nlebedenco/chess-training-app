@@ -17,14 +17,15 @@ import type { EndingProgress } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { ENDING_NAMES } from '../drills/endingText.ts';
-import { seconds, useTick } from '../drills/shared.tsx';
+import { CALC_RESULTS } from '../drills/calcText.ts';
+import { useTick } from '../drills/shared.tsx';
 import { guardNotes } from '../session/GuardNotes.tsx';
 import { CALC_NAMES, capital, Mates1Lines, TacticsLines, VisionEntries } from './ProgressLines.tsx';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
-import { hours, withUnit } from '../units.ts';
+import { duration, measured, toTheMinute } from '../units.ts';
 import { Ratings } from './Ratings.tsx';
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
@@ -173,26 +174,26 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
 
       <Card title="Training time">
         <p className="figure digits">
-          {hours(cycle.activeMinutes)} <span className="muted">of about {hours(cycle.targetMinutes)} this cycle</span>
+          {toTheMinute(cycle.activeMinutes)} <span className="muted">of about {toTheMinute(cycle.targetMinutes)} this cycle</span>
         </p>
         <p>
           {cycle.sessions.length} of {cycle.of} sessions done this cycle
         </p>
         <p className="muted small">
-          The last session of a cycle is the consolidation session. The goal is about {withUnit(Math.round(time.sessionTarget), 'minutes')} of training a session.
+          The last session of a cycle is the consolidation session. The goal is about {toTheMinute(time.sessionTarget)} of training a session.
         </p>
         {time.sessions.length > 0 && (
           <div className="bars" role="img" aria-label={`Active minutes of the last ${plural(time.sessions.length, 'session')}: ${time.sessions.map((session) => Math.round(session.minutes)).join(', ')}`}>
             <span className="bars-target" style={{ bottom: `${(time.sessionTarget / tallest) * 100}%` }} />
             {time.sessions.map((session) => (
-              <div key={session.day} className={`bar${session.counted ? '' : ' uncounted'}${session.type === 'consolidation' ? ' consolidation' : ''}`} title={`${dateName(session.day)}: session ${session.session}, ${Math.round(session.minutes)} active minutes${session.counted ? '' : ', not counted'}`}>
+              <div key={session.day} className={`bar${session.counted ? '' : ' uncounted'}${session.type === 'consolidation' ? ' consolidation' : ''}`} title={`${dateName(session.day)}: session ${session.session}, ${toTheMinute(session.minutes)} active${session.counted ? '' : ', not counted'}`}>
                 <span style={{ height: `${Math.max(2, (session.minutes / tallest) * 100)}%` }} />
                 <small className="digits">{Math.round(session.minutes)}</small>
               </div>
             ))}
           </div>
         )}
-        {time.sessions.length > 0 && <p className="muted small">Active minutes of the latest sessions; the line is the goal. A session under {withUnit(routine.session.counts_after_minutes, 'minutes')} is drawn pale and does not count.</p>}
+        {time.sessions.length > 0 && <p className="muted small">Active minutes of the latest sessions; the line is the goal. A session under {toTheMinute(routine.session.counts_after_minutes)} is drawn pale and does not count.</p>}
       </Card>
 
       <Card title="Recall on reviews">
@@ -275,7 +276,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
                       <td>{entry.name}</td>
                       <td className="digits">{entry.figures.answers}</td>
                       <td className="digits">{percent(entry.figures.right / entry.figures.answers)}</td>
-                      <td className="digits">{seconds(entry.figures.ms)}</td>
+                      <td className="digits">{measured(entry.figures.ms)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -297,27 +298,27 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
         {climb.results === 0 ? (
           <p>None played yet</p>
         ) : (
-          <p className="figure digits">
-            {percent(climb.share)} <span className="muted">{`of the last ${plural(climb.results, 'new position')} fully calculated, on ${plural(climb.days, 'day')}`}</span>
-          </p>
+          <>
+            <p className="figure digits">{percent(climb.share)}</p>
+            <Split split={split} total={climb.results} last={routine.calc.climb.last} days={climb.days} />
+          </>
         )}
-        <Split split={split} />
         <p className="muted small">
-          Target is {percent(routine.calc.band.low)} to {percent(routine.calc.band.high)} in training.{' '}
           {nextLevel
             ? nextLevel.hide_board_after_seconds === undefined
-              ? `A mark of ${percent(routine.calc.climb.calculated)} over ${routine.calc.climb.last} new positions on ${routine.calc.climb.days} days opens ${CALC_NAMES[nextLevel.name] ?? nextLevel.name}.`
+              ? `${capital(CALC_NAMES[nextLevel.name] ?? nextLevel.name)} opens at ${percent(routine.calc.climb.calculated)} or higher over the last ${routine.calc.climb.last} new positions, played on at least ${plural(routine.calc.climb.days, 'day')}.`
               : 'The blindfold levels come with release 2.'
-            : 'This is the last level.'}
+            : 'This is the last level.'}{' '}
+          Below {percent(routine.calc.band.low)}, positions that start with a check come first.
         </p>
         {(calcIndex >= 1 || material.results > 0) && (
           <>
             <p className="digits">
               <span className="muted">Win material: </span>
-              {material.results === 0 ? 'none played yet' : `${percent(material.calculated / material.results)} of ${material.results} calculated`}
+              {material.results === 0 ? 'none played yet' : percent(material.calculated / material.results)}
               {materialDue(state, routine) && <span className="muted"> · the next block is a win-material block</span>}
             </p>
-            {material.results > 0 && <Split split={material} />}
+            {material.results > 0 && <Split split={material} total={material.results} last={routine.calc.band.last} />}
           </>
         )}
       </Card>
@@ -485,31 +486,58 @@ const ENDING_GRADES = [
   ['again', ENDING_NAMES.failed],
 ] as const;
 
-/** The latest new Calculation positions as one bar, by their results as the drill names them. */
-function Split({ split }: { split: CalcSplit }) {
-  if (split.results === 0) return null;
+/**
+ * The latest new Calculation positions, `last` of them at most: one bar by their results as the drill names them, with
+ * a legend, then their number and the days they were played on. The results are known for the weeks the device holds, the number for
+ * the whole record: where some are older than that, the number stands alone.
+ */
+function Split({ split, total, last, days }: { split: CalcSplit; total: number; last: number; days?: number }) {
+  const whole = split.results === total;
   /** Each result with its count, its part of the bar and the same color for its number. */
   const parts: [name: string, count: number, bar: string, text: string][] = [
-    ['correct', split.calculated, 'split-right', 'verdict-right'],
-    ['found on the board', split.found, 'split-found', 'verdict-found'],
-    ['wrong', split.missed, 'split-wrong', 'verdict-wrong'],
+    [CALC_RESULTS.calculated, split.calculated, 'split-right', 'verdict-right'],
+    [CALC_RESULTS.found, split.found, 'split-found', 'verdict-found'],
+    [CALC_RESULTS.missed, split.missed, 'split-wrong', 'verdict-wrong'],
   ];
   return (
     <>
-      <div className="split" role="img" aria-label={parts.map(([name, count]) => `${count} ${name}`).join(', ')}>
-        {parts.map(([name, count, tone]) => (count === 0 ? null : <span key={name} className={tone} style={{ flexGrow: count }} title={`${count} ${name}`} />))}
-      </div>
+      {whole && (
+        <>
+          <div className="split" role="img" aria-label={parts.map(([name, count]) => `${name}: ${count}`).join(', ')}>
+            {parts.map(([name, count, tone]) => (count === 0 ? null : <span key={name} className={tone} style={{ flexGrow: count }} title={`${name}: ${count}`} />))}
+          </div>
+          <p className="legend muted small">
+            {parts.map(([name, , tone]) => (
+              <span key={name}>
+                <i className={tone} />
+                {name}
+              </span>
+            ))}
+          </p>
+        </>
+      )}
       <p className="digits small">
-        Positions: {split.results} (
-        {parts.map(([name, count, , text], index) => (
-          <Fragment key={name}>
-            {index > 0 && '/'}
-            <span className={text} title={name}>
-              {count}
-            </span>
-          </Fragment>
-        ))}
-        )
+        Positions: {total < last ? total : `last ${total}`}
+        {whole && (
+          <>
+            {' ('}
+            {parts.map(([name, count, , text], index) => (
+              <Fragment key={name}>
+                {index > 0 && '/'}
+                <span className={text} title={name}>
+                  {count}
+                </span>
+              </Fragment>
+            ))}
+            )
+          </>
+        )}
+        {days !== undefined && (
+          <>
+            <br />
+            Period: {plural(days, 'day')}
+          </>
+        )}
       </p>
     </>
   );
@@ -549,8 +577,8 @@ function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; t
         {name}
         <span className="muted digits">Answers: {asked}</span>
         <span className="muted digits">Success rate: {percent((asked - wrong) / asked)}</span>
-        <span className="muted digits">Average answer time: {seconds(average)}</span>
-        <span className="muted digits">Target answer time: {withUnit(targetMs / 1000, 's')}</span>
+        <span className="muted digits">Average answer time: {measured(average)}</span>
+        <span className="muted digits">Target answer time: {duration(targetMs / 1000)}</span>
       </figcaption>
       <div className="heat-board" role="img" aria-label={`${name}: slow and missed squares`}>
         {order.map((square) => {
@@ -561,14 +589,14 @@ function Heat({ run, stats, targetMs }: { run: VisionRun; stats: SquareStat[]; t
               key={square}
               className={weak === undefined ? 'unasked' : undefined}
               style={weak === undefined ? undefined : { background: `color-mix(in srgb, var(--wrong) ${Math.round(weak * 100)}%, var(--raised))` }}
-              title={stat.asked === 0 ? `${squareName(square)}: not asked` : `${squareName(square)}: ${stat.asked} asked, ${stat.wrong} missed, median ${seconds(stat.ms)}`}
+              title={stat.asked === 0 ? `${squareName(square)}: not asked` : `${squareName(square)}: ${stat.asked} asked, ${stat.wrong} missed, median ${measured(stat.ms)}`}
             />
           );
         })}
       </div>
       <p className="small digits">
         <span className="muted">Slowest: </span>
-        {slowest.length === 0 ? 'none over the target' : slowest.map((stat) => `${squareName(stat.square)} (${seconds(stat.ms)})`).join(', ')}
+        {slowest.length === 0 ? 'none over the target' : slowest.map((stat) => `${squareName(stat.square)} (${measured(stat.ms)})`).join(', ')}
         <br />
         <span className="muted">Most missed: </span>
         {missed.length === 0 ? 'none' : missed.map((stat) => `${squareName(stat.square)} (${stat.wrong} of ${stat.asked})`).join(', ')}

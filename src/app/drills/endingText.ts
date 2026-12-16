@@ -2,7 +2,7 @@
 // called what it is on screen: the shortest mate.
 
 import type { EndingResult } from '../../core/drills/grading.ts';
-import { seconds } from './shared.tsx';
+import { measured } from '../units.ts';
 
 const movesText = (count: number): string => `${count} ${count === 1 ? 'move' : 'moves'}`;
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -18,7 +18,7 @@ export const ENDING_NAMES: Record<EndingResult, string> = { easy: 'Good', good: 
 export function tryText(tried: { result: EndingResult; moves: number; shortest: number; ms: number; note: string }): string {
   const compare = `The shortest mate takes ${tried.shortest}.`;
   if (tried.result === 'unknown') return `The shortest mate takes ${movesText(tried.shortest)}.`;
-  const pace = tried.moves > 0 ? ` (avg. ${seconds(tried.ms / tried.moves)} per move)` : '';
+  const pace = tried.moves > 0 ? ` (avg. ${measured(tried.ms / tried.moves)} per move)` : '';
   if (tried.result !== 'failed') return `Solved in ${movesText(tried.moves)}${pace}. ${compare}`;
   return `${capital(tried.note)}. ${tried.moves === 0 ? 'No move' : movesText(tried.moves)} played${pace}. ${compare}`;
 }

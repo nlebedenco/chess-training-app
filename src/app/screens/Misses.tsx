@@ -17,8 +17,8 @@ import type { Drill } from '../../core/state/state.ts';
 import type { TileGroup } from '../../core/training/practice.ts';
 import type { Training } from '../../core/training/training.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
-import { seconds } from '../drills/shared.tsx';
 import { useMoveText } from '../moveText.ts';
+import { measured } from '../units.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
@@ -277,7 +277,7 @@ function MissList({ training, tablebase }: { training: Training; tablebase: Tabl
                       {miss.collection}
                       {note !== '' && <span className="muted small">{note}</span>}
                     </td>
-                    <td className="digits">{seconds(miss.ms)}</td>
+                    <td className="digits">{measured(miss.ms)}</td>
                   </tr>
                 );
               })}

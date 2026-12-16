@@ -37,14 +37,14 @@ import { KnightDrill } from '../drills/KnightDrill.tsx';
 import { LineDrill } from '../drills/LineDrill.tsx';
 import { SquareRun } from '../drills/SquareRun.tsx';
 import type { HeadNote, RunHead } from '../drills/shared.tsx';
-import { Stage, clockText, seconds as secondsText, useTick } from '../drills/shared.tsx';
+import { Stage, clockText, useTick } from '../drills/shared.tsx';
 import { engine } from '../engine/stockfish.ts';
 import { keepScreenOn, setSessionOpen } from '../session/sitting.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
-import { withUnit } from '../units.ts';
+import { duration, measured } from '../units.ts';
 
 /** What a practice run is limited by. */
 type Limit = { by: 'minutes'; value: number } | { by: 'count'; value: number } | { by: 'none' };
@@ -236,7 +236,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
     <section className="panel">
       <h2>Last run</h2>
       <p className="prompt">
-        {plural(answers, 'answer')} in {clockText(summary.seconds)}
+        {plural(answers, 'answer')} in {duration(Math.round(summary.seconds))}
       </p>
       {said !== '' && <p className="muted">{said}</p>}
       {answers > 0 && (
@@ -244,7 +244,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
           {summary.results.map(([name, n]) => (
             <FactRow key={name} name={name} tone={summary.choice.tile.ending ? ENDING_TONES[name] : undefined} value={`${n} · ${Math.round((n / answers) * 100)}%`} />
           ))}
-          {summary.times.length > 0 && <FactRow apart name="Median time" value={secondsText(median(summary.times))} />}
+          {summary.times.length > 0 && <FactRow apart name="Median time" value={measured(median(summary.times))} />}
         </dl>
       )}
     </section>
@@ -277,7 +277,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
         <div className="option-group">
           <span>{timeName}</span>
           <div className="choices" role="radiogroup" aria-label={timeName}>
-            {minuteChoices.map((value) => radio(value === minutes, () => change({ minutes: value }), withUnit(value, 'min')))}
+            {minuteChoices.map((value) => radio(value === minutes, () => change({ minutes: value }), duration(value * 60)))}
           </div>
         </div>
       )}

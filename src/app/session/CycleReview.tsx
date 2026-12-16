@@ -4,7 +4,7 @@
 import { recallOn } from '../../core/session/guards.ts';
 import { cycleReview } from '../../core/session/history.ts';
 import type { Training } from '../../core/training/training.ts';
-import { hours } from '../units.ts';
+import { toTheMinute } from '../units.ts';
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
 
@@ -19,7 +19,7 @@ export function CycleReview({ training, day }: { training: Training; day: string
       <dl className="facts">
         <dt>Training time</dt>
         <dd className="digits">
-          {hours(review.activeMinutes)} of about {hours(review.targetMinutes)}, in {review.sessions.length} of {review.of} sessions over {review.days} {review.days === 1 ? 'day' : 'days'}
+          {toTheMinute(review.activeMinutes)} of about {toTheMinute(review.targetMinutes)}, in {review.sessions.length} of {review.of} sessions over {review.days} {review.days === 1 ? 'day' : 'days'}
         </dd>
         <dt>Recall on reviews</dt>
         <dd className="digits">

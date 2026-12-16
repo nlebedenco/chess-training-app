@@ -1521,6 +1521,25 @@ button.tiny {
   background: var(--wrong);
 }
 
+/* What the colors of the bar above stand for. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
 /* A square drill as a small board, shaded by weakness. */
 .heats {
   display: grid;

@@ -14,7 +14,8 @@ import { isKnightJump, shortestRoute } from '../../core/drills/knight.ts';
 import type { Route } from '../../core/drills/knight.ts';
 import { Board } from '../Board.tsx';
 import type { Key } from '../Board.tsx';
-import { Stage, seconds, useKeys } from './shared.tsx';
+import { measured } from '../units.ts';
+import { Stage, useKeys } from './shared.tsx';
 
 export interface KnightAnswer {
   ok: boolean;
@@ -145,7 +146,7 @@ export function KnightDrill({ route, head, onAnswer, onNext, onAuto }: KnightDri
         <section className="panel">
           {/* In the row and at the height the result has in every drill. */}
           <div className="verdict-row">
-            {outcome.ok ? <p className="prompt verdict-right">Shortest · {seconds(outcome.ms)}</p> : <p className="prompt verdict-wrong">Failed{outcome.why && `: ${outcome.why}`}</p>}
+            {outcome.ok ? <p className="prompt verdict-right">Shortest · {measured(outcome.ms)}</p> : <p className="prompt verdict-wrong">Failed{outcome.why && `: ${outcome.why}`}</p>}
           </div>
           {missed && answer && <p className="moves solution">{[route.from, ...answer].map(makeSquare).join(' → ')}</p>}
         </section>

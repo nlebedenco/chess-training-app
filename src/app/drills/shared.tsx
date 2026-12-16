@@ -11,14 +11,10 @@ import type { ReactNode } from 'react';
 import { moveFromSquares } from '../../core/chess/position.ts';
 import { Board } from '../Board.tsx';
 import { DayPanel } from '../session/DayPanel.tsx';
-import { withUnit } from '../units.ts';
 import type { DrawShape, Key } from '../Board.tsx';
 
 
-/** Seconds with one decimal: 6.4 s. */
-export const seconds = (ms: number): string => withUnit((ms / 1000).toFixed(1), 's');
-
-/** Minutes and seconds: 4:05. */
+/** What a running clock shows: 4:05. A duration in words or in a table is written by units.ts. */
 export function clockText(totalSeconds: number): string {
   const whole = Math.max(0, Math.ceil(totalSeconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;

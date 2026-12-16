@@ -10,7 +10,7 @@ import { askedStep, daysBack, daysPassed, gateOf, hasPassed, hasSlipped, stepOf,
 import { themeName } from '../../core/training/queues.ts';
 import type { Training } from '../../core/training/training.ts';
 import { targetText } from '../targetText.ts';
-import { withUnit } from '../units.ts';
+import { duration } from '../units.ts';
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
 const days = (count: number): string => `${count} ${count === 1 ? 'day' : 'days'}`;
@@ -45,9 +45,9 @@ export function VisionEntries({ training }: { training: Training }) {
       const asked = askedStep(state, key, routine);
       const count = `${back.length} of ${days(routine.vision.slipped_pass_days)}`;
       // A drill is back either for a tighter time than it has met, or because it missed the one it holds.
-      return asked > met ? `back for ${withUnit(gateOf(key, routine, asked)!.averageSeconds!, 's')}, ${count}` : `back after a missed check, ${count}`;
+      return asked > met ? `back for ${duration(gateOf(key, routine, asked)!.averageSeconds!)}, ${count}` : `back after a missed check, ${count}`;
     }
-    if (hasPassed(state, key, routine)) return stepped ? `passed at ${withUnit(gateOf(key, routine, stepOf(state, key, routine))!.averageSeconds!, 's')}` : 'passed';
+    if (hasPassed(state, key, routine)) return stepped ? `passed at ${duration(gateOf(key, routine, stepOf(state, key, routine))!.averageSeconds!)}` : 'passed';
     return `${Math.min(daysPassed(state, key, routine).length, gate.days)} of ${days(gate.days)}`;
   };
 
