@@ -10,11 +10,17 @@ import { Throbber } from '../Throbber.tsx';
 const WORD = 'erase';
 
 export function EraseRecord({ training }: { training: Training }) {
-  const [phase, setPhase] = useState<'idle' | 'asking' | 'running' | 'done'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'asking' | 'running'>('idle');
+  /** Whether the record was erased since the page was opened, or since it was last asked for. */
+  const [erased, setErased] = useState(false);
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string>();
 
   const confirmed = typed.trim().toLowerCase() === WORD;
+  const ask = () => {
+    setErased(false);
+    setPhase('asking');
+  };
   const leave = () => {
     setPhase('idle');
     setTyped('');
@@ -27,8 +33,8 @@ export function EraseRecord({ training }: { training: Training }) {
     try {
       await training.reset();
       forgetSitting();
-      setTyped('');
-      setPhase('done');
+      setErased(true);
+      leave();
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
       setPhase('asking');
@@ -47,7 +53,7 @@ export function EraseRecord({ training }: { training: Training }) {
             <h3>Erase data record</h3>
             <p className="muted small">Erases the record and starts the routine from scratch.</p>
           </div>
-          <button type="button" className="quiet" onClick={() => setPhase('asking')}>
+          <button type="button" className="quiet" onClick={ask}>
             Erase record
           </button>
         </div>
@@ -84,7 +90,11 @@ export function EraseRecord({ training }: { training: Training }) {
         </form>
       )}
       {phase === 'running' && <Throbber label="Erasing the record" />}
-      {phase === 'done' && <p role="status">The record was erased. The next session is session 1.</p>}
+      {phase === 'idle' && erased && (
+        <p className="verdict-right danger-result" role="status">
+          Record erased
+        </p>
+      )}
     </section>
   );
 }

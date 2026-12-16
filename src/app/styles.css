@@ -478,6 +478,10 @@ button.back-arrow {
   flex: 1 1 320px;
 }
 
+.danger-result {
+  margin: 12px 0 0;
+}
+
 button.danger:not(:disabled) {
   color: #fff;
   background: var(--wrong);
