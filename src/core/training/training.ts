@@ -341,6 +341,11 @@ export class Training {
     return this.attempts.filter((line) => line.day === day && line.block === block && line.kind !== 'retry' && line.time >= started).length;
   }
 
+  /** The same for a whole day, over all its sittings on every device. */
+  itemsOn(block: string, day: string): number {
+    return this.itemsSince(block, day, '');
+  }
+
   private async writeSession(line: SessionLine, message: string): Promise<void> {
     const rules = this.currentRules();
     if (!rules) throw new Error('the config is not loaded');

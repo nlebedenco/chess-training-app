@@ -35,7 +35,6 @@ export function CalcBlock({ training, limits, total, clock, paused, controls, on
       const standing = training.standing;
       const level = calcLevel(standing, routine);
       const mates = new CalcNew(training, level);
-      const today = training.today();
       let material = materialDue(standing, routine);
       let fresh: Run['fresh'] = mates;
       let note: string | undefined;
@@ -71,7 +70,7 @@ export function CalcBlock({ training, limits, total, clock, paused, controls, on
       run.current = {
         returning: await calcReturning(training),
         fresh,
-        done: training.attempts.filter((line) => line.day === today && line.block === 'calc').length,
+        done: training.itemsOn('calc', training.today()),
         material,
         ...(note === undefined ? {} : { note }),
       };
@@ -112,7 +111,8 @@ export function CalcBlock({ training, limits, total, clock, paused, controls, on
     );
   };
 
-  const done = run.current?.done ?? 0;
+  // Before the first position is there, the number is what the record has.
+  const done = run.current?.done ?? training.itemsOn('calc', training.today());
   const count = limits.positions === undefined ? undefined : countText(at.current ?? done + 1, total ?? limits.positions);
   const head = (next?: ReactNode, note?: HeadNote) => (
     <>

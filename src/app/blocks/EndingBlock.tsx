@@ -32,16 +32,15 @@ export function EndingBlock({ training, tablebase, limits, total, reviewsOnly, c
     if (!run.current) {
       await fetchSets(training, ['sets/endings'], 'endings');
       const plan = await endingQueue(training, reviewsOnly ? { reviewsOnly } : {});
-      const today = training.today();
-      const mine = training.attempts.filter((line) => line.day === today && line.block === 'endings');
+      const done = training.itemsOn('endings', training.today());
       const example = plan.current?.positions[0]?.fen;
       run.current = {
         items: plan.items,
         extras: plan.extras,
         ...(example === undefined ? {} : { example }),
         ...(plan.current?.set === undefined ? {} : { set: plan.current.set }),
-        done: mine.length,
-        total: Math.min(limits.positions ?? Infinity, mine.length + plan.items.length + plan.extras),
+        done,
+        total: Math.min(limits.positions ?? Infinity, done + plan.items.length + plan.extras),
       };
     }
     const now = run.current;
@@ -101,7 +100,8 @@ export function EndingBlock({ training, tablebase, limits, total, reviewsOnly, c
     );
   };
 
-  const done = run.current?.done ?? 0;
+  // Before the first position is there, the number is what the record has.
+  const done = run.current?.done ?? training.itemsOn('endings', training.today());
   // The fresh extras that are still to come are counted with the positions.
   const all = run.current?.total ?? total ?? limits.positions;
   const count = limits.positions === undefined ? undefined : countText(at.current ?? done + 1, all);

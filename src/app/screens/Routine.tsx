@@ -2,12 +2,12 @@
 // continues the session; while it runs, the session has the screen.
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { planOptions, runsOn } from '../../core/drills/vision.ts';
 import { guardsOn } from '../../core/session/guards.ts';
 import type { Guards } from '../../core/session/guards.ts';
-import { closeLine, holding, openLines, sessionView } from '../../core/session/session.ts';
+import { closeLine, holding, openLines } from '../../core/session/session.ts';
 import type { SessionView } from '../../core/session/session.ts';
 import { Training } from '../../core/training/training.ts';
+import { dayView } from '../../core/training/view.ts';
 import { BLOCK_NAMES } from '../blocks/names.ts';
 import { useTick } from '../drills/shared.tsx';
 import { CycleReview } from '../session/CycleReview.tsx';
@@ -68,7 +68,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
   const { revision } = training;
 
   const view: SessionView = useMemo(
-    () => sessionView(config, today, training.sessionsOf(today), training.sessionOn(today), planOptions(training.standing, config, today, runsOn(training.vision, today))),
+    () => dayView(training, today),
     [config, today, revision, training],
   );
   const held = holding(view, training.label);
@@ -310,7 +310,7 @@ function Repeat({ training, tablebase, onLeave }: { training: Training; tablebas
   const day = useRef(training.today()).current;
   const { revision } = training;
   const view: SessionView = useMemo(
-    () => sessionView(config, day, training.sessionsOf(day), training.sessionOn(day), planOptions(training.standing, config, day, runsOn(training.vision, day))),
+    () => dayView(training, day),
     [config, day, revision, training],
   );
   // The repeat is of one day's session: it does not go on into the next day.

@@ -18,8 +18,7 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
   const done = useRef<number | undefined>(undefined);
 
   const next = async (): Promise<Next<Route>> => {
-    const today = training.today();
-    done.current ??= training.vision.filter((line) => line.day === today && line.drill === 'knight').length;
+    done.current ??= training.itemsOn('knight', training.today());
     if (clock.expired()) return { end: 'time' };
     if (limits.positions !== undefined && done.current >= limits.positions) return { end: 'count' };
     // Once the gate is met, only the longer routes are set.
@@ -43,7 +42,7 @@ export function KnightBlock({ training, limits, clock, paused, controls, onEnd }
   };
 
   // The line above says how far the block is, by its one limit: the time left, or the number of the route on screen of all.
-  const count = countText(at.current ?? (done.current ?? 0) + 1, limits.positions);
+  const count = countText(at.current ?? (done.current ?? training.itemsOn('knight', training.today())) + 1, limits.positions);
   const head = (next?: ReactNode) => <BlockHead title={BLOCK_NAMES.knight!} clock={clock} count={count} controls={controls} next={next} />;
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The route on screen was set aside.</p> : <Throbber label="Getting the next route" />}</BlockWait>;
   const route = runner.current.item;

@@ -57,7 +57,8 @@ export function calcSeconds(blocks: readonly BlockProgress[], config: Config): n
 
 /**
  * Where today's session stands. `lines` are today's session lines; `otherwise`
- * says what the session would be if none was started yet.
+ * says what the session would be if none was started yet. `done` counts what
+ * a block has done today; without it the counts of the lines are added up.
  */
 export function sessionView(
   config: Config,
@@ -65,6 +66,7 @@ export function sessionView(
   lines: readonly SessionLine[],
   otherwise: { number: number; type: SessionType },
   options: PlanOptions,
+  done?: (block: BlockName) => number,
 ): SessionView {
   const today = byStart(lines.filter((line) => line.day === day));
   const first = today[0];
@@ -87,7 +89,7 @@ export function sessionView(
     return {
       ...limits,
       usedSeconds: mine.reduce((sum, line) => sum + Number(line.active_s || 0), 0),
-      items: mine.reduce((sum, line) => sum + Number(line.items || 0), 0),
+      items: done ? done(planned.block) : mine.reduce((sum, line) => sum + Number(line.items || 0), 0),
       ...(ended === undefined ? {} : { ended }),
     };
   });

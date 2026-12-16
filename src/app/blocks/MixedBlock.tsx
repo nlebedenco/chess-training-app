@@ -25,8 +25,7 @@ export function MixedBlock({ training, tablebase, limits, total, clock, paused, 
 
   const next = async (): Promise<Next<MixedItem>> => {
     if (!run.current) {
-      const today = training.today();
-      const done = training.attempts.filter((line) => line.day === today && line.block === 'mixed').length;
+      const done = training.itemsOn('mixed', training.today());
       // The endings are played against the tablebase; without a connection the test is patterns only.
       const queue = await mixedQueue(training, most - done, { endings: navigator.onLine });
       run.current = { queue, done, total: done + queue.length };
@@ -68,7 +67,7 @@ export function MixedBlock({ training, tablebase, limits, total, clock, paused, 
     );
   };
 
-  const head = (next?: ReactNode, note?: HeadNote) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} note={note} count={limits.positions === undefined ? undefined : countText(at.current ?? (run.current?.done ?? 0) + 1, run.current?.total ?? total ?? most)} controls={controls} next={next} />;
+  const head = (next?: ReactNode, note?: HeadNote) => <BlockHead title={BLOCK_NAMES.mixed!} clock={clock} note={note} count={limits.positions === undefined ? undefined : countText(at.current ?? (run.current?.done ?? training.itemsOn('mixed', training.today())) + 1, run.current?.total ?? total ?? most)} controls={controls} next={next} />;
   if (!runner.current) return <BlockWait head={head()}>{paused ? <p>Paused. The position on screen was set aside and comes back.</p> : <Throbber label="Getting the next position" />}</BlockWait>;
 
   const shown = runner.current.item;

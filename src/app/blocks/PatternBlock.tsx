@@ -42,7 +42,7 @@ export function PatternBlock({ training, block, limits, total, reviewsOnly, newL
       const folders = block === 'mates1' ? [routine.mates1.set] : [routine.tactics.own_games.set];
       await fetchSets(training, folders, block);
       const mine = training.attempts.filter((line) => line.day === today && line.block === block);
-      const done = mine.filter((line) => line.kind !== 'retry').length;
+      const done = training.itemsOn(block, today);
       const max = (limits.positions ?? READ_AHEAD) - done;
       const options = { max, ...(reviewsOnly ? { reviewsOnly } : {}), ...(newLimit === undefined ? {} : { newLimit }) };
       const plan = max <= 0 ? { queue: [], short: [] } : block === 'mates1' ? { queue: await matesQueue(training, options), short: [] } : await tacticsPlan(training, options);
@@ -111,7 +111,8 @@ export function PatternBlock({ training, block, limits, total, reviewsOnly, newL
     return (given.answer === 'right' ? `Grade: ${GRADE_NAMES[grade as keyof typeof GRADE_NAMES]}.` : again) + theme;
   };
 
-  const done = run.current?.done ?? 0;
+  // Before the first position is there, the number is what the record has.
+  const done = run.current?.done ?? training.itemsOn(block, training.today());
   const count = limits.positions === undefined ? undefined : countText(at.current ?? done + 1, run.current?.total ?? total ?? limits.positions);
   const short = run.current?.short ?? [];
   const head = (next?: ReactNode, note?: HeadNote) => (
