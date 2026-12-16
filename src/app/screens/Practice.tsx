@@ -462,12 +462,6 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
 /** The tag that tells a Practice drill from the routine's: nothing of it is recorded. */
 const NotRecorded = () => <span className="chip">not recorded</span>;
 
-/** Does something when it comes on screen, and draws nothing. */
-function Once({ then }: { then: () => void }) {
-  useEffect(then, []);
-  return null;
-}
-
 /** The time a run has left, counting down by itself. */
 function Countdown({ clock }: { clock: BlockClock }) {
   useTick(500);
@@ -629,6 +623,12 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
     counted((n) => n + 1);
   };
   const done = tally.current.answers;
+  /** Whether the run has had its last position: its time is up, or its number is reached. */
+  const isOver = () => clock.expired() || (limit.by === 'count' && tally.current.answers >= limit.value);
+  /** Nothing is left to play or to show in the position on screen: where it is the last one, the run is complete. */
+  const positionDone = () => {
+    if (isOver()) complete();
+  };
   // An ending's clock is the position's own, and its positions are counted in the summary only.
   const positionHead = (time: string, controls?: ReactNode, note?: HeadNote) => (
     <section className="panel block-head">
@@ -651,21 +651,18 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
     </section>
   );
   // Once the last position has its answer, Next would only end the run, which the back arrow does: it is left out.
-  const over = clock.expired() || (limit.by === 'count' && done >= limit.value);
+  const over = isOver();
   /** The line above a set position, with Next at its right end once the position has its answer. */
   const blockHead = (next?: ReactNode, note?: HeadNote) => (
-    <>
-      <BlockHead
-        title={tile.name}
-        clock={clock}
-        note={note}
-        tag={<NotRecorded />}
-        count={choice.only ? undefined : limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}
-        back={<StopArrow onStop={() => end('stopped')} />}
-        next={over ? undefined : next}
-      />
-      {over && next && <Once then={complete} />}
-    </>
+    <BlockHead
+      title={tile.name}
+      clock={clock}
+      note={note}
+      tag={<NotRecorded />}
+      count={choice.only ? undefined : limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}
+      back={<StopArrow onStop={() => end('stopped')} />}
+      next={over ? undefined : next}
+    />
   );
   const head = isEnding ? positionHead(clockText(choice.positionSeconds ?? 0)) : blockHead();
 
@@ -702,6 +699,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         onAnswer={(given) => count(given.result, given.ms)}
         onNext={runner.advance}
         onSolved={() => clock.stop()}
+        onDone={positionDone}
       />
     );
   }
@@ -715,6 +713,7 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
         return undefined;
       }}
       onSolved={() => clock.stop()}
+      onDone={positionDone}
       // A position opened alone stays on screen with its answer: the arrow is the way back.
       onNext={choice.only ? () => undefined : runner.advance}
     />

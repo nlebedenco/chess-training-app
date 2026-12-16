@@ -38,6 +38,8 @@ export interface LineDrillProps {
   onAnswer: (answer: LineAnswer) => string | undefined;
   /** The position is solved: the time it stays on screen from now on is not the drill's. */
   onSolved?: () => void;
+  /** Nothing is left to play: only Next is. */
+  onDone?: () => void;
   /** Next was tapped. */
   onNext: () => void;
 }
@@ -45,7 +47,7 @@ export interface LineDrillProps {
 /** How long the opponent's reply takes to come. */
 const REPLY_MS = 350;
 
-export function LineDrill({ item, head, onAnswer, onSolved, onNext }: LineDrillProps) {
+export function LineDrill({ item, head, onAnswer, onSolved, onDone, onNext }: LineDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const line = useMemo(() => mainLine(position), [position]);
@@ -127,6 +129,10 @@ export function LineDrill({ item, head, onAnswer, onSolved, onNext }: LineDrillP
 
   /** Solved, or its solution played through: only Next is left. */
   const done = phase === 'right' || phase === 'replayed';
+  useEffect(() => {
+    if (done) onDone?.();
+    // Once, as it comes to that.
+  }, [done]);
   useKeys((key) => {
     if ((key === 'Enter' || key === ' ') && done) next();
   });

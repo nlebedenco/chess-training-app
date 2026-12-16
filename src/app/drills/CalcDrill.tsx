@@ -51,6 +51,8 @@ export interface CalcDrillProps {
   onNext: () => void;
   /** The position is solved: the time it stays on screen from now on is not the drill's. */
   onSolved?: () => void;
+  /** Nothing is left to play or to show: only Next is. */
+  onDone?: () => void;
 }
 
 /** How long each move of a line that is shown stands before the next one is made. */
@@ -127,7 +129,7 @@ const PIECES: [Role, string][] = [
   ['bishop', 'Bishop'],
 ];
 
-export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAnswer, onNext, onSolved }: CalcDrillProps) {
+export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAnswer, onNext, onSolved, onDone }: CalcDrillProps) {
   const { position } = item;
   const written = useMoveText();
   const start = useMemo(() => startOf(position), [position]);
@@ -160,6 +162,8 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const [repairing, setRepairing] = useState(false);
   /** Calculated in full: how far its line is shown on the board. */
   const [showing, setShowing] = useState<Position>();
+  /** Whether that line has come to its end. */
+  const [shown, setShown] = useState(false);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
   const gone = useRef(false);
@@ -173,6 +177,11 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const replay = useReplay(position);
   /** Only a wrong first move, or none, is answered by playing the solution through. */
   const mustReplay = (result === 'missed' || result === 'unknown') && !repairing;
+  const done = phase === 'solution' && (mustReplay ? replay.done : result !== 'calculated' || shown);
+  useEffect(() => {
+    if (done) onDone?.();
+    // Once, as it comes to that.
+  }, [done]);
   useTick(1000, phase === 'write');
   useKeys((key) => {
     if ((key === 'Enter' || key === ' ') && phase === 'solution' && (!mustReplay || replay.done)) goOn();
@@ -191,10 +200,9 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const finish = (outcome: CalcResult, note: string, repair?: FindTask) => {
     record(outcome, note);
     setHint(undefined);
-    if (outcome === 'calculated' || outcome === 'found') {
-      positionSolved();
-      onSolved?.();
-    }
+    if (outcome === 'calculated' || outcome === 'found') onSolved?.();
+    // A position calculated in full is solved on the board only once its line was shown.
+    if (outcome === 'found') positionSolved();
     if (!repair) return setPhase('solution');
     setRepairing(true);
     setFinds([repair]);
@@ -202,16 +210,21 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     setPhase('find');
   };
 
-  /** Shows the line of a position calculated in full, move by move. Its end stays on the board. */
+  /** Shows the line of a position calculated in full, move by move. Its end stays on the board, and is what the beep waits for. */
   const show = () => {
     const line = lineToShow(start, plan, mainLine(position).map((entry) => entry.move), moves);
     setShowing(start);
+    const later = (task: () => void, ms: number) => timers.current.push(window.setTimeout(task, ms));
     const at = start.clone();
     line.forEach((move, index) => {
       at.play(move);
       const after = at.clone();
-      timers.current.push(window.setTimeout(() => setShowing(after), (index + 1) * SHOW_MOVE_MS));
+      later(() => setShowing(after), (index + 1) * SHOW_MOVE_MS);
     });
+    later(() => {
+      setShown(true);
+      positionSolved();
+    }, line.length * SHOW_MOVE_MS);
   };
 
   // Writing the line
