@@ -12,7 +12,7 @@ export interface Finding {
   message: string;
 }
 
-/** One line per finding, as the `training` command and the Sets screen show it. */
+/** One line per finding, as the `training` command and, for errors, the Sets screen show it. */
 export function formatFinding(finding: Finding): string {
   let place = finding.path;
   if (finding.record !== undefined) place += ` no. ${finding.record}`;

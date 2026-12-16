@@ -489,6 +489,13 @@ code {
   margin-bottom: 2px;
 }
 
+/* The pills at the end of a screen's title line. */
+.chips {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
 .chip {
   flex: none;
   padding: 2px 9px;
@@ -498,6 +505,18 @@ code {
   white-space: nowrap;
   color: var(--muted);
   background: var(--raised);
+}
+
+/* A pill that is a link: a finger has more room than the pill shows. */
+.chip-link {
+  position: relative;
+  text-decoration: none;
+}
+
+.chip-link::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px;
 }
 
 .chip-ok {
@@ -619,6 +638,11 @@ input[type='checkbox'] {
   color: var(--muted);
 }
 
+/* Scrolled to by the "errors" pill: clear of the top edge. */
+.errors-panel {
+  scroll-margin-top: var(--gap);
+}
+
 .findings li {
   padding: 6px 0 6px 10px;
   border-left: 3px solid var(--line);
@@ -632,10 +656,6 @@ input[type='checkbox'] {
 
 .findings .error {
   border-left-color: var(--wrong);
-}
-
-.findings .note {
-  border-left-color: var(--accent);
 }
 
 /* A tablet upright: the area under the board in two columns. */

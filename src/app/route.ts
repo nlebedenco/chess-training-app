@@ -16,11 +16,14 @@ export const DESTINATION_NAMES: Record<Destination, string> = {
 };
 
 const fromHash = (hash: string): Destination => {
-  const name = hash.replace(/^#\/?/, '');
+  const name = hash.replace(/^#\/?/, '').split('/')[0]!;
   return (DESTINATIONS as readonly string[]).includes(name) ? (name as Destination) : 'routine';
 };
 
 export const hrefOf = (destination: Destination): string => `#/${destination}`;
+
+/** The errors panel of the Sets screen: the screen opens scrolled to it. */
+export const ERRORS_HREF = '#/sets/errors';
 
 export function useDestination(): Destination {
   const [destination, setDestination] = useState(() => fromHash(window.location.hash));

@@ -69,10 +69,18 @@ export interface StoreState {
   configFindings: Finding[];
   /** Set files known from the store's listing, and how many of them are read. */
   sets: { known: number; read: number };
+  /** How many errors the set files read so far have. */
+  setErrors: number;
   /** Counts the pulls, so that what was read from the device's copy can be read again after each. */
   pulls: number;
   /** Something the user should know about the last push, such as a setting changed on two devices. */
   notice?: string;
+}
+
+/** The errors counted in the set files, and what they were counted for: the files as listed and the rules. */
+interface SetErrors {
+  key: string;
+  count: number;
 }
 
 export interface SetRulesText {
@@ -125,7 +133,7 @@ const PUSH_ATTEMPTS = 5;
 
 export class DataStore {
   readonly mirror: Mirror;
-  state: StoreState = { busy: false, waiting: 0, format: 'unknown', configFindings: [], sets: { known: 0, read: 0 }, pulls: 0 };
+  state: StoreState = { busy: false, waiting: 0, format: 'unknown', configFindings: [], sets: { known: 0, read: 0 }, setErrors: 0, pulls: 0 };
 
   private readonly device: Device;
   private readonly provider: Provider;
@@ -160,6 +168,7 @@ export class DataStore {
     await this.loadConfig();
     this.change({ waiting: keys.length, synced: await this.device.get<string>('meta', 'synced') });
     await this.countSets();
+    this.change({ setErrors: (await this.device.get<SetErrors>('meta', 'setErrors'))?.count ?? 0 });
   }
 
   /**
@@ -312,12 +321,16 @@ export class DataStore {
 
   /** The findings of `training check` for what the device holds: the config and every set file read so far. */
   async findings(): Promise<Finding[]> {
+    return [...this.state.configFindings, ...(await this.setFindings())];
+  }
+
+  private async setFindings(): Promise<Finding[]> {
     const checker = new SetsChecker(this.rules());
     for (const path of await this.mirror.known('sets')) {
       if (!path.endsWith('.pgn')) checker.addOtherFile(path.slice('sets/'.length));
     }
     for (const set of await this.sets()) checker.addRead(set);
-    return [...this.state.configFindings, ...checker.findings];
+    return checker.findings;
   }
 
   info(): Promise<StoreInfo> {
@@ -417,6 +430,7 @@ export class DataStore {
       await this.mirror.pull({ folder: (path) => path === 'sets' || path.startsWith('sets/'), file: () => false });
     }
     await this.countSets();
+    await this.countSetErrors();
   }
 
   private async pushWaiting(): Promise<void> {
@@ -561,12 +575,25 @@ export class DataStore {
       await this.device.delete('positions', key);
     }
     await this.device.delete('sets', path);
+    await this.device.delete('meta', 'setErrors');
   }
 
   private async countSets(): Promise<void> {
     const known = (await this.mirror.known('sets')).filter((path) => path.endsWith('.pgn')).length;
     const read = (await this.device.keys('sets')).length;
     if (known !== this.state.sets.known || read !== this.state.sets.read) this.change({ sets: { known, read } });
+  }
+
+  /** Counts the errors of the set files again if a file or the rules changed since the last count, which the device keeps. */
+  private async countSetErrors(): Promise<void> {
+    const rules = this.rulesText();
+    const key = [rules ? rulesKey(rules) : '', ...((await this.mirror.listing('sets')) ?? []).map((entry) => entry.fingerprint)].join('|');
+    let counted = await this.device.get<SetErrors>('meta', 'setErrors');
+    if (counted?.key !== key) {
+      counted = { key, count: (await this.setFindings()).filter((finding) => finding.level === 'error').length };
+      await this.device.put('meta', 'setErrors', counted);
+    }
+    if (counted.count !== this.state.setErrors) this.change({ setErrors: counted.count });
   }
 
   private change(part: Partial<StoreState>): void {

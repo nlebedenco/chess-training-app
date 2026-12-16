@@ -1,5 +1,5 @@
 import { makeFen } from 'chessops/fen';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatFinding } from '../../core/finding.ts';
 import type { Finding } from '../../core/finding.ts';
 import type { StoredSet } from '../../core/store/dataStore.ts';
@@ -10,9 +10,9 @@ import { BackArrow } from '../BackArrow.tsx';
 import { Board } from '../Board.tsx';
 import { Stage } from '../drills/shared.tsx';
 import { useMoveText } from '../moveText.ts';
+import { ERRORS_HREF, hrefOf } from '../route.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
-import { Throbber } from '../Throbber.tsx';
 import { withUnit } from '../units.ts';
 
 /** The collections in the order the routine meets them, by their folder under sets/. */
@@ -39,13 +39,14 @@ interface Overview {
 
 const MS_PER_YEAR = 365.25 * 86_400_000;
 
+const kilobytes = (size: number): string => (size < 1024 ? withUnit(Math.round(size), 'KB') : withUnit((size / 1024).toFixed(1), 'MB'));
+
+/** The store's size and, in parentheses, its growth per year so far. */
 function sizeText(info: StoreInfo): string {
-  const size = info.sizeKb < 1024 ? withUnit(info.sizeKb, 'KB') : withUnit((info.sizeKb / 1024).toFixed(1), 'MB');
+  const size = kilobytes(info.sizeKb);
   const years = (Date.now() - Date.parse(info.createdAt)) / MS_PER_YEAR;
   // A store a few weeks old says nothing yet about a year's growth.
-  if (!(years >= 0.25)) return `${size}; too young to tell its growth per year`;
-  const perYear = info.sizeKb / years;
-  return `${size}, growing by about ${perYear < 1024 ? withUnit(Math.round(perYear), 'KB') : withUnit((perYear / 1024).toFixed(1), 'MB')} a year so far`;
+  return years >= 0.25 ? `${size} (+${kilobytes(info.sizeKb / years)} per year)` : size;
 }
 
 export function Sets() {
@@ -81,12 +82,28 @@ export function Sets() {
     };
   }, [store, state?.synced]);
 
+  // Opened by the "errors" pill, from another screen or from this one: to the errors, once they were read.
+  const errorsPanel = useRef<HTMLElement>(null);
+  const [toErrors, setToErrors] = useState(() => window.location.hash === ERRORS_HREF);
+  useEffect(() => {
+    const onChange = () => setToErrors(window.location.hash === ERRORS_HREF);
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+  useEffect(() => {
+    if (!toErrors || !overview) return;
+    errorsPanel.current?.focus({ preventScroll: true });
+    errorsPanel.current?.scrollIntoView({ block: 'start' });
+    // The address is that of the screen again, so that the pill works a second time.
+    window.history.replaceState(null, '', hrefOf('sets'));
+    setToErrors(false);
+  }, [toErrors, overview]);
+
   if (!store || !state) return null;
   if (browsing !== undefined) return <Browser file={browsing} onClose={() => setBrowsing(undefined)} />;
 
   const all = overview !== undefined && state.sets.read >= state.sets.known;
   const errors = overview?.findings.filter((finding) => finding.level === 'error') ?? [];
-  const notes = overview?.findings.filter((finding) => finding.level === 'note') ?? [];
 
   return (
     <div className="page">
@@ -150,34 +167,21 @@ export function Sets() {
         </section>
       )}
 
-      <section className="panel">
-        <h2>Check</h2>
-        {!overview ? (
-          <Throbber label="Checking" />
-        ) : overview.findings.length === 0 ? (
+      {errors.length > 0 && (
+        <section className="panel errors-panel" ref={errorsPanel} tabIndex={-1}>
+          <h2>Errors</h2>
           <p>
-            {all ? 'Nothing to report' : 'Nothing to report so far'}: the config and the {state.sets.read} set {state.sets.read === 1 ? 'file' : 'files'} on
-            this device are in order.
+            {errors.length} {errors.length === 1 ? 'error' : 'errors'}. A record with an error is not used for training.
           </p>
-        ) : (
-          <>
-            <p>
-              {errors.length} {errors.length === 1 ? 'error' : 'errors'}, {notes.length} {notes.length === 1 ? 'note' : 'notes'}. A record with an error is
-              not used for training.
-            </p>
-            <ul className="findings">
-              {[...errors, ...notes].map((finding, index) => (
-                <li key={index} className={finding.level}>
-                  {formatFinding(finding)}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <p className="muted small">
-          The same checks as <code>training check</code>, except the search for other mating moves, which only that command makes.
-        </p>
-      </section>
+          <ul className="findings">
+            {errors.map((finding, index) => (
+              <li key={index} className="error">
+                {formatFinding(finding)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

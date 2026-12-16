@@ -131,10 +131,23 @@ describe('the data store', () => {
     const store = open(provider, 'PC', device);
     await store.sync();
     const findings = await store.findings();
+    expect(findings).toHaveLength(2);
+    expect(store.state.setErrors).toBe(2);
     expect(findings.map((finding) => finding.path)).toContain('sets/notes.txt');
     expect(findings.map((finding) => finding.path)).toContain('sets/mates-in-1/1-sample.pgn');
     const set = (await store.sets()).find((one) => one.path === 'mates-in-1/1-sample.pgn')!;
     expect(set.usable).toBe(set.entries.length - 1);
+
+    // The count is kept for the next start, and goes down as the files are put right.
+    const later = open(provider, 'PC', device);
+    await later.open();
+    expect(later.state.setErrors).toBe(2);
+    await provider.write({ 'sets/notes.txt': undefined });
+    await later.sync();
+    expect(later.state.setErrors).toBe(1);
+    await provider.write({ 'sets/mates-in-1/1-sample.pgn': sampleFiles()['sets/mates-in-1/1-sample.pgn']! });
+    await later.sync();
+    expect(later.state.setErrors).toBe(0);
   });
 
   it('reads a set file again only when it changed', async () => {

@@ -410,7 +410,7 @@ Where it runs:
 - **On GitHub, when you push positions or config.** A GitHub Action in the data repo checks out the app repo at a pinned version, sets up its environment, and runs `check` on every push that changes `sets/` or `config/`. The commit gets a pass or fail mark, and GitHub emails you on a failure.
 - **Not on the app's pushes.** The app pushes up to 90 times a session. Checking each would use more than the 2,000 minutes of Actions a month that GitHub's free plan gives private repos, so pushes that only touch `log/` or `state/` do not start it.
 - **Once a day,** on a timer, for the record and checkpoint check. The same run tunes the review schedule when that is due (section 7) and commits the result under its own name. This is the only thing the Action ever writes; if its push is refused because something else was pushed meanwhile, it drops the result and tries again the next night.
-- **In the app.** The Sets screen runs the same checks on what it downloaded and shows the findings.
+- **In the app.** The Sets screen runs the same checks on what it downloaded and shows the errors. Notes are shown by the command only.
 
 ## 4. Sync
 
@@ -422,7 +422,7 @@ Where it runs:
 - **Whose commits.** The token is yours, so by default GitHub would record every commit under your name and email. The app instead names the author itself, which GitHub allows for commits made this way: a name such as `Chess Training (iPad)`, so that the app's commits and your own are told apart at a glance and with `git log --author`. The email with that name belongs to no GitHub account, so the commits show only the app's name: no avatar, no link to your profile, nothing added to your contribution graph. The address ends in `.invalid`, an ending reserved so that it can never be a real mailbox (for example `app@chess-training.invalid`); name and address are set in `config/profile.yaml`. The push itself is still yours: only your token can write to the repo.
 - **Commit messages** say what happened, such as `2026-12-07 #14 Mate in 1: no. 243 miss` or `2026-12-07 #14 Vision: Find, White side, 61 answers`.
 - **When it pulls.** On start, on resuming, when a push is refused because the other device pushed first, and on request from the Sets screen after you push new positions.
-- **Status.** A small indicator in the header: synced, n waiting, offline, or needs a new token.
+- **Status.** A small indicator in the header: synced, n waiting, offline, or needs a new token. Beside it, on every page, a red "errors" when the config or the sets have any; a tap on it opens their list on the Sets page.
 - **Two devices.** Meant to be used one at a time. If both wrote, lines from both are kept; nothing is overwritten.
 
 ### Merging, file by file
@@ -742,7 +742,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 
 Practice draws nothing from the misses by itself: a missed position is practiced again when you pick it here.
 
-**Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and the findings of `training check`. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask. **Update now** fetches every set file that changed, and reads the files with an error again.
+**Sets** lists each collection with its files and counts (total, unseen, in review, mastered, retired; totals are marked "at least" until the background fetch has every file), the date of the last data commit, the repo's size with its growth per year, and, only when there are any, the errors `training check` finds. Positions can be browsed on a board; solutions of unseen positions stay hidden unless you ask. **Update now** fetches every set file that changed, and reads the files with an error again.
 
 **Practice** is a selection screen with one tile per drill, under four headings. Vision: Find square, Name square, Square colors, each later Vision drill already opened, and Knight routes (a block of its own in the routine; here it stands with the other board-vision drills). Patterns: Mate in 1 and Tactics. Calculation: each level already opened. Endings: every elementary mate of the routine's order, open from the first day whatever the routine has reached. A heading with nothing opened yet shows one grayed-out tile, so that every drill of the routine can be seen from the first day.
 
