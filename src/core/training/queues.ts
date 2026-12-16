@@ -2,7 +2,7 @@
 // due first, then new positions in the sequence of their set.
 
 import type { Routine } from '../config/schema.ts';
-import { classifySetFile } from '../sets/layout.ts';
+import { classifySetFile, compareSetPaths, themeFolder } from '../sets/layout.ts';
 import { firstMoveChecks } from '../sets/solution.ts';
 import type { StoredPosition } from '../sets/readSet.ts';
 import { blocksSinceMaterial, calcLevelIndex, materialDue, ratingsOf, tacticsOf } from '../state/levels.ts';
@@ -32,9 +32,9 @@ export interface PositionItem {
 
 const folderOf = (setFolder: string): string => setFolder.replace(/^sets\//, '');
 
-/** The set files the device holds under a folder, in name order. */
+/** The set files the device holds under a folder, in the order their names give them: by the number each begins with. */
 export async function setsUnder(training: Training, folder: string): Promise<StoredSet[]> {
-  return (await training.store.sets()).filter((set) => set.path.startsWith(`${folder}/`)).sort((a, b) => (a.path < b.path ? -1 : 1));
+  return (await training.store.sets()).filter((set) => set.path.startsWith(`${folder}/`)).sort((a, b) => compareSetPaths(a.path, b.path));
 }
 
 /**
@@ -191,7 +191,7 @@ export async function tacticsPlan(training: Training, options: PatternOptions): 
 
   const rating = ratingsOf(standing, rules).overall.rating;
   const { learn, mix, probe } = routine.tactics;
-  const folder = (theme: ThemeState): string => `${routine.tactics.set}/${theme.name}`;
+  const folder = (theme: ThemeState): string => `${routine.tactics.set}/${themeFolder(theme.name)}`;
   const short: string[] = [];
   const taken = new Set<string>();
   const take = async (theme: ThemeState, below: number, count: number, kind: 'new' | 'probe', label: boolean): Promise<PositionItem[]> => {

@@ -61,12 +61,14 @@ that is behind cannot be pushed.
 
    | The file holds | Path |
    | --- | --- |
-   | Mates in 1, 2 or 3 | `mates-in-1/<collection>.pgn`, `mates-in-2/…`, `mates-in-3/…` |
+   | Mates in 1, 2 or 3 | `mates-in-1/<n>-<collection>.pgn`, `mates-in-2/…`, `mates-in-3/…`, numbered by the order the files are used in |
    | An elementary ending | `endings/<n>-<name>.pgn`, numbered by its place in `endings.order` of the data repo's `config/routine.yaml` |
    | A pawn ending | `endings/pawn/<n>-<name>.pgn`, numbered by `endings.pawn.order` |
-   | Tactics, win material, benchmark | The folder (`tactics/fork`, `win-material`, `benchmark`): each record goes to the file of its rating |
-   | Own games | `own-games/<year>.pgn` |
-   | Opening lines | `openings/<name>.pgn` |
+   | Tactics, win material, benchmark | The folder (`tactics/fork`, `tactics/discovered-attack`, `win-material`, `benchmark`): each record goes to the file of its rating. A theme's folder is its Lichess name in lower case with dashes |
+   | Own games | `own-games/<n>-<year>.pgn` |
+   | Opening lines | `openings/<n>-<name>.pgn` |
+
+   Every name is in lower case: letters, digits, and a dash between words. A file of a set that is not filed by rating begins with a number and a dash, and the files of a folder are used by that number, the smallest first.
 
    The collection's name is the user's: take it from what they called it. When
    the set file exists already, look at it first. `add` appends, and the same
@@ -75,7 +77,7 @@ that is behind cannot be pushed.
 4. **Add, one file at a time.**
 
    ```bash
-   training add mates-in-2/polgar.pgn /path/to/cleaned.pgn
+   training add mates-in-2/1-polgar.pgn /path/to/cleaned.pgn
    ```
 
    Mates are verified by solving them, so a file of a few thousand takes

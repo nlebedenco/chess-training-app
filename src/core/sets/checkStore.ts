@@ -7,6 +7,7 @@ import type { Finding } from '../finding.ts';
 import { parseSetFile } from '../pgn/setFile.ts';
 import { tagValue } from '../pgn/tags.ts';
 import type { SetRules } from './checkRecord.ts';
+import { orderOf } from './layout.ts';
 import { readSetFile } from './readSet.ts';
 import type { SetFileRead } from './readSet.ts';
 
@@ -26,6 +27,8 @@ export class SetsChecker {
 
   private readonly rules: SetRules | undefined;
   private readonly ids = new Map<string, Place & { fen: string | undefined }>();
+  /** The file that has each place of each folder, by folder and number. */
+  private readonly orders = new Map<string, string>();
   private readonly benchmark = new Map<string, Place>();
   private readonly elsewhere = new Map<string, Place>();
 
@@ -51,6 +54,15 @@ export class SetsChecker {
     this.findings.push(...read.findings);
     const info = read.info;
     if (!info) return;
+
+    // The number a file's name begins with says where it comes in its folder: two files cannot have one place.
+    const order = orderOf(read.path);
+    if (order !== undefined && info.range === undefined) {
+      const key = `${read.path.slice(0, read.path.lastIndexOf('/'))}/${order}`;
+      const first = this.orders.get(key);
+      if (first) this.findings.push({ level: 'error', path: storePath, message: `${first} begins with the number ${order} too: each file of a folder needs a number of its own` });
+      else this.orders.set(key, storePath);
+    }
 
     for (const entry of read.entries) {
       this.records += 1;

@@ -30,7 +30,7 @@ const hop = (text: string): Hop => ({ from: sq(text.slice(0, 2)), to: sq(text.sl
 const moves = (...sans: string[]): MoveNode[] => sans.map((san) => ({ san, variations: [], comments: [] }));
 const stored = (fen: string, line: MoveNode[], extra: Partial<StoredPosition> = {}): StoredPosition => ({
   id: 'x',
-  file: 'mates-in-2/sample.pgn',
+  file: 'mates-in-2/1-sample.pgn',
   number: 1,
   kind: 'mate2',
   fen,
@@ -107,7 +107,7 @@ describe('forms', () => {
   });
 
   it('keep a solution a solution', () => {
-    for (const path of ['sets/mates-in-1/sample.pgn', 'sets/mates-in-2/sample.pgn', 'sets/mates-in-3/sample.pgn']) {
+    for (const path of ['sets/mates-in-1/1-sample.pgn', 'sets/mates-in-2/1-sample.pgn', 'sets/mates-in-3/1-sample.pgn']) {
       for (const record of files[path]!.split('\n\n[Id').filter(Boolean)) {
         const fen = /\[FEN "([^"]+)"\]/.exec(record)![1]!;
         const line = record

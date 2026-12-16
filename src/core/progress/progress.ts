@@ -77,10 +77,12 @@ export function recallTrend(attempts: readonly AttemptLine[], today: string, rou
 /** The collection a set file belongs to, as the Progress and Practice screens name it. */
 export function collectionOf(set: string): string {
   const theme = themeOfSet(set);
+  // A name for the collection, not a path: the theme as Lichess writes it.
   if (theme !== undefined) return `tactics/${theme}`;
   if (set.startsWith('endings/')) return `endings/${endingOfSet(set)}`;
   if (set.startsWith('win-material/') || set.startsWith('benchmark/')) return set.split('/')[0]!;
-  return set.replace(/\.pgn$/, '');
+  // The number a file's name begins with is its place in the folder, not part of the collection's name.
+  return set.replace(/\.pgn$/, '').replace(/\/\d+-([^/]*)$/, '/$1');
 }
 
 export interface CollectionCount {

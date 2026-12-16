@@ -31,7 +31,7 @@ const attempt = (part: Partial<AttemptLine>): AttemptLine => ({
   day: DAY,
   block: 'mates1',
   kind: 'new',
-  set: 'mates-in-1/sample.pgn',
+  set: 'mates-in-1/1-sample.pgn',
   item: 'a',
   form: '',
   result: 'right',
@@ -94,7 +94,7 @@ describe('the state that follows from the record', () => {
     const now = state([
       attempt({ item: 'quick', block: 'tactics', set: 'tactics/fork/1000-1099.pgn' }),
       attempt({ item: 'slow', block: 'tactics', set: 'tactics/fork/1000-1099.pgn', grade: 'hard' }),
-      attempt({ item: 'own', block: 'tactics', set: 'own-games/sample.pgn', grade: 'easy' }),
+      attempt({ item: 'own', block: 'tactics', set: 'own-games/1-sample.pgn', grade: 'easy' }),
     ]);
     expect(now.items.get('quick')).toMatchObject({ retired: true });
     expect(now.items.get('quick')!.due).toBeUndefined();
@@ -109,12 +109,12 @@ describe('the state that follows from the record', () => {
 
   it('brings a Calculation position back after 14 days until it is calculated', () => {
     const later = addDays(DAY, 14);
-    const found = state([attempt({ block: 'calc', set: 'mates-in-2/sample.pgn', result: 'found', grade: '' })]);
+    const found = state([attempt({ block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'found', grade: '' })]);
     expect(found.items.get('a')).toMatchObject({ drill: 'calc', due: later });
     expect(found.items.get('a')!.done).toBeUndefined();
     const done = state([
-      attempt({ block: 'calc', set: 'mates-in-2/sample.pgn', result: 'found', grade: '' }),
-      attempt({ day: later, time: `${later}T18:00:00.000Z`, block: 'calc', kind: 'review', set: 'mates-in-2/sample.pgn', result: 'calculated', grade: '' }),
+      attempt({ block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'found', grade: '' }),
+      attempt({ day: later, time: `${later}T18:00:00.000Z`, block: 'calc', kind: 'review', set: 'mates-in-2/1-sample.pgn', result: 'calculated', grade: '' }),
     ]);
     expect(done.items.get('a')).toMatchObject({ done: true });
     expect(done.items.get('a')!.due).toBeUndefined();
@@ -316,8 +316,8 @@ describe('training against a data store', () => {
   it('keeps Tactics empty until it opens, own-game positions included, and knows each target time', async () => {
     const { training } = await open();
     expect(await tacticsQueue(training, { max: 25 })).toEqual([]);
-    expect(targetSecondsOf('own-games/sample.pgn', config.routine)).toBe(60);
-    expect(targetSecondsOf('mates-in-1/sample.pgn', config.routine)).toBe(10);
+    expect(targetSecondsOf('own-games/1-sample.pgn', config.routine)).toBe(60);
+    expect(targetSecondsOf('mates-in-1/1-sample.pgn', config.routine)).toBe(10);
     expect(targetSecondsOf('tactics/fork/1000-1099.pgn', config.routine)).toBe(15);
     expect(targetSecondsOf('tactics/deflection/1000-1099.pgn', config.routine)).toBe(30);
   });
@@ -335,8 +335,8 @@ describe('training against a data store', () => {
     const { training } = await open(new MemoryProvider({ ...files, ...record }), addDays(DAY, 5));
     const plan = await tacticsPlan(training, { max: 25 });
     expect(plan.queue.map((item) => [item.set, item.kind, item.label ?? ''])).toEqual([
-      ['own-games/sample.pgn', 'new', ''],
-      ['own-games/sample.pgn', 'new', ''],
+      ['own-games/1-sample.pgn', 'new', ''],
+      ['own-games/1-sample.pgn', 'new', ''],
       // The puzzle rating starts at 1400 and Learn asks for puzzles 400 below it: the file that holds 1000 comes first.
       ['tactics/fork/1000-1099.pgn', 'new', 'Fork'],
       ['tactics/fork/1100-1199.pgn', 'new', 'Fork'],

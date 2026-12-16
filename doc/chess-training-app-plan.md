@@ -88,9 +88,9 @@ chess-training-data/
     profile.yaml            your starting puzzle rating, time target per cycle, device labels, commit author
     scheduler.yaml          the review scheduler's numbers: the method's published defaults at first, yours after `training tune`
   sets/                     position sets: you write, the app only reads
-    mates-in-1/polgar.pgn                           one file per collection, named by you
-    mates-in-2/polgar.pgn
-    mates-in-3/polgar.pgn                           used once Calculation reaches mate in 3
+    mates-in-1/1-polgar.pgn                           one file per collection: a number for its place, then a name of yours
+    mates-in-2/1-polgar.pgn
+    mates-in-3/1-polgar.pgn                           used once Calculation reaches mate in 3
     own-games/2026.pgn                              one file per year
     endings/1-queen.pgn  2-rook.pgn  3-two-rooks.pgn  4-two-bishops.pgn  5-bishop-knight.pgn
     endings/pawn/1-king-pawn.pgn  2-queen-pawn.pgn  3-lucena.pgn  4-philidor.pgn
@@ -184,14 +184,14 @@ Move text is the solution from that position, in normal notation, ending with th
 
 **Sequence.**
 - **There is no order tag.** A file's sequence is the order of its records in the file, from top to bottom. What you see when you open the file is what the drill does.
-- **A set's sequence.** A set is a folder: its sequence is its files in name order, each file in its own sequence. With one file per set, as your collections have now, that is just the file's sequence. In the rated sets (tactics, win material and benchmark) the rating range comes first: the drill chooses the range, and the sequence is that of the range's file.
+- **A set's sequence.** A set is a folder: its sequence is its files in the order their names give, each file in its own sequence. The order is in the names by one rule, not by how the names happen to sort: a file of a set that is not filed by rating begins with a number and a dash (`1-polgar.pgn`, `2-lichess.pgn`), and the files are taken by that number, the smallest first, 10 after 9. No two files of a folder have the same number, and `training check` fails on a file without one. A file of a rated set is named by its rating range. Every name under `sets/` is in lower case: letters, digits, and a dash between the words of a name. A theme's folder is the theme's name written that way, so the theme Lichess calls `discoveredAttack` is in `tactics/discovered-attack`; the config and the `Themes` tag keep the name as Lichess writes it. With one file per set, as your collections have now, that is just the file's sequence. In the rated sets (tactics, win material and benchmark) the rating range comes first: the drill chooses the range, and the sequence is that of the range's file.
 - **Every drill follows it.** New positions are taken in the sequence of their set in every block, also where the routine would allow a random pick: Calculation, tactics within a rating range, the benchmark. A set that repeats positions on purpose, as Polgar's mates in 2 and 3 do, is therefore served as its author arranged it. Reviews are not affected: they come by due date. What stays random is what is generated instead of taken from a set (Vision squares, knight routes, the three extra ending positions) and what the Vision block draws for its later levels (opening lines for Sequence, shown positions for Flash), since Vision is not worked through like a book.
 - **Adding at a place.** `training add` puts new records at the end of the file, or where you say:
 
   ```
-  training add mates-in-1/polgar.pgn new.pgn                  at the end of that file
-  training add mates-in-1/polgar.pgn three.pgn --after 500    after the 500th record of that file
-  training add mates-in-1/polgar.pgn three.pgn --before 10    in front of the 10th
+  training add mates-in-1/1-polgar.pgn new.pgn                  at the end of that file
+  training add mates-in-1/1-polgar.pgn three.pgn --after 500    after the 500th record of that file
+  training add mates-in-1/1-polgar.pgn three.pgn --before 10    in front of the 10th
   ```
 
   The place is named by a record's number in the file, counted from 1 as the Sets screen shows it, or by its Id. The records of the input file keep the order they have in it.
@@ -212,7 +212,7 @@ Move text is the solution from that position, in normal notation, ending with th
 **How positions get in: one input format, one command.** There is one way in, and it is the same for every source: a PGN file whose records are in the format described above, handed to the `add` command together with the set file it goes into, given as its path under `sets/`:
 
 ```
-training add mates-in-2/polgar.pgn C:\Downloads\more-mates.pgn
+training add mates-in-2/1-polgar.pgn C:\Downloads\more-mates.pgn
 training add tactics/fork C:\Downloads\forks.pgn
 ```
 
@@ -260,7 +260,7 @@ What a file needs for that:
 
 | Set | How the drill picks new positions | Files | What the app fetches for a block |
 | --- | --- | --- | --- |
-| Mate in 1 | In the set's sequence | One file per collection, named by you: `polgar.pgn` | The set's files, if new or changed |
+| Mate in 1 | In the set's sequence | One file per collection, a number for its place and a name of yours: `1-polgar.pgn` | The set's files, if new or changed |
 | Mate in 2, Mate in 3 | In the set's sequence; while you are below the band, the next one in sequence whose first move is a check | One file per collection | The set's files, if new or changed |
 | Tactics | By theme and by rating near a target; within a rating range, in that file's sequence | A folder per theme, in it one file per range of 100 rating points: `tactics/fork/1200-1299.pgn` | The files of the active themes at the wanted ranges |
 | Benchmark | Within the fixed rating range, in each file's sequence | One file per range of 100 rating points | The files of the chosen ranges |
@@ -382,7 +382,7 @@ consolidation:
 
 ### The `training` command
 
-`training` is a small command-line program for looking after the data repo: it checks it, adds positions to it, and rebuilds the checkpoint. You run it as `training check`, `training add mates-in-2/polgar.pgn C:\Downloads\more-mates.pgn`, and so on. It is part of this project, lives in the app repo, and is built from the same code the app uses to read files and apply the rules of chess, so the two cannot disagree about what is valid. It exists because you enter positions by hand: without it, a mistyped position would first show up as a broken drill in the middle of a session.
+`training` is a small command-line program for looking after the data repo: it checks it, adds positions to it, and rebuilds the checkpoint. You run it as `training check`, `training add mates-in-2/1-polgar.pgn C:\Downloads\more-mates.pgn`, and so on. It is part of this project, lives in the app repo, and is built from the same code the app uses to read files and apply the rules of chess, so the two cannot disagree about what is valid. It exists because you enter positions by hand: without it, a mistyped position would first show up as a broken drill in the middle of a session.
 
 It has seven commands:
 
@@ -948,3 +948,4 @@ About the levels that open later:
 65. **Knight routes has no Next, and Mate in 1 and Tactics have Hint in place of "I don't know",** at your request. Mine: after a missed route its shortest route stays for three seconds; a hint is a miss, marks the piece and on a second press its square, as the hint for endings in Practice does; Tactics follows Mate in 1 since both are one screen.
 66. **A day has no length to choose,** at your request: the limits of every block are set in Settings, so a choice of 120, 90 or 60 minutes at the start of a day only scaled them once more. The choice left the Routine page, and the lengths and the short-day rules left the routine's settings. Mine: the `length` column of the session and history files stays and is written empty, so that the files keep their shape.
 67. **A deleted position leaves the schedule by a file of the record,** at your request: decision 26 said that it does, and nothing did it. Mine: the file names deleted positions as a standing fact, not as an event in time, so that an attempt recorded later by a device with the old set file cannot put the position back; `training fix` writes it, so that correcting a set by hand needs no new step; and `training check` refuses a push that deletes a record without it.
+68. **The order of a set's files is a number in their names, and names under sets/ are lower case with dashes,** at your request, in place of names chosen so that they happen to sort right. Mine: the rule holds for every set that is not filed by rating, the endings included, which had it already; a collection is named on screen without its number; and a theme keeps the name Lichess gives it in the config and in the records, with only its folder written in lower case.

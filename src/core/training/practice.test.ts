@@ -27,7 +27,7 @@ const attempt = (part: Partial<AttemptLine>): AttemptLine => ({
   day: DAY,
   block: 'mates1',
   kind: 'new',
-  set: 'mates-in-1/sample.pgn',
+  set: 'mates-in-1/1-sample.pgn',
   item: 'a',
   form: '',
   result: 'right',
@@ -46,12 +46,12 @@ const state = (attempts: AttemptLine[]) => replay({ attempts, vision: [], sessio
 const shown = state([
   attempt({ item: 'm1' }),
   attempt({ item: 'm2' }),
-  attempt({ item: 'm3', set: 'mates-in-1/polgar.pgn' }),
+  attempt({ item: 'm3', set: 'mates-in-1/2-polgar.pgn' }),
   attempt({ item: 't1', block: 'tactics', set: 'tactics/fork/1100-1199.pgn' }),
   attempt({ item: 't2', block: 'tactics', set: 'tactics/fork/1000-1099.pgn' }),
   attempt({ item: 't3', block: 'tactics', set: 'tactics/pin/1000-1099.pgn', result: 'wrong', grade: 'again' }),
-  attempt({ item: 't4', block: 'tactics', set: 'own-games/sample.pgn' }),
-  attempt({ item: 'c1', block: 'calc', set: 'mates-in-2/sample.pgn', result: 'calculated', grade: '' }),
+  attempt({ item: 't4', block: 'tactics', set: 'own-games/1-sample.pgn' }),
+  attempt({ item: 'c1', block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'calculated', grade: '' }),
   attempt({ item: 'c2', block: 'calc', set: 'win-material/1000-1099.pgn', result: 'missed', grade: '' }),
   attempt({ item: 'e1', block: 'endings', set: 'endings/2-rook.pgn' }),
   attempt({ item: 'e2', block: 'endings', set: 'endings/1-queen.pgn' }),
@@ -61,14 +61,15 @@ const shown = state([
 describe('what Practice can draw from', () => {
   it('groups the mates in 1 shown by collection', () => {
     expect(shownSources(shown, 'mates1')).toEqual([
-      { key: 'mates-in-1/polgar', name: 'polgar', ids: ['m3'], sets: ['mates-in-1/polgar.pgn'] },
-      { key: 'mates-in-1/sample', name: 'sample', ids: ['m1', 'm2'], sets: ['mates-in-1/sample.pgn'] },
+      // In the order of their files: the number each name begins with.
+      { key: 'mates-in-1/sample', name: 'sample', ids: ['m1', 'm2'], sets: ['mates-in-1/1-sample.pgn'] },
+      { key: 'mates-in-1/polgar', name: 'polgar', ids: ['m3'], sets: ['mates-in-1/2-polgar.pgn'] },
     ]);
   });
 
   it('groups tactics by theme over all its rating files, with own-game positions apart', () => {
     expect(shownSources(shown, 'tactics').map((source) => [source.key, source.name, source.ids, source.sets])).toEqual([
-      ['own-games/sample', 'Own games: sample', ['t4'], ['own-games/sample.pgn']],
+      ['own-games/sample', 'Own games: sample', ['t4'], ['own-games/1-sample.pgn']],
       ['tactics/fork', 'Fork', ['t1', 't2'], ['tactics/fork/1000-1099.pgn', 'tactics/fork/1100-1199.pgn']],
       ['tactics/pin', 'Pin', ['t3'], ['tactics/pin/1000-1099.pgn']],
     ]);
@@ -184,7 +185,7 @@ describe('a practice queue', () => {
     const given = [];
     for (let item = await practice.next(); item; item = await practice.next()) given.push(item);
     expect(given.map((item) => item.id).sort()).toEqual(seen.map((item) => item.id).sort());
-    expect(given.every((item) => item.kind === 'review' && item.set === 'mates-in-1/sample.pgn' && item.position.id === item.id)).toBe(true);
+    expect(given.every((item) => item.kind === 'review' && item.set === 'mates-in-1/1-sample.pgn' && item.position.id === item.id)).toBe(true);
     expect(await practice.next()).toBeUndefined();
 
     // Nothing of it reaches the record or the review dates.
@@ -199,7 +200,7 @@ describe('a practice queue', () => {
     for (let seed = 1; seed <= 8; seed++) {
       const { training } = await open(seed);
       const ids = (await matesQueue(training, { max: 30 })).map((item) => item.id);
-      const practice = new PracticeQueue(training, [{ key: 'all', name: 'all', ids, sets: ['mates-in-1/sample.pgn'] }]);
+      const practice = new PracticeQueue(training, [{ key: 'all', name: 'all', ids, sets: ['mates-in-1/1-sample.pgn'] }]);
       const given = [];
       for (let item = await practice.next(); item; item = await practice.next()) given.push(item);
       expect(given).toHaveLength(ids.length);

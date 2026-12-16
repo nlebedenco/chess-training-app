@@ -23,7 +23,7 @@ const attempt = (part: Partial<AttemptLine>): AttemptLine => ({
   day: DAY,
   block: 'mates1',
   kind: 'new',
-  set: 'mates-in-1/sample.pgn',
+  set: 'mates-in-1/1-sample.pgn',
   item: 'a',
   form: '',
   result: 'right',
@@ -123,7 +123,7 @@ describe('positions by collection', () => {
     expect(collectionOf('tactics/fork/1000-1099.pgn')).toBe('tactics/fork');
     expect(collectionOf('endings/1-queen.pgn')).toBe('endings/queen');
     expect(collectionOf('win-material/1000-1099.pgn')).toBe('win-material');
-    expect(collectionOf('own-games/sample.pgn')).toBe('own-games/sample');
+    expect(collectionOf('own-games/1-sample.pgn')).toBe('own-games/sample');
   });
 
   it('counts what was shown and what is mastered, leaving Calculation out', () => {
@@ -133,7 +133,7 @@ describe('positions by collection', () => {
           attempt({ item: 'a' }),
           attempt({ item: 'b' }),
           attempt({ item: 'c', block: 'tactics', set: 'tactics/fork/1000-1099.pgn', result: 'wrong', grade: 'again' }),
-          attempt({ item: 'd', block: 'calc', set: 'mates-in-2/sample.pgn', result: 'missed', grade: '' }),
+          attempt({ item: 'd', block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'missed', grade: '' }),
         ],
         vision: [],
         sessions: [],
@@ -160,7 +160,7 @@ describe('positions by collection', () => {
 
 describe('the Calculation split', () => {
   it('takes the latest new positions of the folder', () => {
-    const calc = (result: string, part: Partial<AttemptLine> = {}) => attempt({ block: 'calc', set: 'mates-in-2/sample.pgn', grade: '', result, ...part });
+    const calc = (result: string, part: Partial<AttemptLine> = {}) => attempt({ block: 'calc', set: 'mates-in-2/1-sample.pgn', grade: '', result, ...part });
     const attempts = [
       calc('missed'),
       calc('calculated'),
@@ -168,7 +168,7 @@ describe('the Calculation split', () => {
       calc('unknown'),
       calc('calculated'),
       calc('calculated', { kind: 'return' }),
-      calc('calculated', { set: 'mates-in-3/sample.pgn' }),
+      calc('calculated', { set: 'mates-in-3/1-sample.pgn' }),
       attempt({}),
     ];
     expect(calcSplit(attempts, 'mates-in-2', 40)).toEqual({ results: 5, calculated: 2, found: 1, missed: 2 });
@@ -223,7 +223,7 @@ describe('the review load', () => {
           attempt({ item: 'b' }),
           attempt({ item: 'c' }),
           attempt({ item: 'e', block: 'endings', set: 'endings/1-queen.pgn' }),
-          attempt({ item: 'd', block: 'calc', set: 'mates-in-2/sample.pgn', result: 'calculated', grade: '' }),
+          attempt({ item: 'd', block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'calculated', grade: '' }),
         ],
         vision: [],
         sessions: [],

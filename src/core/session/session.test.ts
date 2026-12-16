@@ -150,7 +150,7 @@ describe('the session as its lines tell it', () => {
 
 describe('the guards', () => {
   const attempt = (part: Partial<AttemptLine>): AttemptLine => ({
-    time: `${part.day ?? DAY}T18:00:00.000Z`, day: DAY, block: 'mates1', kind: 'review', set: 'mates-in-1/sample.pgn', item: 'a', form: '', result: 'right', grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', device: 'PC', ...part,
+    time: `${part.day ?? DAY}T18:00:00.000Z`, day: DAY, block: 'mates1', kind: 'review', set: 'mates-in-1/1-sample.pgn', item: 'a', form: '', result: 'right', grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', device: 'PC', ...part,
   });
   const seconds = { mates1: { seconds: 900 }, tactics: { seconds: 1500 }, endings: { seconds: 1800 } };
 
@@ -232,15 +232,15 @@ describe('the checkpoint', () => {
 
   it('writes the state down and reads it back the same', () => {
     const lines: AttemptLine[] = [
-      { time: `${DAY}T18:00:00.000Z`, day: DAY, block: 'mates1', kind: 'new', set: 'mates-in-1/sample.pgn', item: 'a', form: '', result: 'right', grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', device: 'PC' },
-      { time: `${DAY}T18:01:00.000Z`, day: DAY, block: 'calc', kind: 'new', set: 'mates-in-2/sample.pgn', item: 'b', form: '', result: 'found', grade: '', ms: '90000', moves: '', par: '', rating: '', rd: '', note: '', device: 'PC' },
+      { time: `${DAY}T18:00:00.000Z`, day: DAY, block: 'mates1', kind: 'new', set: 'mates-in-1/1-sample.pgn', item: 'a', form: '', result: 'right', grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', device: 'PC' },
+      { time: `${DAY}T18:01:00.000Z`, day: DAY, block: 'calc', kind: 'new', set: 'mates-in-2/1-sample.pgn', item: 'b', form: '', result: 'found', grade: '', ms: '90000', moves: '', par: '', rating: '', rd: '', note: '', device: 'PC' },
       { time: `${DAY}T18:02:00.000Z`, day: DAY, block: 'tactics', kind: 'new', set: 'tactics/fork/1000-1099.pgn', item: 'c', form: '', result: 'right', grade: 'easy', ms: '3000', moves: '', par: '', rating: '1050', rd: '80', note: '', device: 'iPad' },
     ];
     const vision = [{ time: `${DAY}T17:00:00.000Z`, day: DAY, drill: 'find', side: 'white', run: '1', gate: '1', asked: 'e4', answer: 'e4', ok: '1', ms: '1200', device: 'PC' }];
     const state = replay({ attempts: lines, vision, sessions: [] }, rules);
     const read = readStatus(statusText(state, { written: 'now', sessions: 4 }))!;
     expect(read.status.sessions).toBe(4);
-    for (const set of ['mates-in-1/sample.pgn', 'mates-in-2/sample.pgn', 'tactics/fork/1000-1099.pgn']) {
+    for (const set of ['mates-in-1/1-sample.pgn', 'mates-in-2/1-sample.pgn', 'tactics/fork/1000-1099.pgn']) {
       const text = scheduleText([...state.items].filter(([, item]) => item.set === set));
       for (const [id, item] of readSchedule(set, text)) read.state.items.set(id, item);
     }
@@ -309,14 +309,14 @@ describe('the checkpoint', () => {
     }
     const status = provider.files.get(STATUS_PATH)!;
     const history = provider.files.get(HISTORY_PATH)!;
-    const schedule = provider.files.get(schedulePath('mates-in-1/sample.pgn'))!;
+    const schedule = provider.files.get(schedulePath('mates-in-1/1-sample.pgn'))!;
     expect(readHistory(history).map((line) => [line.session, line.counted])).toEqual([['1', '1'], ['2', '1'], ['3', '1']]);
 
     const again = await open(provider, addDays(DAY, 2), 'PC', device);
     await again.training.rebuild();
     const strip = (text: string) => text.replace(/^written: .*$/m, '');
     expect(strip(provider.files.get(STATUS_PATH)!)).toBe(strip(status));
-    expect(provider.files.get(schedulePath('mates-in-1/sample.pgn'))).toBe(schedule);
+    expect(provider.files.get(schedulePath('mates-in-1/1-sample.pgn'))).toBe(schedule);
     expect(provider.files.get(HISTORY_PATH)).toBe(history);
 
     // And the pure function gives what the device worked out step by step.

@@ -31,7 +31,7 @@ const NOW = new Date(2026, 11, 7, 18, 0, 0);
 const DAY = '2026-12-07';
 
 const attempt = (time: string, item: string, device: string, result = 'right'): string =>
-  formatLine(ATTEMPT_COLUMNS, { time, day: DAY, block: 'mates1', kind: 'new', set: 'mates-in-1/sample.pgn', item, form: '', result, grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', device } satisfies AttemptLine);
+  formatLine(ATTEMPT_COLUMNS, { time, day: DAY, block: 'mates1', kind: 'new', set: 'mates-in-1/1-sample.pgn', item, form: '', result, grade: 'good', ms: '5000', moves: '', par: '', rating: '', rd: '', note: '', device } satisfies AttemptLine);
 
 function open(provider: MemoryProvider, label = 'PC', device = new MemoryDevice()): DataStore {
   return new DataStore({ device, provider, label, now: () => NOW });
@@ -102,7 +102,7 @@ describe('the data store', () => {
     expect((await store.sets()).reduce((sum, set) => sum + set.usable, 0)).toBe(35);
     expect(await store.findings()).toEqual([]);
 
-    const mates = await store.positions('mates-in-1/sample.pgn');
+    const mates = await store.positions('mates-in-1/1-sample.pgn');
     expect(mates.map((position) => position.number)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(await store.position(mates[2]!.id)).toEqual(mates[2]);
   });
@@ -116,7 +116,7 @@ describe('the data store', () => {
     const again = open(provider, 'PC', device);
     await again.open();
     expect(again.state.config).toBeDefined();
-    expect((await again.positions('mates-in-2/sample.pgn')).length).toBe(4);
+    expect((await again.positions('mates-in-2/1-sample.pgn')).length).toBe(4);
     await again.sync();
     expect(again.state.problem).toBe('offline');
     expect(again.state.config).toBeDefined();
@@ -124,7 +124,7 @@ describe('the data store', () => {
 
   it('reports a record with an error and does not use it', async () => {
     const files = sampleFiles();
-    files['sets/mates-in-1/sample.pgn'] = files['sets/mates-in-1/sample.pgn']!.replace('#', '');
+    files['sets/mates-in-1/1-sample.pgn'] = files['sets/mates-in-1/1-sample.pgn']!.replace('#', '');
     files['sets/notes.txt'] = 'not a set';
     const store = open(new MemoryProvider(files));
     await store.sync();
@@ -153,10 +153,10 @@ describe('the data store', () => {
     await store.sync();
     expect(read).toEqual([]);
 
-    const changed = provider.files.get('sets/openings/sample.pgn')! + '\n';
-    await provider.write({ 'sets/openings/sample.pgn': changed });
+    const changed = provider.files.get('sets/openings/1-sample.pgn')! + '\n';
+    await provider.write({ 'sets/openings/1-sample.pgn': changed });
     await store.sync();
-    expect(read).toEqual(['openings/sample.pgn']);
+    expect(read).toEqual(['openings/1-sample.pgn']);
   });
 
   it('pushes what is waiting in one commit, under the app’s own name', async () => {
@@ -278,7 +278,7 @@ describe('the data store', () => {
   });
 
   it('lists a file it created itself all the while: waiting, pushed, and after the next pull', async () => {
-    const path = 'state/schedule/mates-in-1/sample.csv';
+    const path = 'state/schedule/mates-in-1/1-sample.csv';
     for (const how of ['push', 'sync'] as const) {
       const provider = new MemoryProvider(sampleFiles());
       const store = open(provider);

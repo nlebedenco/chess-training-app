@@ -30,7 +30,7 @@ const attempt = (on: string, part: Partial<AttemptLine>): AttemptLine => ({
   day: on,
   block: 'mates1',
   kind: 'new',
-  set: 'mates-in-1/sample.pgn',
+  set: 'mates-in-1/1-sample.pgn',
   item: `item-${made}`,
   form: '',
   result: 'right',
@@ -129,7 +129,7 @@ describe('the puzzle rating', () => {
     const first = fork(DAY, { item: 'again', result: 'wrong', grade: 'again' });
     const reviewed = ratingsOf(run([first, fork(day(1), { item: 'again', kind: 'review' })]), rules);
     expect(reviewed.overall.games).toBe(1);
-    expect(ratingsOf(run([attempt(DAY, { block: 'tactics', set: 'own-games/sample.pgn' })]), rules).overall.games).toBe(0);
+    expect(ratingsOf(run([attempt(DAY, { block: 'tactics', set: 'own-games/1-sample.pgn' })]), rules).overall.games).toBe(0);
   });
 
   it('calls a theme behind only once it rests on enough puzzles', () => {
@@ -244,7 +244,7 @@ describe('the tactics themes', () => {
 });
 
 describe('the Calculation levels', () => {
-  const calc = (on: string, part: Partial<AttemptLine> = {}): AttemptLine => attempt(on, { block: 'calc', set: 'mates-in-2/sample.pgn', result: 'calculated', grade: '', ...part });
+  const calc = (on: string, part: Partial<AttemptLine> = {}): AttemptLine => attempt(on, { block: 'calc', set: 'mates-in-2/1-sample.pgn', result: 'calculated', grade: '', ...part });
   /** Forty new mates in 2 over five days, all calculated: the climb gate as the sample routine has it. */
   const climbed = (): AttemptLine[] => [0, 1, 2, 3, 4].flatMap((offset) => many(8, () => calc(day(offset))));
 
@@ -253,13 +253,13 @@ describe('the Calculation levels', () => {
     expect(calcLevelIndex(run([0, 1, 2, 3].flatMap((offset) => many(10, () => calc(day(offset))))), routine)).toBe(0);
     expect(calcLevelIndex(run(climbed().map((line, index) => (index % 4 === 0 ? { ...line, result: 'found' } : line))), routine)).toBe(0);
     expect(calcLevelIndex(run(climbed()), routine)).toBe(1);
-    const mate3 = [5, 6, 7, 8, 9].flatMap((offset) => many(8, () => calc(day(offset), { set: 'mates-in-3/sample.pgn' })));
+    const mate3 = [5, 6, 7, 8, 9].flatMap((offset) => many(8, () => calc(day(offset), { set: 'mates-in-3/1-sample.pgn' })));
     expect(calcLevelIndex(run([...climbed(), ...mate3]), routine)).toBe(1);
   });
 
   it('give every third block after the gate to win-material positions', () => {
     const due = (lines: AttemptLine[], on: string) => materialDue(stateOn(run(lines), on, rules), routine);
-    const mate3 = (on: string) => calc(on, { set: 'mates-in-3/sample.pgn' });
+    const mate3 = (on: string) => calc(on, { set: 'mates-in-3/1-sample.pgn' });
     expect(due(climbed().slice(0, 39), day(5))).toBe(false);
     // The day the gate was met does not count; two blocks on mates follow, and the third is due.
     expect(due(climbed(), day(5))).toBe(false);

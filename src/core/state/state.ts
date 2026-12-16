@@ -5,6 +5,7 @@
 import type { Config, Routine } from '../config/schema.ts';
 import { addDays } from '../record/files.ts';
 import { makeScheduler } from '../schedule/scheduler.ts';
+import { themeOfFolder } from '../sets/layout.ts';
 import type { Card, Scheduler } from '../schedule/scheduler.ts';
 
 /** The drills that keep a schedule of positions. */
@@ -23,8 +24,8 @@ const DRILL_OF_FOLDER: Record<string, Drill> = {
 /** The drill a set file belongs to, by its path under sets/. The benchmark belongs to none: it is never scheduled. */
 export const drillOfSet = (set: string): Drill | undefined => DRILL_OF_FOLDER[set.split('/')[0]!];
 
-/** The theme a tactics file is filed under. */
-export const themeOfSet = (set: string): string | undefined => (set.startsWith('tactics/') ? set.split('/')[1] : undefined);
+/** The theme a tactics file is filed under, as Lichess writes it: tactics/discovered-attack/1400-1499.pgn holds discoveredAttack. */
+export const themeOfSet = (set: string): string | undefined => (set.startsWith('tactics/') ? themeOfFolder(set.split('/')[1] ?? '') : undefined);
 
 /** The name of an ending by its file: endings/2-rook.pgn is "rook", endings/pawn/1-king-pawn.pgn is "king-pawn". */
 export const endingOfSet = (set: string): string =>
