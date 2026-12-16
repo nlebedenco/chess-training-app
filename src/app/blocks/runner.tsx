@@ -13,7 +13,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Board, EMPTY_BOARD } from '../Board.tsx';
 import { Stage, clockText, useTick } from '../drills/shared.tsx';
 import type { HeadNote } from '../drills/shared.tsx';
 import type { BlockClock, EndedBy } from './clock.ts';
@@ -160,17 +159,12 @@ export function BlockHead({ title, clock, count, time, note, bare = false, back,
 }
 
 /**
- * What a block shows while it has no item on screen: the drill's own layout, with the line above it, the empty
- * room above an empty board, and under the board what there is to say, such as a throbber. So the way back,
- * the title and the buttons are where they are while the drill runs, and nothing moves when the item comes.
- * `coordinates` says whether the drill's board has them.
+ * What a block shows while it has no item on screen: the drill's own layout with the line above it, and no
+ * board. The board's room is kept and holds what there is to say, such as a throbber, in its middle. So the
+ * way back, the title and the buttons are where they are while the drill runs.
  */
-export function BlockWait({ head, coordinates = true, children }: { head?: ReactNode; coordinates?: boolean; children?: ReactNode }) {
-  return (
-    <Stage head={head} prompt={<p className="asked square-name" />} board={<Board fen={EMPTY_BOARD} orientation="white" coordinates={coordinates} />}>
-      {children && <section className="panel">{children}</section>}
-    </Stage>
-  );
+export function BlockWait({ head, children }: { head?: ReactNode; children?: ReactNode }) {
+  return <Stage head={head} prompt={<p className="asked square-name" />} board={<div className="board-room">{children}</div>} />;
 }
 
 export { BLOCK_NAMES } from './names.ts';

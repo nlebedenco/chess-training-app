@@ -277,6 +277,19 @@ button.plus {
   flex: 1;
 }
 
+/* The room of the board while a drill has nothing to show yet: as large as the board, with what there is to
+   say in its middle. */
+.board-room {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: var(--gap);
+  text-align: center;
+}
+
 /* Right below the board: the buttons that step through the moves. */
 .stage-under {
   padding: 8px var(--gap) 0;
