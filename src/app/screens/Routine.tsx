@@ -196,7 +196,7 @@ function Day({ training, tablebase }: { training: Training; tablebase: ReturnTyp
           <h2>
             Session {view.number} · {view.type === 'consolidation' ? 'consolidation' : 'standard'}
           </h2>
-          <span className={`chip${finished ? ' chip-ok' : view.started ? ' chip-busy' : ''}`}>{finished ? 'Complete' : view.started ? 'In progress' : 'Pending'}</span>
+          <span className={`chip${finished ? ' chip-ok' : view.started ? ' chip-busy' : ''}`}>{finished ? 'complete' : view.started ? 'in progress' : 'pending'}</span>
         </div>
         {/* Text is added only for what the table below does not show: a session that does not count, another device. */}
         {finished ? (
