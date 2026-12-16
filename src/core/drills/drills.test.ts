@@ -10,7 +10,7 @@ import type { MoveNode } from '../pgn/movetext.ts';
 import type { StoredPosition } from '../sets/readSet.ts';
 import { acceptsMove, firstMoveChecks, mainLine, solutionText } from '../sets/solution.ts';
 import { sampleFiles, seeded } from '../testSupport.ts';
-import { checkPlan, findStep, lineToShow } from './calc.ts';
+import { checkPlan, findStep, lineToShow, moveNumber, numberedLine, openMoveText } from './calc.ts';
 import type { Hop, PlanNode } from './calc.ts';
 import { bestAttack, bestDefense, exampleOf, freshExtra, shortestMate, lettersOfName, materialOf, outlookOf, parOf, randomPlacement, verdictOf } from './ending.ts';
 import { formsFor, inForm, transformFen } from './forms.ts';
@@ -181,6 +181,35 @@ describe('a written line for a mate in 2', () => {
     // A wrong first move has no such place: the solution answers it.
     const first = checkPlan(quiet, { move: hop('g1g7'), specific: [] }, 2);
     expect(first.missed && first.repair).toBeUndefined();
+  });
+});
+
+describe('the text of a written line', () => {
+  const white = positionFromFen('7k/8/5K2/8/8/8/8/R5R1 w - - 0 1').pos!;
+
+  it('names the piece of an answer to any reply, as the known moves left the pieces', () => {
+    expect(openMoveText(white, [hop('f6f7'), undefined], hop('g1g8'))).toBe('Rg8');
+    // Either rook reaches b1, and the king stands where the first move took it.
+    expect(openMoveText(white, [hop('f6f7'), undefined], hop('a1b1'))).toBe('Rab1');
+    expect(openMoveText(white, [hop('f6f7'), undefined], hop('f7f6'))).toBe('Kf6');
+  });
+
+  it('does not say that such a move gives check', () => {
+    expect(openMoveText(white, [hop('f6f7'), undefined], hop('g1h1'))).toBe('Rh1');
+  });
+
+  it('writes both squares where the move needs the reply to be possible', () => {
+    expect(openMoveText(white, [hop('f6f7'), undefined], hop('f7g8'))).toBe('Kf7–g8');
+    const blocked = positionFromFen('4k3/8/8/8/4n3/8/8/K3R3 w - - 0 1').pos!;
+    expect(openMoveText(blocked, [hop('a1b1'), undefined], hop('e1e8'))).toBe('Re1–e8');
+  });
+
+  it('numbers moves from the position, whichever side begins', () => {
+    const black = positionFromFen('6r1/8/8/8/8/5k2/8/7K b - - 0 34').pos!;
+    expect([0, 1, 2].map((ply) => moveNumber(white, ply))).toEqual(['1.', '1...', '2.']);
+    expect([0, 1, 2].map((ply) => moveNumber(black, ply))).toEqual(['34...', '35.', '35...']);
+    expect(numberedLine(white, ['Kf7', 'Kh7', 'Rh1#'])).toBe('1. Kf7 Kh7 2. Rh1#');
+    expect(numberedLine(black, ['Kf2', 'Kh2', 'Rh8#'])).toBe('34... Kf2 35. Kh2 Rh8#');
   });
 });
 

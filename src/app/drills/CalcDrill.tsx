@@ -18,7 +18,7 @@ import type { NormalMove, Role } from 'chessops/types';
 import { makeSquare, parseSquare } from 'chessops/util';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { checkPlan, emptyPlan, findStep, lineToShow, resolveHop } from '../../core/drills/calc.ts';
+import { checkPlan, emptyPlan, findStep, lineToShow, moveNumber, numberedLine, openMoveText, resolveHop } from '../../core/drills/calc.ts';
 import type { FindTask, Hop, PlanCheck, PlanNode } from '../../core/drills/calc.ts';
 import type { CalcResult } from '../../core/drills/grading.ts';
 import { answerHolds, checkMaterial } from '../../core/drills/material.ts';
@@ -81,7 +81,7 @@ function nodeAt(plan: PlanNode, path: readonly Step[]): PlanNode | undefined {
 function update(node: PlanNode, path: readonly Step[], change: (node: PlanNode) => PlanNode): PlanNode {
   const [step, ...rest] = path;
   if (step === undefined) return change(node);
-  if (step === 'g') return { ...node, general: update(node.general ?? emptyPlan(), rest, change) };
+  if (step === 'g') return { ...node, general: update(node.general ?? emptyPlan(), rest, change), generalAt: node.general ? (node.generalAt ?? 0) : node.specific.length };
   return { ...node, specific: node.specific.map((item, index) => (index === step ? { ...item, node: update(item.node, rest, change) } : item)) };
 }
 
@@ -117,14 +117,16 @@ function afterMove(pos: Position, node: PlanNode): Position | undefined {
   return after;
 }
 
-const squares = (hop: Hop): string => `${makeSquare(hop.from)}–${makeSquare(hop.to)}`;
-/** A move in normal notation where its position is known, as two squares where it is not. */
-const moveText = (pos: Position | undefined, hop: Hop): string => {
-  const move = pos && resolveHop(pos, hop);
-  return pos && move ? makeSan(pos, move) : squares(hop);
-};
-/** The same while the line is being written: whether a move mates is yours to see, so a mate is written as the check it is. */
-const enteredText = (pos: Position | undefined, hop: Hop): string => moveText(pos, hop).replace('#', '+');
+/** The moves that lead to the move at `path`, the two sides in turn, with nothing in the place of an open reply. */
+function movesBefore(plan: PlanNode, path: readonly Step[]): (Hop | undefined)[] {
+  const moves: (Hop | undefined)[] = [];
+  let node: PlanNode | undefined = plan;
+  for (const step of path) {
+    moves.push(node?.move, step === 'g' ? undefined : node?.specific[step]?.reply);
+    node = step === 'g' ? node?.general : node?.specific[step]?.node;
+  }
+  return moves;
+}
 
 const PIECES: [Role, string][] = [
   ['queen', 'Queen'],
@@ -155,7 +157,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const [result, setResult] = useState<CalcResult>();
   // Mates left to find on the board, and where the one in hand stands.
   const [finds, setFinds] = useState<FindTask[]>([]);
-  const [found, setFound] = useState<{ pos: Position; moves: number }>();
+  const [found, setFound] = useState<{ pos: Position; moves: number; /** The moves that lead there. */ path: string[] }>();
   /**
    * A hint was asked for: the solution is played on the board, and the position is found there. At each of its moves
    * the first press of Hint marks the piece, the second shows the move as an arrow, and the third makes it.
@@ -210,7 +212,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     if (!repair) return setPhase('solution');
     setRepairing(true);
     setFinds([repair]);
-    setFound({ pos: repair.pos, moves: repair.moves });
+    setFound(repair);
     setPhase('find');
   };
 
@@ -252,7 +254,10 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       const parent = before(start, plan, slot.path);
       const node = nodeAt(plan, slot.path);
       const after = parent && node ? afterMove(parent, node) : undefined;
-      if (after && !resolveHop(after, hop)) return setHint('That is not a legal reply to your move.');
+      if (after && !resolveHop(after, hop)) return setHint('Not a legal reply.');
+      // A reply that has its answer already: that answer is written anew, not a second one.
+      const known = node?.specific.findIndex((entry) => entry.reply.from === hop.from && entry.reply.to === hop.to) ?? -1;
+      if (known >= 0) return choose({ kind: 'move', path: [...slot.path, known] });
       return setReply(hop);
     }
 
@@ -271,7 +276,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     }
     if (where) {
       const move = resolveHop(where, hop);
-      if (!move) return setHint('That is not a legal move there.');
+      if (!move) return setHint('Not a legal move.');
       if (move.promotion !== undefined && hop.promotion === undefined) return setPromoting(hop);
     } else if (slot.kind === 'move' && slot.path.at(-1) === 'g') {
       // An answer to any other reply: the reply is open, so the position is not known. But it is a move of
@@ -282,7 +287,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       const node = nodeAt(plan, parentPath);
       const after = parent && node ? afterMove(parent, node) : undefined;
       if (after && after.board.get(hop.from)?.color !== start.turn) {
-        return setHint("That is not a move of yours. For the other side's reply, tap \"+ a line for one reply\" first.");
+        return setHint('Not your piece.');
       }
     }
 
@@ -294,12 +299,11 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       // other reply is written by tapping its place.
       setSlot(depth > 1 ? { kind: 'reply', path: slot.path } : { kind: 'reply', path: slot.path.slice(0, -1) });
     } else if (reply) {
-      const same = (other: Hop) => other.from === reply.from && other.to === reply.to;
-      const kept = (nodeAt(plan, slot.path)?.specific ?? []).filter((entry) => !same(entry.reply));
-      setPlan(update(plan, slot.path, (node) => ({ ...node, specific: [...kept, { reply, node: { move: hop, specific: [] } }] })));
+      const count = nodeAt(plan, slot.path)?.specific.length ?? 0;
+      setPlan(update(plan, slot.path, (node) => ({ ...node, specific: [...node.specific, { reply, node: { move: hop, specific: [] } }] })));
       setReply(undefined);
       // One move deeper, the same: the next reply and your answer to it.
-      if (depth - 1 > 1) setSlot({ kind: 'reply', path: [...slot.path, kept.length] });
+      if (depth - 1 > 1) setSlot({ kind: 'reply', path: [...slot.path, count] });
     }
   };
 
@@ -313,9 +317,11 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
 
   const remove = (path: readonly Step[], step: Step) => {
     setPlan(
-      update(plan, path, (node) =>
-        step === 'g' ? { ...(node.move ? { move: node.move } : {}), specific: node.specific } : { ...node, specific: node.specific.filter((_, index) => index !== step) },
-      ),
+      update(plan, path, (node) => {
+        if (step === 'g') return { ...(node.move ? { move: node.move } : {}), specific: node.specific };
+        const at = node.generalAt ?? 0;
+        return { ...node, ...(node.general ? { generalAt: step < at ? at - 1 : at } : {}), specific: node.specific.filter((_, index) => index !== step) };
+      }),
     );
     choose({ kind: 'reply', path: [...path] });
   };
@@ -341,13 +347,14 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       return show();
     }
     setFinds(checked.finds);
-    setFound({ pos: checked.finds[0]!.pos, moves: checked.finds[0]!.moves });
+    setFound(checked.finds[0]);
     setPhase('find');
   };
 
   // Finding on the board what the written line left open
 
-  const first = plan.move ? moveText(start, plan.move) : '';
+  const firstMove = plan.move && resolveHop(start, plan.move);
+  const first = firstMove ? makeSan(start, firstMove) : '';
   const playFind = (move: NormalMove) => {
     if (!found || judging) return;
     const task = finds[0]!;
@@ -359,8 +366,8 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       const rest = finds.slice(1);
       setFinds(rest);
       setHint(undefined);
-      if (rest.length > 0) return setFound({ pos: rest[0]!.pos, moves: rest[0]!.moves });
-      setFound({ pos: after, moves: 0 });
+      if (rest.length > 0) return setFound(rest[0]);
+      setFound({ pos: after, moves: 0, path: [...found.path, makeSan(found.pos, move)] });
       // Lines put right after a miss change nothing of the result; lines found without one make it Found.
       if (repairing) return setPhase('solution');
       finish('found', `${first}; ${open} ${open === 1 ? 'reply' : 'replies'} unanswered`);
@@ -369,7 +376,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     const wrong = (san: string, why: string) => {
       setHint(`${san} ${why}.`);
       if (repairing) return;
-      record('missed', `${[...task.path, san].join(' ')}; ${why}`);
+      record('missed', `${[...found.path, san].join(' ')}; ${why}`);
       setRepairing(true);
     };
     if (material && puzzle) {
@@ -386,12 +393,20 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     const step = findStep(found.pos, move, found.moves);
     if (!step.ok) return wrong(makeSan(found.pos, move), 'does not mate in time');
     if (step.mate || !step.reply) return nextTask();
+    const path = [...found.path, makeSan(found.pos, move), makeSan(after, step.reply)];
     after.play(step.reply);
     setHint(undefined);
-    setFound({ pos: after, moves: found.moves - 1 });
+    setFound({ pos: after, moves: found.moves - 1, path });
   };
 
-  // What is drawn on the locked board: your first move, and the line being written.
+  /** The place the next two squares fill is in view, also where the lines need more room than the screen has under the board. */
+  const planList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    planList.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+  }, [plan, slot, reply]);
+
+  // What is drawn on the locked board: your first move, and the line being written. Your moves are green and the
+  // other side's are blue.
 
   const shapes: DrawShape[] = [];
   const arrow = (hop: Hop | undefined, brush: string) => hop && shapes.push({ orig: makeSquare(hop.from), dest: makeSquare(hop.to), brush });
@@ -399,55 +414,104 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     arrow(plan.move, 'green');
     let node: PlanNode | undefined = plan;
     for (const step of slot?.path ?? []) {
-      if (step !== 'g') arrow(node?.specific[step]?.reply, 'red');
+      if (step !== 'g') arrow(node?.specific[step]?.reply, 'blue');
       node = step === 'g' ? node?.general : node?.specific[step]?.node;
-      arrow(node?.move, 'blue');
+      arrow(node?.move, 'green');
     }
-    // The general answer stays in view while another line is written.
-    if (slot?.path[0] !== 'g') arrow(plan.general?.move, 'paleBlue');
-    arrow(reply, 'red');
+    // The general answer stays in view while another line is written, paler since it is not part of that line.
+    if (slot?.path[0] !== 'g') arrow(plan.general?.move, 'paleGreen');
+    arrow(reply, 'blue');
     if (pick !== undefined) shapes.push({ orig: makeSquare(pick), brush: 'yellow' });
   }
 
-  const lines = (path: Step[], depth: number): ReactNode => {
-    const node = nodeAt(plan, path);
-    const where = before(start, plan, path);
-    const moveSlot: Slot = { kind: 'move', path };
-    const replySlot: Slot = { kind: 'reply', path };
-    const after = where && node ? afterMove(where, node) : undefined;
+  /**
+   * A move of the plan as it is written: `pos` is where it is played, when that is known, and `before` what leads
+   * there. Whether a move mates is yours to see, so a mate is written as the check it is.
+   */
+  const entered = (pos: Position | undefined, before: readonly (Hop | undefined)[], hop: Hop): string => {
+    const move = pos && resolveHop(pos, hop);
+    return written(pos && move ? makeSan(pos, move).replace('#', '+') : openMoveText(start, before, hop));
+  };
+  const isSlot = (other: Slot) => sameSlot(slot, other);
+
+  /** The place of a move of yours: tapped, the next two squares fill it. */
+  const answerCell = (path: Step[]): ReactNode => {
+    const move = nodeAt(plan, path)?.move;
     return (
-      <>
-        <button type="button" className={`slot${sameSlot(slot, moveSlot) ? ' active' : ''}`} onClick={() => choose(moveSlot)}>
-          {node?.move ? written(enteredText(where, node.move)) : 'tap two squares'}
-        </button>
-        {depth > 1 && node?.move && (
-          <ul className="lines">
-            <li>
-              <span className="line-lead">any other reply</span>
-              {lines([...path, 'g'], depth - 1)}
-              {node.general?.move && (
-                <button type="button" className="quiet tiny" onClick={() => remove(path, 'g')} aria-label="Remove the general answer">
-                  ×
+      <button type="button" className={`move-cell${isSlot({ kind: 'move', path }) ? ' active' : ''}${move ? '' : ' blank'}`} onClick={() => choose({ kind: 'move', path })}>
+        {move ? entered(before(start, plan, path), movesBefore(plan, path), move) : 'your move'}
+      </button>
+    );
+  };
+
+  /** The replies to your move at `path`, a row for each with your answer to it, and a last row for the next one. */
+  const replies = (path: Step[], depth: number): ReactNode => {
+    const node = nodeAt(plan, path);
+    if (depth <= 1 || !node?.move) return null;
+    const where = before(start, plan, path);
+    const after = where && afterMove(where, node);
+    const ply = path.length * 2 + 1;
+    const replyText = (hop: Hop) => entered(after, [...movesBefore(plan, path), node.move], hop);
+    const row = (key: string, reply: ReactNode, answer: ReactNode, removal: { label: string; act: () => void }, beneath?: ReactNode) => (
+      <li key={key}>
+        <div className="plan-row">
+          <span className="ply">{moveNumber(start, ply)}</span>
+          <span className="reply">{reply}</span>
+          <span className="ply">{moveNumber(start, ply + 1)}</span>
+          {answer}
+          <button type="button" className="remove" onClick={removal.act} aria-label={removal.label}>
+            ×
+          </button>
+        </div>
+        {beneath}
+      </li>
+    );
+    const general: Step[] = [...path, 'g'];
+    const next: Slot = { kind: 'reply', path };
+    const anyOther = <span className="any">any other</span>;
+    const cancel = { label: 'Cancel this line', act: () => choose(next) };
+    const blankAnswer = (
+      <button type="button" className="move-cell blank active">
+        your move
+      </button>
+    );
+
+    const rows = node.specific.map((entry, index) =>
+      row(
+        `${entry.reply.from}-${entry.reply.to}`,
+        replyText(entry.reply),
+        answerCell([...path, index]),
+        { label: 'Remove this line', act: () => remove(path, index) },
+        replies([...path, index], depth - 1),
+      ),
+    );
+    if (node.general) {
+      rows.splice(node.generalAt ?? 0, 0, row('g', anyOther, answerCell(general), { label: 'Remove this line', act: () => remove(path, 'g') }, replies(general, depth - 1)));
+    }
+    return (
+      <ul className="plan-rows">
+        {rows}
+        {/* The line that is being written takes the place of the empty row, so that nothing moves. */}
+        {isSlot(next) && reply ? (
+          row('next', replyText(reply), blankAnswer, cancel)
+        ) : !node.general && isSlot({ kind: 'move', path: general }) ? (
+          row('next', anyOther, blankAnswer, cancel)
+        ) : (
+          <li key="next">
+            <div className="plan-row">
+              <span className="ply">{moveNumber(start, ply)}</span>
+              <button type="button" className={`move-cell blank${isSlot(next) ? ' active' : ''}`} onClick={() => choose(next)}>
+                reply
+              </button>
+              {!node.general && (
+                <button type="button" className="move-cell other" onClick={() => choose({ kind: 'move', path: general })}>
+                  any other
                 </button>
               )}
-            </li>
-            {node.specific.map((entry, index) => (
-              <li key={`${entry.reply.from}-${entry.reply.to}`}>
-                <span className="line-lead">…{written(enteredText(after, entry.reply))}</span>
-                {lines([...path, index], depth - 1)}
-                <button type="button" className="quiet tiny" onClick={() => remove(path, index)} aria-label="Remove this line">
-                  ×
-                </button>
-              </li>
-            ))}
-            <li>
-              <button type="button" className={`slot${sameSlot(slot, replySlot) ? ' active' : ''}`} onClick={() => choose(replySlot)}>
-                {sameSlot(slot, replySlot) && reply ? `…${written(enteredText(after, reply))}: now your answer` : sameSlot(slot, replySlot) ? "the other side's reply: tap two squares" : '+ a line for one reply'}
-              </button>
-            </li>
-          </ul>
+            </div>
+          </li>
         )}
-      </>
+      </ul>
     );
   };
 
@@ -524,18 +588,22 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             ? { text: 'Checking your lines…' }
             : phase === 'failed'
               ? { text: 'No result' }
-              : { text: material ? 'Find the move now' : 'Find the mate now' },
+              : { text: material ? 'Find the move now' : `Find the mate in ${found?.moves ?? moves}` },
       )}
       // Nothing stands above the board: its room is kept, so that the board is where it is in the other drills.
       prompt={<AskedLine text="" />}
     >
       {phase === 'write' && (
         <section className="panel">
-          {/* Right under the board, as in every drill: Hint at the right. Commit stands at the left of it. */}
+          {/* Right under the board, as in every drill: Hint at the right. Commit stands at the left of it, and between
+              them what there is to say, so that the lines under the row never move. */}
           <div className="verdict-row">
             <button type="button" onClick={commit} disabled={!plan.move}>
               Commit
             </button>
+            <p className={`row-note ${hint ? 'verdict-wrong' : 'nudge'}`} role="status">
+              {hint ?? (elapsed > softLimitSeconds ? 'Time to commit' : '')}
+            </p>
             {/* The way on without a first move: the solution is found on the board, with the piece to move marked. */}
             <button
               type="button"
@@ -549,16 +617,13 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
               Hint
             </button>
           </div>
-          {elapsed > softLimitSeconds ? (
-            <p className="small nudge">Time to commit, even if unsure.</p>
-          ) : (
-            <p className="muted small">The board is locked. Tap two squares to write a move; tap a line to change it.</p>
-          )}
-          <div className="plan">
-            <span className="line-lead">your first move</span>
-            {lines([], moves)}
+          <div className="plan" ref={planList}>
+            <div className="plan-row">
+              <span className="ply">{moveNumber(start, 0)}</span>
+              {answerCell([])}
+            </div>
+            {replies([], moves)}
           </div>
-          {hint && <p className="problem">{hint}</p>}
         </section>
       )}
       {phase === 'checking' && (
@@ -575,22 +640,21 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       {phase === 'find' && task && found && (
         <section className="panel">
           {/* After a miss: why, and the line is put right on the board. */}
-          {result && (
+          {(result || (check && !check.missed && check.finds.length > 1)) && (
             <div className="verdict-row">
-              <p className="prompt verdict-wrong">{CALC_RESULTS[result]}</p>
+              {result && <p className="prompt verdict-wrong">{CALC_RESULTS[result]}</p>}
+              {check && !check.missed && check.finds.length > 1 && (
+                <p className="muted">
+                  Open reply {check.finds.length - finds.length + 1} of {check.finds.length}
+                </p>
+              )}
             </div>
           )}
-          {result && check?.missed && <p>{written(explain(result, check, moves, material !== undefined))}</p>}
-          <p>
-            After <span className="moves">{written(task.path.join(' '))}</span>: {material ? `${sideName(turn)} to move.` : `${sideName(turn)} to move and mate in ${found.moves}.`}
-            {judging && ' The engine is judging your move…'}
-          </p>
-          {hint && <p className="problem">{written(hint)}</p>}
-          {check && !check.missed && check.finds.length > 1 && (
-            <p className="muted small">
-              {check.finds.length - finds.length + 1} of {check.finds.length} replies left open.
-            </p>
-          )}
+          {/* Why the line failed, and after a wrong try why that one did, in the same place. */}
+          {hint ? <p>{written(hint)}</p> : result && check?.missed && <p>{written(explain(start, result, check, moves, material !== undefined))}</p>}
+          {/* The line on the board, with the move to find. */}
+          <p className="moves solution">{written(numberedLine(start, [...found.path, '?']))}</p>
+          {judging && <p className="muted">The engine is judging your move…</p>}
         </section>
       )}
       {phase === 'hinted' && (
@@ -614,7 +678,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
           {/* A right answer, and one whose lines were put right, leave nothing to play. */}
           {mustReplay && (
             <>
-              <p>{written(explain(result, check, moves, material !== undefined))}</p>
+              <p>{written(explain(start, result, check, moves, material !== undefined))}</p>
               <p className="moves solution">{written(solutionText(position))}</p>
               <p className="muted">{replay.done ? 'Played through.' : 'Play the solution on the board.'}</p>
             </>
@@ -627,19 +691,19 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   );
 }
 
-function explain(result: CalcResult, check: PlanCheck | undefined, moves: number, material: boolean): string {
+function explain(start: Position, result: CalcResult, check: PlanCheck | undefined, moves: number, material: boolean): string {
   if (material) {
     if (result === 'calculated') return 'Your first move is right and your written lines keep the winning advantage against every reply.';
     if (result === 'found') return 'Your first move is right, but at least one reply needed an answer you found only on the board.';
     if (!check || !check.missed) return 'Your first move is right, but the move you played on the board does not keep the winning advantage.';
-    if (check.why === 'first') return check.path.length > 0 ? `${check.path.join(' ')} is not the move that wins material here.` : 'No first move was written.';
-    return `The written line ${check.path.join(' ')} does not keep the winning advantage.`;
+    if (check.why === 'first') return check.path.length > 0 ? `${numberedLine(start, check.path)} is not the move that wins material here.` : 'No first move was written.';
+    return `${numberedLine(start, check.path)} does not keep the winning advantage.`;
   }
   if (result === 'calculated') return 'Your first move is right and your written lines mate against every reply.';
   if (result === 'found') return 'Your first move is right, but at least one reply needed an answer you found only on the board.';
   if (!check || !check.missed) return 'Your first move is right, but the move you played on the board does not mate in time.';
   if (check.why === 'first') {
-    return `${check.path.join(' ')} does not force mate in ${moves}${check.refutation ? `: ${check.refutation} refutes it` : ''}.`;
+    return `${numberedLine(start, check.path)} does not force mate in ${moves}${check.refutation ? `: ${check.refutation} refutes it` : ''}.`;
   }
-  return `The written line ${check.path.join(' ')} does not mate in time${check.refutation ? `: ${check.refutation} holds` : ''}.`;
+  return `${numberedLine(start, check.path)} does not mate in time${check.refutation ? `: ${check.refutation} holds` : ''}.`;
 }

@@ -1012,22 +1012,6 @@ kbd {
   margin-left: 6px;
 }
 
-/* A written line in Calculation: your move, then your answers to the replies, indented beneath it. */
-.plan {
-  margin: 8px 0 10px;
-}
-
-.lines {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0 0 0 14px;
-  border-left: 2px solid var(--line);
-}
-
-.lines li {
-  margin: 6px 0;
-}
-
 .line-lead {
   display: inline-block;
   min-width: 7.5em;
@@ -1036,16 +1020,122 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
-button.slot {
-  color: var(--text);
-  background: var(--raised);
-  padding: 6px 12px;
-  font-variant-numeric: tabular-nums;
-  border: 2px solid transparent;
+/* The written lines of Calculation: your first move, then a row for each reply with your answer to it. The numbers,
+   the replies and the answers of all rows stand under each other. The replies one move deeper are indented. */
+.plan {
+  margin-top: 2px;
 }
 
-button.slot.active {
-  border-color: var(--accent);
+.plan-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plan-rows .plan-rows {
+  padding-left: 14px;
+}
+
+.plan-row {
+  display: grid;
+  grid-template-columns: 2.1em 6em 2.1em 6em 1fr;
+  align-items: center;
+  column-gap: 4px;
+  min-height: 38px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-row .ply {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: right;
+  padding-right: 2px;
+}
+
+.plan-row .reply {
+  padding-left: 11px;
+  font-weight: 600;
+}
+
+.plan-row .any {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+button.move-cell {
+  color: var(--text);
+  background: var(--raised);
+  border: 2px solid transparent;
+  padding: 4px 9px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* Nothing is written there yet. */
+button.move-cell.blank {
+  color: var(--muted);
+  background: none;
+  border: 2px dashed var(--line);
+  font-weight: 400;
+}
+
+/* What the next two squares tapped will fill. */
+button.move-cell.active {
+  border: 2px solid var(--accent);
+}
+
+/* The other way on from an empty row: an answer to every reply that has none of its own. */
+button.move-cell.other {
+  grid-column: 3 / 5;
+  justify-self: start;
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+/* At the right end of its row, in one column under Hint. */
+button.remove {
+  justify-self: end;
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  font-size: 1.2rem;
+  font-weight: 400;
+}
+
+/* What there is to say between the two buttons under a board. */
+.row-note {
+  flex: 1;
+  font-size: 0.95rem;
+}
+
+/* On a phone the board and the buttons under it stay where they are however many lines are written: only the lines scroll. */
+@media not ((min-width: 900px) and (orientation: landscape)) {
+  .stage:has(.plan) {
+    height: 100%;
+  }
+
+  .stage:has(.plan) > .stage-tail {
+    min-height: 160px;
+    padding-block: 0;
+    overflow-y: auto;
+  }
+
+  /* A row that is brought into view stops under the buttons, which stay at the top. */
+  .plan .move-cell {
+    scroll-margin: 68px 0 2px;
+  }
+
+  .stage:has(.plan) .verdict-row {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: 42px;
+    margin-top: 0;
+    padding-top: calc(var(--gap) + 8px);
+    background: var(--page);
+  }
 }
 
 button.tiny {

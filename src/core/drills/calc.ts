@@ -6,6 +6,7 @@ import type { Position } from 'chessops/chess';
 import { normalizeMove } from 'chessops/chess';
 import { makeSan } from 'chessops/san';
 import type { NormalMove, Role, Square } from 'chessops/types';
+import { makeSquare, opposite } from 'chessops/util';
 import { matesWithin, refutation } from '../chess/mate.ts';
 import { legalMoves } from '../chess/position.ts';
 
@@ -21,6 +22,8 @@ export interface PlanNode {
   move?: Hop;
   /** The answer to every reply that has no answer of its own: the threat, or the mate that follows most replies. */
   general?: PlanNode;
+  /** How many specific answers were written before the general one: the editor shows them in the order they were written. */
+  generalAt?: number;
   specific: { reply: Hop; node: PlanNode }[];
 }
 
@@ -58,6 +61,44 @@ export function resolveHop(pos: Position, hop: Hop): NormalMove | undefined {
   const move = normalizeMove(pos, { from: hop.from, to: hop.to, ...(promotes ? { promotion: hop.promotion ?? 'queen' } : {}) }) as NormalMove;
   return pos.isLegal(move) ? move : undefined;
 }
+
+const PIECE_LETTERS: Record<Role, string> = { pawn: '', knight: 'N', bishop: 'B', rook: 'R', queen: 'Q', king: 'K' };
+
+/**
+ * A move written below an open reply, in normal notation: the position is not known there, so the pieces stand as the
+ * moves that are known left them. `before` has the moves that lead to it, the two sides in turn, with nothing in the
+ * place of an open reply. Whether it gives check is not known either and is not said. A move that could not be
+ * played on that board is written with both its squares.
+ */
+export function openMoveText(start: Position, before: readonly (Hop | undefined)[], hop: Hop): string {
+  const pos = start.clone();
+  for (const known of before) {
+    const move = known && resolveHop(pos, known);
+    if (move) {
+      pos.play(move);
+      continue;
+    }
+    const piece = known && pos.board.take(known.from);
+    if (known && piece) pos.board.set(known.to, piece);
+    pos.epSquare = undefined;
+    pos.turn = opposite(pos.turn);
+  }
+  const move = resolveHop(pos, hop);
+  if (move) return makeSan(pos, move).replace(/[+#]$/, '');
+  const role = pos.board.getRole(hop.from);
+  return `${role ? PIECE_LETTERS[role] : ''}${makeSquare(hop.from)}–${makeSquare(hop.to)}`;
+}
+
+/** The number in front of a move, `ply` moves of either side after `start`: "1." for White's, "1..." for Black's. */
+export function moveNumber(start: Position, ply: number): string {
+  const white = (ply % 2 === 0) === (start.turn === 'white');
+  const number = start.fullmoves + Math.floor((ply + (start.turn === 'white' ? 0 : 1)) / 2);
+  return `${number}${white ? '.' : '...'}`;
+}
+
+/** Moves played from `start` as one line with their numbers: "1. Kf7 Kh7 2. Rh1#". */
+export const numberedLine = (start: Position, sans: readonly string[]): string =>
+  sans.map((san, ply) => (ply === 0 || (ply % 2 === 0) === (start.turn === 'white') ? `${moveNumber(start, ply)} ${san}` : san)).join(' ');
 
 export const sameSquares = (pos: Position, hop: Hop, move: NormalMove): boolean => {
   const meant = normalizeMove(pos, { from: hop.from, to: hop.to }) as NormalMove;
