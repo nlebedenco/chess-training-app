@@ -44,6 +44,7 @@ import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
 import { useTraining } from '../TrainingContext.tsx';
+import { withUnit } from '../units.ts';
 
 /** What a practice run is limited by. */
 type Limit = { by: 'minutes'; value: number } | { by: 'count'; value: number } | { by: 'none' };
@@ -276,7 +277,7 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
         <div className="option-group">
           <span>{timeName}</span>
           <div className="choices" role="radiogroup" aria-label={timeName}>
-            {minuteChoices.map((value) => radio(value === minutes, () => change({ minutes: value }), `${value} min`))}
+            {minuteChoices.map((value) => radio(value === minutes, () => change({ minutes: value }), withUnit(value, 'min')))}
           </div>
         </div>
       )}

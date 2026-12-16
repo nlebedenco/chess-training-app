@@ -13,6 +13,7 @@ import { useMoveText } from '../moveText.ts';
 import { useStore } from '../store/StoreContext.tsx';
 import { SyncStatus } from '../SyncStatus.tsx';
 import { Throbber } from '../Throbber.tsx';
+import { withUnit } from '../units.ts';
 
 /** The collections in the order the routine meets them, by their folder under sets/. */
 const COLLECTIONS: [folder: string, title: string][] = [
@@ -39,12 +40,12 @@ interface Overview {
 const MS_PER_YEAR = 365.25 * 86_400_000;
 
 function sizeText(info: StoreInfo): string {
-  const size = info.sizeKb < 1024 ? `${info.sizeKb} KB` : `${(info.sizeKb / 1024).toFixed(1)} MB`;
+  const size = info.sizeKb < 1024 ? withUnit(info.sizeKb, 'KB') : withUnit((info.sizeKb / 1024).toFixed(1), 'MB');
   const years = (Date.now() - Date.parse(info.createdAt)) / MS_PER_YEAR;
   // A store a few weeks old says nothing yet about a year's growth.
   if (!(years >= 0.25)) return `${size}; too young to tell its growth per year`;
   const perYear = info.sizeKb / years;
-  return `${size}, growing by about ${perYear < 1024 ? `${Math.round(perYear)} KB` : `${(perYear / 1024).toFixed(1)} MB`} a year so far`;
+  return `${size}, growing by about ${perYear < 1024 ? withUnit(Math.round(perYear), 'KB') : withUnit((perYear / 1024).toFixed(1), 'MB')} a year so far`;
 }
 
 export function Sets() {

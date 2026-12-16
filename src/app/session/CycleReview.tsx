@@ -4,9 +4,9 @@
 import { recallOn } from '../../core/session/guards.ts';
 import { cycleReview } from '../../core/session/history.ts';
 import type { Training } from '../../core/training/training.ts';
+import { hours } from '../units.ts';
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
-const hours = (minutes: number): string => `${(minutes / 60).toFixed(1)} h`;
 
 export function CycleReview({ training, day }: { training: Training; day: string }) {
   const config = training.config!;
