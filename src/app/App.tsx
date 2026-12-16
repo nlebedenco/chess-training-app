@@ -4,7 +4,7 @@ import { Icon } from './icons.tsx';
 import { DESTINATION_NAMES, DESTINATIONS, hrefOf, useDestination } from './route.ts';
 import type { Destination } from './route.ts';
 import { Connect, NewToken } from './screens/Connect.tsx';
-import { Log } from './screens/Log.tsx';
+import { Misses } from './screens/Misses.tsx';
 import { Practice } from './screens/Practice.tsx';
 import { Progress } from './screens/Progress.tsx';
 import { Sets } from './screens/Sets.tsx';
@@ -19,7 +19,7 @@ const SCREENS: Record<Destination, () => ReactNode> = {
   routine: Routine,
   practice: Practice,
   progress: Progress,
-  log: Log,
+  misses: Misses,
   sets: Sets,
   settings: Settings,
 };

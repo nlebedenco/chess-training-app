@@ -15,6 +15,10 @@ export interface Replay {
   waiting: boolean;
   /** Whether the whole line was played. */
   done: boolean;
+  /** Where the line stands: the number of its moves made so far, replies included. */
+  step: number;
+  /** The move of the line that is to be played now; none once it is done. */
+  next: NormalMove | undefined;
   play: (move: NormalMove) => void;
 }
 
@@ -49,5 +53,5 @@ export function useReplay(position: StoredPosition): Replay {
     }, REPLY_MS);
   };
 
-  return { pos, waiting, done, play };
+  return { pos, waiting, done, step, next: done ? undefined : line[step]?.move, play };
 }

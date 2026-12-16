@@ -3,14 +3,14 @@
 
 import { useEffect, useState } from 'react';
 
-export const DESTINATIONS = ['routine', 'practice', 'progress', 'log', 'sets', 'settings'] as const;
+export const DESTINATIONS = ['routine', 'practice', 'progress', 'misses', 'sets', 'settings'] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
 export const DESTINATION_NAMES: Record<Destination, string> = {
   routine: 'Routine',
   practice: 'Practice',
   progress: 'Progress',
-  log: 'Log',
+  misses: 'Misses',
   sets: 'Sets',
   settings: 'Settings',
 };

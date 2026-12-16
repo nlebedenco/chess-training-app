@@ -1,4 +1,4 @@
-// Log: the misses of the routine's position drills, one line for each, the
+// Misses: the misses of the routine's position drills, one line for each, the
 // latest first. It can be narrowed to a drill and to a range of days, and put
 // in the order of any of its columns. A line is pressed to open its position in Practice,
 // in the form it was missed in; nothing of that is recorded.
@@ -34,7 +34,7 @@ const LINES = 50;
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-export function Log() {
+export function Misses() {
   const { state } = useStore();
   const { training, tablebase } = useTraining();
   if (!state) return null;
@@ -46,19 +46,19 @@ export function Log() {
       </div>
     );
   }
-  return <Misses training={training} tablebase={tablebase} />;
+  return <MissList training={training} tablebase={tablebase} />;
 }
 
 function Head() {
   return (
     <header className="page-head">
-      <h1>Log</h1>
+      <h1>Misses</h1>
       <SyncStatus />
     </header>
   );
 }
 
-function Misses({ training, tablebase }: { training: Training; tablebase: Tablebase }) {
+function MissList({ training, tablebase }: { training: Training; tablebase: Tablebase }) {
   const written = useMoveText();
   const { revision, recordFrom } = training;
   const recent = useMemo(() => missesOf(training.attempts), [training, revision]);
@@ -176,7 +176,7 @@ function Misses({ training, tablebase }: { training: Training; tablebase: Tableb
     setRunning({
       key: Date.now(),
       choice: {
-        tile: { key: `log ${miss.key}`, group: GROUPS[miss.drill], name, kind: miss.drill, sources: [], available: true },
+        tile: { key: `misses ${miss.key}`, group: GROUPS[miss.drill], name, kind: miss.drill, sources: [], available: true },
         limit: { by: 'count', value: 1 },
         sources: [],
         only: { item: miss.item, set: miss.set, form: miss.form },
@@ -215,7 +215,7 @@ function Misses({ training, tablebase }: { training: Training; tablebase: Tableb
         </p>
       )}
       <section className="panel">
-        <div className="log-filters">
+        <div className="misses-filters">
           <label className="option">
             <span>Drill</span>
             <select value={drill} onChange={(event) => narrow(setDrill)(event.target.value as Drill | '')}>
@@ -240,7 +240,7 @@ function Misses({ training, tablebase }: { training: Training; tablebase: Tableb
         {shown.length === 0 ? (
           !more && !reading && <p className="muted">{narrowed ? 'No miss matches.' : 'No misses.'}</p>
         ) : (
-          <table className="log-table">
+          <table className="misses-table">
             <thead>
               <tr>
                 {COLUMNS.map(([column, name]) => (

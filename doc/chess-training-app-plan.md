@@ -480,11 +480,11 @@ Assuming a session every day and new positions arriving as fast as the routine c
 - **A readout instead of a guess.** GitHub reports each repo's size; the Sets screen shows it with the growth per year so far.
 - **The way out, if ever needed.** The size is almost all history, not content: the files themselves grow by about 13 MB a year. Collapsing the history into a single commit keeps every record and returns the repo to that size; only the commit-by-commit diary is lost.
 
-The first start on a new device does not grow with the years either: it fetches the config, the position sets, the checkpoint and the last 30 days of records (section 2). Only a rebuild reads the whole record, at two files per training day; the Log fetches an older month of attempts when it is asked for one, and the device keeps it. After ten years that is about 6,000 files, more than the 5,000 requests GitHub allows in an hour, so a rebuild that old is better run with `training rebuild` on the PC from your local clone, where no requests are needed.
+The first start on a new device does not grow with the years either: it fetches the config, the position sets, the checkpoint and the last 30 days of records (section 2). Only a rebuild reads the whole record, at two files per training day; the Misses screen fetches an older month of attempts when it is asked for one, and the device keeps it. After ten years that is about 6,000 files, more than the 5,000 requests GitHub allows in an hour, so a rebuild that old is better run with `training rebuild` on the PC from your local clone, where no requests are needed.
 
 ## 5. Screens and layout
 
-Six destinations: **Routine** (the session), **Practice**, **Progress** (the dashboard), **Log** (the misses), **Sets** (the data sets), **Settings**.
+Six destinations: **Routine** (the session), **Practice**, **Progress** (the dashboard), **Misses**, **Sets** (the data sets), **Settings**.
 
 **Reading order.** A screen is read from the top left to the bottom right, so what is read comes first and the board after it: text to the left of the board on a wide screen, above it on a phone. Buttons sit on the left or at the bottom. **Next** is the exception: where a screen has one, it is at the top right, the last button of the line above the drill, so it is in the same place in every drill. In Practice it is left out where it would only end the run (the time is up, or the last position of the count has its answer): the back arrow, at the top left, leads to the same screen. The position viewer of Sets keeps its pair, Previous and Next, together. Every screen with a board follows this: the drills, Practice and the position viewer of Sets.
 
@@ -503,11 +503,11 @@ Phone, portrait: a short reading area on top (the block's line and what is asked
 |                       [ Hint ] |  answer area
 |                                |  (keys for Name square, line editor for Calculation)
 +--------------------------------+
-| Routine Practice Progress Log  |  hidden while a drill runs
+| Routine Practice Progress Misses | hidden while a drill runs
 +--------------------------------+
 ```
 
-The navigation shows only on the six screens it leads to: Routine, Practice, Progress, Log, Sets and Settings. A screen opened from one of them (a Practice drill's own screen, Game rating, a set file being browsed) has a back arrow at the top left instead and no navigation under it.
+The navigation shows only on the six screens it leads to: Routine, Practice, Progress, Misses, Sets and Settings. A screen opened from one of them (a Practice drill's own screen, Game rating, a set file being browsed) has a back arrow at the top left instead and no navigation under it.
 
 Tablet in landscape and PC: a narrow navigation rail on the left, then the reading column, then the board on the right, as large as the window height allows. The reading column holds what is asked at the top, the answer area and buttons under it, and what the phone has to hide: the day's blocks with planned and used minutes, and the Calculation line editor at full size.
 
@@ -602,7 +602,7 @@ One device holds the session at a time: the one whose sitting is the latest in t
 
 Each drill is one component used by both the session and Practice; Practice simply switches recording off. The endings are the exception: in Practice they have a board of their own, on which a position can be explored (see Practice in section 8).
 
-**"I don't know" and Hint.** Calculation and Endings have "I don't know", so that you never have to guess. Mate in 1 and Tactics have **Hint** in its place, at the right under the board: the first press makes the position a miss and marks the piece that moves with a green contour; pressed again, it marks the square the piece goes to as well. The move is then played on the board, and the solution is written out only once it was. Knight routes has neither: a route is tapped to its end. Giving a position up is a miss like any other, as the routine treats a solution looked at: you tried the position and could not solve it, so nothing on screen tells it from a wrong answer, in the drill, in a Practice report or on Progress. Only the record keeps `unknown` as what was answered. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown, and an ending shows no solution: it is looked into in Practice), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
+**"I don't know" and Hint.** Endings has "I don't know", so that you never have to guess. Mate in 1, Tactics and Calculation have **Hint** in its place, at the right under the board: the first press makes the position a miss and marks the piece that moves with a green contour; pressed again, it marks the square the piece goes to as well. The move is then played on the board, and the solution is written out only once it was. Knight routes has neither: a route is tapped to its end. Giving a position up is a miss like any other, as the routine treats a solution looked at: you tried the position and could not solve it, so nothing on screen tells it from a wrong answer, in the drill, in a Practice report or on Progress. Only the record keeps `unknown` as what was answered. What follows is the same as after a wrong move: the solution is shown, you play it once (a knight route is only shown, and an ending shows no solution: it is looked into in Practice), and in the pattern drills the position returns for its ungraded retry. The square drills of Vision have no such button: each answer is a second or two, and the run is timed.
 
 **Vision, level 1.** One run for each drill and side, as long as the drill's minutes: five runs of 2 minutes with the starting figures.
 - *Find square:* an empty board without coordinates, White or Black at the bottom; the square's name is shown large, and said aloud if "Use voice" is on in Settings; tap the square. A tap on the square asked shows green for a moment. A tap on another square is a miss: that square shows red for a few seconds, the message reads "That is b2, not f5", and the square asked has to be tapped before the next one comes. The correction is not recorded as a second answer.
@@ -625,7 +625,7 @@ Each drill is one component used by both the session and Practice; Practice simp
 1. Enter your first move by tapping its two squares; it appears as an arrow and in notation.
 2. Add a line for a reply: tap the opponent's reply, then your answer. After your first move the editor waits for this, and after each line for the next one.
 3. Enter one general answer where it saves lines (the threat, or the mate that follows most replies): tap "any other reply", then your move. Its position is not known, since the reply is open, but the piece has to be one of yours: the other side's move is refused there.
-4. Commit, or press "I don't know" if you have no first move: that is Missed, and you go straight to the solution. A nudge appears at the soft limit (about 5 minutes).
+4. Commit, or press **Hint**, at the right, if you have no first move: that is Missed, and you play the solution on the board with the piece that moves marked; pressed again, the square it goes to is marked too. The solution is written out only once it was played. A nudge appears at the soft limit (about 5 minutes).
 5. The app goes through every legal reply with its own mate solver, so any first move that forces the mate is right, not only the one the set gives:
    - a specific answer that mates: covered;
    - no specific answer and the general answer mates: covered;
@@ -636,7 +636,7 @@ Each drill is one component used by both the session and Practice; Practice simp
    - Calculated: nothing. Next is there at once.
    - Lines left out: each of them, and nothing after them.
    - A written line that does not work, or a wrong move while finding one: Missed, and the right move is then found on the board where it went wrong, a wrong try only going back. Lines still left out follow.
-   - A wrong first move, or "I don't know": the set's solution is played through.
+   - A wrong first move: the set's solution is played through. After Hint it is played with the hint's marks.
 7. Returning positions (14 days after Found or Missed) come first, then new ones in the sequence of their set. While you are below the band, the next new one is the first in that sequence whose first move is a check; the ones passed over keep their place and are taken once you are back in the band.
 
 The app solves mates in 2 and 3 itself, so no engine is needed here.
@@ -730,7 +730,7 @@ Squares, lines, knight routes and piece lists are geometry: the app makes those 
 - Mixed test (rolling over the last 4 cycles), the benchmark score, game rating, with a screen to add, change and remove its entries (a date and a rating each), kept in `ratings.csv`
 - Guards: whether a backlog or recall guard is active and what today's new-item limits are
 
-**Log** lists the misses of the routine's position drills, one line for each: Mate in 1, Tactics (own-game positions included), Calculation and Endings, with their positions of the mixed test. A miss is a graded attempt that was answered wrong, given up or failed. A slow answer is none, nor is a Calculation line found on the board, a skipped ending or the second try of a day. A line shows the date and time, the drill, the collection, what the record noted (the move played, the line that failed, how the ending was lost) and the time taken.
+**Misses** lists the misses of the routine's position drills, one line for each: Mate in 1, Tactics (own-game positions included), Calculation and Endings, with their positions of the mixed test. A miss is a graded attempt that was answered wrong, given up or failed. A slow answer is none, nor is a Calculation line found on the board, a skipped ending or the second try of a day. A line shows the date and time, the drill, the collection, what the record noted (the move played, the line that failed, how the ending was lost) and the time taken.
 
 - **Narrowing.** By drill, and by a first and a last day. The two days open on the whole record, from the first day of its first month to today, and an emptied field goes back to that day: a phone gives no way to empty a date field, so the whole record is got back by setting the days.
 - **Order.** The latest miss first. A click on a column's heading puts the list in that column's order, a second click turns it around.
@@ -944,7 +944,7 @@ About the levels that open later:
 56. **Waiting for the tablebase is not timed,** at your request: the clocks of the Endings block, the mixed test and the session stand still meanwhile.
 57. **A mastered position leaves the schedule,** at your request, in every drill, own-game positions included: sets can always be added to, so a schedule that only grows would in the end leave no room for new material. The routine's own "mastered" is the rule, with the two numbers the config already has.
 58. **A failed random ending position comes back,** at your request: it is scheduled like any reviewed position and, when due, takes one of the day's 3 extras. It leaves by the same rule as everything else.
-59. **The misses are browsed on a Log screen,** at your request, in place of a list of misses on each Practice screen: one list over all position drills, narrowed by drill and by days, in any column's order, the latest first. A line opens its position in Practice. Practice itself draws nothing from the misses.
+59. **The misses are browsed on a screen of their own, Misses (first called Log),** at your request, in place of a list of misses on each Practice screen: one list over all position drills, narrowed by drill and by days, in any column's order, the latest first. A line opens its position in Practice. Practice itself draws nothing from the misses.
 60. **A completed session can be repeated without being recorded,** at your request, so that the app can be tried more than once a day. A repeat writes nothing, instead of writing lines that every measure would have to leave out, and it shows the morning's positions again, so that no unseen position is spent on it.
 61. **A drill that ends by itself waits for Next,** at your request, so that the screen never changes without a tap. Mine: a block whose end follows a tap on its own Next goes on at once, since a second tap would bring nothing; and the end is written when the drill ends, and not at the tap.
 62. **The app sets no break and no stand-up prompt,** at your request: the clock runs only while a drill runs, so a rest is taken between drills whenever you like. The break left the block list and the stand-up minutes left the routine's settings.

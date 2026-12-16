@@ -178,7 +178,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
           {cycle.sessions.length} of {cycle.of} sessions done this cycle
         </p>
         <p className="muted small">
-          The last session of a cycle is the consolidation session. The aim is about {Math.round(time.sessionTarget)} minutes of training a session.
+          The last session of a cycle is the consolidation session. The goal is about {Math.round(time.sessionTarget)} minutes of training a session.
         </p>
         {time.sessions.length > 0 && (
           <div className="bars" role="img" aria-label={`Active minutes of the last ${plural(time.sessions.length, 'session')}: ${time.sessions.map((session) => Math.round(session.minutes)).join(', ')}`}>
@@ -191,7 +191,7 @@ function Cards({ training, onRatings }: { training: Training; onRatings: () => v
             ))}
           </div>
         )}
-        {time.sessions.length > 0 && <p className="muted small">Active minutes of the latest sessions; the line is the aim. A session under {routine.session.counts_after_minutes} minutes is drawn pale and does not count.</p>}
+        {time.sessions.length > 0 && <p className="muted small">Active minutes of the latest sessions; the line is the goal. A session under {routine.session.counts_after_minutes} minutes is drawn pale and does not count.</p>}
       </Card>
 
       <Card title="Recall on reviews">

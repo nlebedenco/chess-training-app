@@ -137,6 +137,12 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   // Mates left to find on the board, and where the one in hand stands.
   const [finds, setFinds] = useState<FindTask[]>([]);
   const [found, setFound] = useState<{ pos: Position; moves: number }>();
+  /**
+   * A hint was asked for: the position is a miss, and the solution is played on the board with the piece that
+   * moves marked. Asked for again at the same move, the square it goes to is marked too. `step` is the move
+   * of the solution the second hint was given at.
+   */
+  const [hinted, setHinted] = useState<{ step: number; whole: boolean }>();
   /** After a miss in a line: what was wrong or left out is being put right on the board, and no longer counts. */
   const [repairing, setRepairing] = useState(false);
   const started = useRef(performance.now());
@@ -383,6 +389,13 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
   const elapsed = (performance.now() - started.current) / 1000;
   const task = finds[0];
 
+  /** Whether the hint for the move to play shows the whole move. */
+  const hintWhole = hinted !== undefined && hinted.whole && hinted.step === replay.step;
+  const hintMarks =
+    hinted && replay.next && !replay.waiting
+      ? new Map<Key, string>(hintWhole ? [[makeSquare(replay.next.from), 'asked'], [makeSquare(replay.next.to), 'asked']] : [[makeSquare(replay.next.from), 'asked']])
+      : undefined;
+
   const board =
     phase === 'write' ? (
       <div className="play-board">
@@ -410,7 +423,7 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       // Nothing to play: while the engine checks, and once the answer was right or its lines were put right.
       <Board fen={makeFen(start.toSetup())} orientation={turn} turn={turn} check={start.isCheck()} />
     ) : (
-      <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} onPlay={replay.play} />
+      <PlayBoard pos={replay.pos} orientation={turn} canMove={!replay.waiting && !replay.done} marks={hintMarks} onPlay={replay.play} />
     );
 
   // Next stands at the right end of the line above once the position has its result. It waits only where the solution has to be played.
@@ -458,8 +471,16 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
             <button type="button" onClick={commit} disabled={!plan.move}>
               Commit
             </button>
-            <button type="button" className="quiet" onClick={() => finish('unknown', '')}>
-              I don&apos;t know
+            {/* The way on without a first move: a miss, and the solution is played with the piece to move marked. */}
+            <button
+              type="button"
+              className="quiet to-end"
+              onClick={() => {
+                setHinted({ step: 0, whole: false });
+                finish('unknown', 'hint');
+              }}
+            >
+              Hint
             </button>
           </div>
         </section>
@@ -495,15 +516,24 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
       {phase === 'solution' && result && (
         <section className="panel">
           {/* How it went, under the board. */}
-          <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
-            {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
-          </p>
+          <div className="verdict-row">
+            <p className={`prompt ${result === 'calculated' ? 'verdict-right' : result === 'found' ? 'verdict-found' : 'verdict-wrong'}`}>
+              {{ calculated: 'Calculated', found: 'Found', missed: 'Missed', unknown: 'Missed' }[result]}
+            </p>
+            {/* After a hint: once more for the square the piece goes to. */}
+            {hinted && !replay.done && (
+              <button type="button" className="quiet" onClick={() => setHinted({ step: replay.step, whole: true })} disabled={replay.waiting || hintWhole}>
+                Hint
+              </button>
+            )}
+          </div>
           {/* A right answer, and one whose lines were put right, leave nothing to play. */}
           {mustReplay && (
             <>
-              <p>{written(explain(result, check, moves, material !== undefined))}</p>
-              <p className="moves solution">{written(solutionText(position))}</p>
-              <p className="muted">{replay.done ? 'Played through.' : 'Play the solution on the board.'}</p>
+              {!hinted && <p>{written(explain(result, check, moves, material !== undefined))}</p>}
+              {/* After a hint the moves are still to be found, so the solution is written out only once it was played. */}
+              {(!hinted || replay.done) && <p className="moves solution">{written(solutionText(position))}</p>}
+              {!hinted && <p className="muted">{replay.done ? 'Played through.' : 'Play the solution on the board.'}</p>}
             </>
           )}
         </section>

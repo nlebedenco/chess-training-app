@@ -61,7 +61,7 @@ const answer = (part: Partial<VisionLine>): VisionLine => ({ time: `${DAY}T18:00
 describe('training time', () => {
   const every = routine.session.consolidation_every;
 
-  it('gives the active minutes of the latest sessions against the aim', () => {
+  it('gives the active minutes of the latest sessions against the goal', () => {
     const history = [session(addDays(DAY, -2), 1), session(addDays(DAY, -1), 0, { active_s: '1200', counted: '' }), session(DAY, 2, { active_s: '7200' })];
     const time = trainingTime(history, DAY, config);
     expect(time.sessions.map((line) => [line.day, Math.round(line.minutes), line.counted])).toEqual([

@@ -1,5 +1,5 @@
 // The misses of the record: every graded attempt at a position that was
-// answered wrong, given up or failed. The Log screen lists them, so that a
+// answered wrong, given up or failed. The Misses screen lists them, so that a
 // position can be found again and practiced.
 
 import type { AttemptLine } from '../record/files.ts';
@@ -94,7 +94,7 @@ export interface MissOrder {
   descending: boolean;
 }
 
-/** The order the Log opens in: the latest miss first. */
+/** The order the Misses screen opens in: the latest miss first. */
 export const LATEST_FIRST: MissOrder = { by: 'time', descending: true };
 
 /** The drills in the order of the session. */

@@ -344,6 +344,11 @@ button.plus {
   margin-left: auto;
 }
 
+/* A button that stands at the right end of its row. */
+.actions .to-end {
+  margin-left: auto;
+}
+
 /* Text under a row of buttons keeps its distance from them. */
 .actions + p {
   margin-top: 12px;
@@ -1325,7 +1330,7 @@ button.tiny {
   font-weight: 400;
 }
 
-/* Active minutes of the latest sessions, with the aim as a line across. */
+/* Active minutes of the latest sessions, with the goal as a line across. */
 .bars {
   position: relative;
   display: flex;
@@ -1609,32 +1614,32 @@ button.tiny {
   min-width: 3em;
 }
 
-/* Log: what the list is narrowed to, side by side where there is room. */
-.log-filters {
+/* Misses: what the list is narrowed to, side by side where there is room. */
+.misses-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-bottom: 10px;
 }
 
-.log-filters .option {
+.misses-filters .option {
   flex: 1 1 130px;
   max-width: 220px;
 }
 
 /* The list of misses. A line is pressed as a whole to open its position. */
-.log-table {
+.misses-table {
   width: 100%;
   border-collapse: collapse;
 }
 
-.log-table th {
+.misses-table th {
   text-align: left;
   padding: 4px 8px 4px 0;
 }
 
 /* A heading puts the list in the order of its column. */
-.log-table th button {
+.misses-table th button {
   padding: 0;
   font-size: 0.75rem;
   font-weight: 600;
@@ -1645,61 +1650,61 @@ button.tiny {
   background: none;
 }
 
-.log-table th[aria-sort] button {
+.misses-table th[aria-sort] button {
   color: var(--text);
 }
 
-.log-table td {
+.misses-table td {
   padding: 7px 8px 7px 0;
   border-top: 1px solid var(--line);
   vertical-align: top;
 }
 
-.log-table th:last-child,
-.log-table td:last-child {
+.misses-table th:last-child,
+.misses-table td:last-child {
   padding-right: 0;
   text-align: right;
 }
 
-.log-table td .small {
+.misses-table td .small {
   display: block;
 }
 
-.log-table tbody tr {
+.misses-table tbody tr {
   cursor: pointer;
 }
 
-.log-table tbody tr:hover td,
-.log-table tbody tr:focus-visible td {
+.misses-table tbody tr:hover td,
+.misses-table tbody tr:focus-visible td {
   background: var(--raised);
 }
 
-.log-table tbody tr:focus-visible {
+.misses-table tbody tr:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
-.log-table td.digits,
-.log-table td.digits .small {
+.misses-table td.digits,
+.misses-table td.digits .small {
   white-space: nowrap;
 }
 
 /* On a phone the drill takes a line of its own above the two days. */
 @media (max-width: 520px) {
-  .log-filters {
+  .misses-filters {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
 
-  .log-filters .option {
+  .misses-filters .option {
     max-width: none;
   }
 
-  .log-filters .option:first-child {
+  .misses-filters .option:first-child {
     grid-column: 1 / -1;
   }
 
-  .log-table {
+  .misses-table {
     font-size: 0.92rem;
   }
 
