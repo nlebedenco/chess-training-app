@@ -457,20 +457,12 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
     >
       {phase === 'write' && (
         <section className="panel">
-          <p className="muted small">The board is locked. Tap two squares to write a move; tap a line to change it.</p>
-          <div className="plan">
-            <span className="line-lead">your first move</span>
-            {lines([], moves)}
-          </div>
-          {hint && <p className="problem">{hint}</p>}
-          <p className="clock digits">
-            {clockText(elapsed)}
-            {elapsed > softLimitSeconds && <span className="nudge"> · time to commit, even if unsure</span>}
-          </p>
-          <div className="actions">
-            <button type="button" onClick={commit} disabled={!plan.move}>
-              Commit
-            </button>
+          {/* Right under the board, as in every drill: Hint at the right. The time spent stands at the left of it. */}
+          <div className="verdict-row">
+            <p className="clock digits">
+              {clockText(elapsed)}
+              {elapsed > softLimitSeconds && <span className="nudge"> · time to commit, even if unsure</span>}
+            </p>
             {/* The way on without a first move: a miss, and the solution is played with the piece to move marked. */}
             <button
               type="button"
@@ -481,6 +473,17 @@ export function CalcDrill({ item, moves, material, softLimitSeconds, head, onAns
               }}
             >
               Hint
+            </button>
+          </div>
+          <p className="muted small">The board is locked. Tap two squares to write a move; tap a line to change it.</p>
+          <div className="plan">
+            <span className="line-lead">your first move</span>
+            {lines([], moves)}
+          </div>
+          {hint && <p className="problem">{hint}</p>}
+          <div className="actions">
+            <button type="button" onClick={commit} disabled={!plan.move}>
+              Commit
             </button>
           </div>
         </section>

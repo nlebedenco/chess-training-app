@@ -313,8 +313,6 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
           onPlay={move}
         />
       }
-      // The buttons are there from the start, so that nothing moves when the first move is made.
-      under={<Navigator atStart={node.id === 0} atEnd={node.id === line.end} disabled={busy} onStart={() => go(0)} onBack={() => step(-1)} onForward={() => step(1)} onEnd={toEnd} />}
       head={head?.(
         limited ? clockText(limitSeconds - spent() / 1000) : clockText(Math.floor(spent() / 1000)),
         // The next position is offered once the try is over, or where the position cannot be played at all.
@@ -329,7 +327,16 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
       prompt={<AskedLine text="" />}
     >
       <section className="panel">
-        {/* How it went, under the board. */}
+        {/* Right under the board: the two buttons that step through the moves at the left, Hint at the right. They are there from the start, so that nothing moves when the first move is made. */}
+        <div className="verdict-row">
+          <Navigator atStart={node.id === 0} atEnd={node.id === line.end} disabled={busy} onBack={() => step(-1)} onForward={() => step(1)} />
+          {offered && (
+            <button type="button" className="quiet to-end" onClick={giveHint} disabled={busy || now.par === undefined || hint?.whole === true}>
+              Hint
+            </button>
+          )}
+        </div>
+        {/* How it went. */}
         {outcome && <p className={`prompt ${RESULT_TONES[outcome.result]}`}>{RESULT_NAMES[outcome.result]}</p>}
         {outcome && now.par !== undefined && <p className="digits">{tryText({ ...outcome, shortest: now.par })}</p>}
         {/* Where the try itself ended in mate or a draw, its result has said so already. */}
@@ -355,13 +362,6 @@ export function EndingPractice({ fen, tablebase, rules, limitSeconds, head, onRe
               </button>
             ))}
           </p>
-        )}
-        {offered && (
-          <div className="actions">
-            <button type="button" className="quiet" onClick={giveHint} disabled={busy || now.par === undefined || hint?.whole === true}>
-              Hint
-            </button>
-          </div>
         )}
       </section>
     </Stage>

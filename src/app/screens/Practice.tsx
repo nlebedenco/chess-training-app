@@ -205,7 +205,9 @@ function Chooser({ training, tablebase }: { training: Training; tablebase: Table
       />
       <div>
         <h2>{tile.name}</h2>
-        <p className="muted small digits">Not recorded</p>
+        <p className="muted small digits">
+          <NotRecorded />
+        </p>
       </div>
     </section>
   );
@@ -417,7 +419,7 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
   };
   const count = (answer: VisionFields) => tally.current.add(answer.ok === '1' ? 'Right' : 'Wrong', Number(answer.ms));
   /**
-   * The line above a run: its name with the side, and the time beside "Not recorded". It has no Next: a run's Next
+   * The line above a run: its name with the side, and the time beside the "not recorded" tag. It has no Next: a run's Next
    * comes only when the run is over, and would lead where the back arrow leads.
    */
   const runHead = ({ title, time }: RunHead) => (
@@ -425,7 +427,10 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>{title}</h2>
-        <p className="muted small digits">Not recorded{time !== undefined && ` · ${time}`}</p>
+        <p className="muted small digits">
+          <NotRecorded />
+          {time}
+        </p>
       </div>
     </section>
   );
@@ -451,6 +456,9 @@ function VisionPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
     />
   );
 }
+
+/** The tag that tells a Practice drill from the routine's: nothing of it is recorded. */
+const NotRecorded = () => <span className="chip">not recorded</span>;
 
 /** The time a run has left, counting down by itself. */
 function Countdown({ clock }: { clock: BlockClock }) {
@@ -478,13 +486,10 @@ function KnightPractice({ training, choice, onEnd }: Omit<RunProps, 'tablebase'>
       <StopArrow onStop={() => end('stopped')} />
       <div>
         <h2>Knight routes</h2>
-        {limit.by === 'minutes' ? (
-          <p className="muted small digits">
-            Not recorded · <Countdown clock={clock} />
-          </p>
-        ) : (
-          <p className="muted small digits">Not recorded</p>
-        )}
+        <p className="muted small digits">
+          <NotRecorded />
+          {limit.by === 'minutes' && <Countdown clock={clock} />}
+        </p>
       </div>
     </section>
   );
@@ -612,7 +617,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       <div className="block-title">
         <h2>{tile.name}</h2>
         <p className="muted small digits">
-          Not recorded · {time}
+          <NotRecorded />
+          {time}
           {note && (
             <>
               {' · '}
@@ -633,7 +639,8 @@ function PositionPractice({ training, tablebase, choice, onEnd }: RunProps) {
       title={tile.name}
       clock={clock}
       note={note}
-      count={choice.only ? 'Not recorded' : `Not recorded · ${limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}`}
+      tag={<NotRecorded />}
+      count={choice.only ? undefined : limit.by === 'count' ? `${Math.min(done, limit.value)}/${limit.value}` : `${done} done`}
       back={<StopArrow onStop={() => end('stopped')} />}
       next={over ? undefined : next}
     />

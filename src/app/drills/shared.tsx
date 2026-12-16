@@ -140,21 +140,15 @@ export function AskedLine({ text, tone }: { text: string; tone?: string | undefi
   return <p className={`asked square-name${tone ? ` ${tone}` : ''}`}>{text.length > LARGE_AT_MOST ? <span className="square-note">{text}</span> : text}</p>;
 }
 
-/** The four buttons that step through a line of moves: to its start, a move back, a move forward, to its end. They go right below the board. */
-export function Navigator({ atStart, atEnd, disabled = false, onStart, onBack, onForward, onEnd }: { atStart: boolean; atEnd: boolean; disabled?: boolean; onStart: () => void; onBack: () => void; onForward: () => void; onEnd: () => void }) {
+/** The two buttons that step through a line of moves: a move back and a move forward. They stand at the left of the row under the board that has Hint at its right. */
+export function Navigator({ atStart, atEnd, disabled = false, onBack, onForward }: { atStart: boolean; atEnd: boolean; disabled?: boolean; onBack: () => void; onForward: () => void }) {
   return (
     <div className="navigator">
-      <button type="button" className="quiet" aria-label="To the start" onClick={onStart} disabled={disabled || atStart}>
-        |&lt;
-      </button>
       <button type="button" className="quiet" aria-label="Back" onClick={onBack} disabled={disabled || atStart}>
         &lt;
       </button>
       <button type="button" className="quiet" aria-label="Forward" onClick={onForward} disabled={disabled || atEnd}>
         &gt;
-      </button>
-      <button type="button" className="quiet" aria-label="To the end" onClick={onEnd} disabled={disabled || atEnd}>
-        &gt;|
       </button>
     </div>
   );

@@ -122,7 +122,7 @@ export const HeadOver = createContext(false);
  * out; a time given takes the place of the block's own. Next, where the screen has one, is its last button, at
  * the top right.
  */
-export function BlockHead({ title, clock, count, time, note, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; note?: HeadNote | undefined; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
+export function BlockHead({ title, clock, count, time, note, tag, bare = false, back, controls, next }: { title: string; clock: BlockClock; count?: string | undefined; time?: string | undefined; note?: HeadNote | undefined; /** A tag that leads the line under the title, such as Practice's "not recorded". */ tag?: ReactNode; bare?: boolean; back?: ReactNode; controls?: ReactNode; next?: ReactNode }) {
   useTick(500, !bare);
   const inherited = useContext(HeadBack);
   const over = useContext(HeadOver);
@@ -135,12 +135,14 @@ export function BlockHead({ title, clock, count, time, note, bare = false, back,
           <h2>{title}</h2>
           {!bare && (
             <p className="muted small digits">
-              {[count, time ?? (Number.isFinite(left) ? (left > 0 ? clockText(left) : 'time is up') : count === undefined ? clockText(clock.usedSeconds()) : undefined)]
+              {tag}
+              {/* A block with neither a count nor a time limit shows the time spent, unless a tag says all there is to say. */}
+              {[count, time ?? (Number.isFinite(left) ? (left > 0 ? clockText(left) : 'time is up') : count === undefined && tag === undefined ? clockText(clock.usedSeconds()) : undefined)]
                 .filter((part) => part !== undefined)
                 .join(' · ')}
               {note && (
                 <>
-                  {' · '}
+                  {(count !== undefined || time !== undefined || Number.isFinite(left) || tag === undefined) && ' · '}
                   <span className={note.tone}>{note.text}</span>
                 </>
               )}

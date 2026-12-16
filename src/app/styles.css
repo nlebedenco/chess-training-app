@@ -783,13 +783,11 @@ input[type='checkbox'] {
 /* The buttons that step through a line of moves: a row as wide as the board on a phone, in its middle on a wide one. */
 .navigator {
   display: flex;
-  justify-content: center;
   gap: 8px;
 }
 
 .navigator button {
-  flex: 1;
-  max-width: 96px;
+  min-width: 48px;
   padding-inline: 10px;
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 }
@@ -838,6 +836,11 @@ input[type='checkbox'] {
 
 .block-head p {
   margin: 0;
+}
+
+/* A tag that leads the line under the title keeps its distance from what follows. */
+.block-head p .chip {
+  margin-right: 6px;
 }
 
 /* The block's name and the line under it take the room between the arrow and the buttons. The line stays on
